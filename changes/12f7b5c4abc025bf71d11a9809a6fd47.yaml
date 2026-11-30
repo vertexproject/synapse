@@ -1,0 +1,9 @@
+---
+desc: Updated ``v3.prepare`` to report the ``synapse-blockchain``, ``synapse-jira``,
+  ``synapse-malwarebazaar``, ``synapse-psl``, ``synapse-tor``, ``synapse-urlscan``, and
+  ``synapse-zetalytics`` Power-Ups as ready for Synapse 3.x when they are at or above
+  their minimum version.
+desc:literal: false
+prs: []
+type: feat
+...
