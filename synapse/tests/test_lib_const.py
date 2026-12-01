@@ -1,6 +1,7 @@
 import synapse.tests.utils as s_t_utils
 
 import synapse.lib.const as s_const
+import synapse.lib.version as s_version
 
 class ConstTest(s_t_utils.SynTest):
     def test_const_kilos(self):
@@ -22,3 +23,7 @@ class ConstTest(s_t_utils.SynTest):
         self.eq(s_const.exbibyte, 2 ** 60)
         self.eq(s_const.zebibyte, 2 ** 70)
         self.eq(s_const.yobibyte, 2 ** 80)
+
+    def test_const_v3_ready_pkg_versions(self):
+        for name, vers in s_const.V3_READY_PKG_VERSIONS.items():
+            self.nn(s_version.parseSemver(vers), msg=name)
