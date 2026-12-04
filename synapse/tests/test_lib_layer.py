@@ -9,6 +9,7 @@ import synapse.telepath as s_telepath
 
 import synapse.lib.auth as s_auth
 import synapse.lib.time as s_time
+import synapse.lib.const as s_const
 import synapse.lib.layer as s_layer
 import synapse.lib.config as s_config
 import synapse.lib.msgpack as s_msgpack
@@ -867,7 +868,7 @@ class LayerTest(s_t_utils.SynTest):
             dupsby = s_layer.IndxBy(layr, b'', dupsdb)
 
             indx = stor.indx(42.1)[0]
-            for i in range(250):
+            for i in range(s_const.LAYER_LIFT_YIELD * 2 + 50):
                 layr.layrslab.put(indx, s_msgpack.en(i), db=dupsdb)
 
             for cmpr in ('>', '<'):
@@ -1276,8 +1277,10 @@ class LayerTest(s_t_utils.SynTest):
             nodes = await core.nodes('test:str=multi')
             self.eq(('score2',), nodes[0].getTagProps('foo'))
 
-            q = 'for $i in $lib.range(250) { [ test:str=`liftscan{$i}` +#liftscan=(2010, 2011) .seen=(2010, 2011) ] }'
-            await core.nodes(q)
+            opts = {'vars': {'count': s_const.LAYER_LIFT_YIELD * 2 + 50}}
+
+            q = 'for $i in $lib.range($count) { [ test:str=`liftscan{$i}` +#liftscan=(2010, 2011) .seen=(2010, 2011) ] }'
+            await core.nodes(q, opts=opts)
             nodes = await core.nodes('[ test:str=liftscanmatch +#liftscan=(2024, 2025) .seen=(2024, 2025) ]')
             buid = nodes[0].buid
 
@@ -1314,7 +1317,7 @@ class LayerTest(s_t_utils.SynTest):
                 self.ge(ticker.ticks - ticks, 2)
 
             # every geo:place shares the longitude band of both near= lifts below
-            await core.nodes('for $i in $lib.range(250) { [ geo:place=* :latlong=(50.0, 0.0) ] }')
+            await core.nodes('for $i in $lib.range($count) { [ geo:place=* :latlong=(50.0, 0.0) ] }', opts=opts)
             nodes = await core.nodes('[ geo:place=* :latlong=(0.001, 0.0) ]')
             buid = nodes[0].buid
 
