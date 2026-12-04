@@ -48,6 +48,9 @@ layer_pdef_qsize_max = 10_000
 assert layer_pdef_csize <= layer_pdef_csize_max
 assert layer_pdef_qsize <= layer_pdef_qsize_max
 
+# Layer constants
+LAYER_LIFT_YIELD = 100  # index entries scanned between event loop yields
+
 # HTTP header constants
 MAX_LINE_SIZE = kibibyte * 64
 MAX_FIELD_SIZE = kibibyte * 64

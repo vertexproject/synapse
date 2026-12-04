@@ -28,6 +28,29 @@ async def iterPropForm(self, form=None, prop=None):
     for buid, valu in bad_valu:
         yield buid, valu
 
+class LoopTicker:
+    '''
+    Count event loop iterations while the context is active.
+    '''
+
+    def __init__(self):
+        self.ticks = 0
+        self.task = None
+
+    async def _tick(self):
+        while True:
+            self.ticks += 1
+            await asyncio.sleep(0)
+
+    async def __aenter__(self):
+        self.task = asyncio.create_task(self._tick())
+        await asyncio.sleep(0)
+        return self
+
+    async def __aexit__(self, cls, exc, tb):
+        self.task.cancel()
+        await asyncio.gather(self.task, return_exceptions=True)
+
 class LayerTest(s_t_utils.SynTest):
 
     def checkLayrvers(self, core):
@@ -1238,6 +1261,28 @@ class LayerTest(s_t_utils.SynTest):
 
             nodes = await core.nodes('test:str=multi')
             self.eq(('score2',), nodes[0].getTagProps('foo'))
+
+            await core.nodes('for $i in $lib.range(250) { [ test:str=`liftscan{$i}` +#liftscan=(2010, 2011) ] }')
+            nodes = await core.nodes('[ test:str=liftscanmatch +#liftscan=(2024, 2025) ]')
+            buid = nodes[0].buid
+
+            ival = core.model.type('ival').norm(('2024', '2025'))[0]
+
+            rows = await alist(layr.liftByTagValu('liftscan', '@=', ival))
+            self.eq([buid], [row[1] for row in rows])
+
+            rows = await alist(layr.liftByTagValu('liftscan', '@=', ival, reverse=True))
+            self.eq([buid], [row[1] for row in rows])
+
+            rows = await alist(layr.liftByTagValu('liftscan', '@=', ival, form='test:str'))
+            self.eq([buid], [row[1] for row in rows])
+
+            # a lift with no matches still yields the event loop while scanning
+            ival = core.model.type('ival').norm(('2030', '2031'))[0]
+            async with LoopTicker() as ticker:
+                ticks = ticker.ticks
+                self.len(0, await alist(layr.liftByTagValu('liftscan', '@=', ival)))
+                self.ge(ticker.ticks - ticks, 2)
 
     async def test_layer_waitForHot(self):
         self.thisHostMust(hasmemlocking=True)

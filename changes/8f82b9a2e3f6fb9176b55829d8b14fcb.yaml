@@ -1,0 +1,7 @@
+---
+desc: Fixed tag value lifts such as `#tag@=(...)` holding the event loop while scanning
+  every node with the tag.
+desc:literal: false
+prs: []
+type: bug
+...

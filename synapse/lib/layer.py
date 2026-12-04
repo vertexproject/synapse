@@ -76,6 +76,7 @@ import synapse.lib.gis as s_gis
 import synapse.lib.cell as s_cell
 import synapse.lib.coro as s_coro
 import synapse.lib.cache as s_cache
+import synapse.lib.const as s_const
 import synapse.lib.nexus as s_nexus
 import synapse.lib.queue as s_queue
 import synapse.lib.urlhelp as s_urlhelp
@@ -3219,7 +3220,11 @@ class Layer(s_nexus.Pusher):
         else:
             scan = self.layrslab.scanByPref
 
-        for lkey, buid in scan(abrv, db=self.bytag):
+        for i, (lkey, buid) in enumerate(scan(abrv, db=self.bytag)):
+
+            if i % s_const.LAYER_LIFT_YIELD == 0:
+                await asyncio.sleep(0)
+
             # filter based on the ival value before lifting the node...
             valu = await self.getNodeTag(buid, tag)
             if filt(valu):
