@@ -1,4 +1,5 @@
 import os
+import sys
 import math
 import asyncio
 
@@ -862,19 +863,54 @@ class LayerTest(s_t_utils.SynTest):
             with self.raises(s_exc.NotANumberCompared):
                 await alist(stor.indxBy(indxby, 'range=', (1.0, math.nan)))
 
-            # > and < still yield the event loop while skipping equal values
+            # > and < exclude every entry equal to the value and treat -0.0 and 0.0 as distinct
             dupsdb = layr.layrslab.initdb('tempdups', dupsort=True)
             dupsby = s_layer.IndxBy(layr, b'', dupsdb)
 
-            indx = stor.indx(42.1)[0]
-            for i in range(s_layer.LAYER_LIFT_YIELD * 2 + 50):
-                layr.layrslab.put(indx, s_msgpack.en(i), db=dupsdb)
+            maxf = sys.float_info.max
+            ents = (
+                (-math.inf, '-inf'),
+                (-42.1, '-42.1a'),
+                (-42.1, '-42.1b'),
+                (-0.0, '-0.0'),
+                (0.0, '0.0'),
+                (42.1, '42.1a'),
+                (42.1, '42.1b'),
+                (maxf, 'max'),
+                (math.inf, 'inf'),
+            )
+            for valu, name in ents:
+                layr.layrslab.put(stor.indx(valu)[0], s_msgpack.en(name), db=dupsdb)
 
-            for cmpr in ('>', '<'):
-                async with LoopTicker() as ticker:
-                    ticks = ticker.ticks
-                    self.len(0, await alist(stor.indxBy(dupsby, cmpr, 42.1)))
-                    self.ge(ticker.ticks - ticks, 2)
+            lifts = (
+                ('>', 42.1, ['max', 'inf']),
+                ('<', 42.1, ['-inf', '-42.1b', '-42.1a', '-0.0', '0.0']),
+                ('>', -42.1, ['-0.0', '0.0', '42.1a', '42.1b', 'max', 'inf']),
+                ('<', -42.1, ['-inf']),
+                ('>', -0.0, ['0.0', '42.1a', '42.1b', 'max', 'inf']),
+                ('>', 0.0, ['42.1a', '42.1b', 'max', 'inf']),
+                ('<', 0.0, ['-inf', '-42.1b', '-42.1a', '-0.0']),
+                ('<', -0.0, ['-inf', '-42.1b', '-42.1a']),
+                ('>', maxf, ['inf']),
+                ('>', math.inf, []),
+                ('<', -math.inf, []),
+                ('>', -math.inf, ['-42.1b', '-42.1a', '-0.0', '0.0', '42.1a', '42.1b', 'max', 'inf']),
+                ('<', math.inf, ['-inf', '-42.1b', '-42.1a', '-0.0', '0.0', '42.1a', '42.1b', 'max']),
+            )
+            for cmpr, valu, expect in lifts:
+                retn = [s_msgpack.un(item[1]) async for item in stor.indxBy(dupsby, cmpr, valu)]
+                self.eq(retn, expect)
+
+                retn = [s_msgpack.un(item[1]) async for item in stor.indxBy(dupsby, cmpr, valu, reverse=True)]
+                self.eq(retn, expect[::-1])
+
+            # > NaN
+            with self.raises(s_exc.NotANumberCompared):
+                await alist(stor.indxBy(dupsby, '>', math.nan))
+
+            # < NaN
+            with self.raises(s_exc.NotANumberCompared):
+                await alist(stor.indxBy(dupsby, '<', math.nan))
 
     async def test_layer_stortype_guid(self):
         stor = s_layer.StorTypeGuid(None)
