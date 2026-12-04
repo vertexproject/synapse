@@ -862,6 +862,20 @@ class LayerTest(s_t_utils.SynTest):
             with self.raises(s_exc.NotANumberCompared):
                 await alist(stor.indxBy(indxby, 'range=', (1.0, math.nan)))
 
+            # > and < still yield the event loop while skipping equal values
+            dupsdb = layr.layrslab.initdb('tempdups', dupsort=True)
+            dupsby = s_layer.IndxBy(layr, b'', dupsdb)
+
+            indx = stor.indx(42.1)[0]
+            for i in range(250):
+                layr.layrslab.put(indx, s_msgpack.en(i), db=dupsdb)
+
+            for cmpr in ('>', '<'):
+                async with LoopTicker() as ticker:
+                    ticks = ticker.ticks
+                    self.len(0, await alist(stor.indxBy(dupsby, cmpr, 42.1)))
+                    self.ge(ticker.ticks - ticks, 2)
+
     async def test_layer_stortype_guid(self):
         stor = s_layer.StorTypeGuid(None)
 
@@ -1262,8 +1276,9 @@ class LayerTest(s_t_utils.SynTest):
             nodes = await core.nodes('test:str=multi')
             self.eq(('score2',), nodes[0].getTagProps('foo'))
 
-            await core.nodes('for $i in $lib.range(250) { [ test:str=`liftscan{$i}` +#liftscan=(2010, 2011) ] }')
-            nodes = await core.nodes('[ test:str=liftscanmatch +#liftscan=(2024, 2025) ]')
+            q = 'for $i in $lib.range(250) { [ test:str=`liftscan{$i}` +#liftscan=(2010, 2011) .seen=(2010, 2011) ] }'
+            await core.nodes(q)
+            nodes = await core.nodes('[ test:str=liftscanmatch +#liftscan=(2024, 2025) .seen=(2024, 2025) ]')
             buid = nodes[0].buid
 
             ival = core.model.type('ival').norm(('2024', '2025'))[0]
@@ -1282,6 +1297,39 @@ class LayerTest(s_t_utils.SynTest):
             async with LoopTicker() as ticker:
                 ticks = ticker.ticks
                 self.len(0, await alist(layr.liftByTagValu('liftscan', '@=', ival)))
+                self.ge(ticker.ticks - ticks, 2)
+
+            cmprvals = core.model.type('ival').getStorCmprs('@=', ('2024', '2025'))
+
+            rows = await alist(layr.liftByPropValu('test:str', '.seen', cmprvals))
+            self.eq([buid], [row[1] for row in rows])
+
+            rows = await alist(layr.liftByPropValu('test:str', '.seen', cmprvals, reverse=True))
+            self.eq([buid], [row[1] for row in rows])
+
+            cmprvals = core.model.type('ival').getStorCmprs('@=', ('2030', '2031'))
+            async with LoopTicker() as ticker:
+                ticks = ticker.ticks
+                self.len(0, await alist(layr.liftByPropValu('test:str', '.seen', cmprvals)))
+                self.ge(ticker.ticks - ticks, 2)
+
+            # every geo:place shares the longitude band of both near= lifts below
+            await core.nodes('for $i in $lib.range(250) { [ geo:place=* :latlong=(50.0, 0.0) ] }')
+            nodes = await core.nodes('[ geo:place=* :latlong=(0.001, 0.0) ]')
+            buid = nodes[0].buid
+
+            cmprvals = core.model.type('geo:latlong').getStorCmprs('near=', ((0.0, 0.0), '1km'))
+
+            rows = await alist(layr.liftByPropValu('geo:place', 'latlong', cmprvals))
+            self.eq([buid], [row[1] for row in rows])
+
+            rows = await alist(layr.liftByPropValu('geo:place', 'latlong', cmprvals, reverse=True))
+            self.eq([buid], [row[1] for row in rows])
+
+            cmprvals = core.model.type('geo:latlong').getStorCmprs('near=', ((-50.0, 0.0), '1km'))
+            async with LoopTicker() as ticker:
+                ticks = ticker.ticks
+                self.len(0, await alist(layr.liftByPropValu('geo:place', 'latlong', cmprvals)))
                 self.ge(ticker.ticks - ticks, 2)
 
     async def test_layer_waitForHot(self):
