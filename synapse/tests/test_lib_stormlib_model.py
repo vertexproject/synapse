@@ -497,6 +497,9 @@ class StormlibModelTest(s_test.SynTest):
                         await core.delStormPkg('oldvtxpkg')
                         await core.delStormPkg('oldthirdpkg')
 
+                        msgs = await core.stormlist('v3.prepare --help')
+                        self.stormIsInPrint('retired and has no Synapse 3.x release, which the Synapse 3.x migration', msgs)
+
                         # each Storm service is checked and prepared in a section of its own
                         async with self.getTestCell(V3ReadyCell) as ready, self.getTestCell(NoV3ReadyCell) as noready:
 
