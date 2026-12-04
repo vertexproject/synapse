@@ -9,7 +9,6 @@ import synapse.telepath as s_telepath
 
 import synapse.lib.auth as s_auth
 import synapse.lib.time as s_time
-import synapse.lib.const as s_const
 import synapse.lib.layer as s_layer
 import synapse.lib.config as s_config
 import synapse.lib.msgpack as s_msgpack
@@ -868,7 +867,7 @@ class LayerTest(s_t_utils.SynTest):
             dupsby = s_layer.IndxBy(layr, b'', dupsdb)
 
             indx = stor.indx(42.1)[0]
-            for i in range(s_const.LAYER_LIFT_YIELD * 2 + 50):
+            for i in range(s_layer.LAYER_LIFT_YIELD * 2 + 50):
                 layr.layrslab.put(indx, s_msgpack.en(i), db=dupsdb)
 
             for cmpr in ('>', '<'):
@@ -1277,7 +1276,7 @@ class LayerTest(s_t_utils.SynTest):
             nodes = await core.nodes('test:str=multi')
             self.eq(('score2',), nodes[0].getTagProps('foo'))
 
-            opts = {'vars': {'count': s_const.LAYER_LIFT_YIELD * 2 + 50}}
+            opts = {'vars': {'count': s_layer.LAYER_LIFT_YIELD * 2 + 50}}
 
             q = 'for $i in $lib.range($count) { [ test:str=`liftscan{$i}` +#liftscan=(2010, 2011) .seen=(2010, 2011) ] }'
             await core.nodes(q, opts=opts)

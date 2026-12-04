@@ -76,7 +76,6 @@ import synapse.lib.gis as s_gis
 import synapse.lib.cell as s_cell
 import synapse.lib.coro as s_coro
 import synapse.lib.cache as s_cache
-import synapse.lib.const as s_const
 import synapse.lib.nexus as s_nexus
 import synapse.lib.queue as s_queue
 import synapse.lib.urlhelp as s_urlhelp
@@ -112,6 +111,7 @@ reqValidLdef = s_config.getJsValidator({
 
 WINDOW_MAXSIZE = 10_000
 MIGR_COMMIT_SIZE = 1_000
+LAYER_LIFT_YIELD = 100  # index entries scanned between event loop yields
 
 def reqValidNodeDataName(name):
     '''
@@ -1108,7 +1108,7 @@ class StorTypeFloat(StorType):
         valupack = self.fpack(valu)
         async for item in self._liftFloatGeCommon(liftby, valu, reverse=reverse):
 
-            if i % s_const.LAYER_LIFT_YIELD == 0:
+            if i % LAYER_LIFT_YIELD == 0:
                 await asyncio.sleep(0)
 
             i += 1
@@ -1152,7 +1152,7 @@ class StorTypeFloat(StorType):
         valupack = self.fpack(valu)
         async for item in self._liftFloatLeCommon(liftby, valu, reverse=reverse):
 
-            if i % s_const.LAYER_LIFT_YIELD == 0:
+            if i % LAYER_LIFT_YIELD == 0:
                 await asyncio.sleep(0)
 
             i += 1
@@ -1295,7 +1295,7 @@ class StorTypeIval(StorType):
 
         for i, (lkey, buid) in enumerate(scan()):
 
-            if i % s_const.LAYER_LIFT_YIELD == 0:
+            if i % LAYER_LIFT_YIELD == 0:
                 await asyncio.sleep(0)
 
             tick = lkey[-16:-8]
@@ -1406,7 +1406,7 @@ class StorTypeLatLon(StorType):
         # scan by lon range and down-select the results to matches.
         for i, (lkey, buid) in enumerate(scan(lonminindx, lonmaxindx)):
 
-            if i % s_const.LAYER_LIFT_YIELD == 0:
+            if i % LAYER_LIFT_YIELD == 0:
                 await asyncio.sleep(0)
 
             # lkey = <abrv> <lonindx> <latindx>
@@ -3244,7 +3244,7 @@ class Layer(s_nexus.Pusher):
 
         for i, (lkey, buid) in enumerate(scan(abrv, db=self.bytag)):
 
-            if i % s_const.LAYER_LIFT_YIELD == 0:
+            if i % LAYER_LIFT_YIELD == 0:
                 await asyncio.sleep(0)
 
             # filter based on the ival value before lifting the node...
