@@ -69,6 +69,15 @@ V3_READY_PKG_VERSIONS = {
     'synapse-zetalytics': '1.2.1',
 }
 
+# Power-Ups which are retired and have no Synapse 3.x release. They are not
+# held to the 3.x readiness checks, and the 3.x migration removes them along
+# with their state. Keep in step with CORTEX_PKG_RETIRED in the 3.x migrator.
+V3_RETIRED_PKGS = frozenset((
+    'synapse-mandiant',
+    'synapse-passivetotal',
+    'vertex',
+))
+
 # Author URL of Power-Ups published by The Vertex Project
 VERTEX_PKG_AUTHOR_URL = 'https://vertex.link'
 
