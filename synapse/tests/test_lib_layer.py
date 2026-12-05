@@ -1,4 +1,5 @@
 import os
+import sys
 import math
 import asyncio
 
@@ -27,6 +28,29 @@ async def iterPropForm(self, form=None, prop=None):
     bad_valu += [(b'boz', 'boz')] * 10
     for buid, valu in bad_valu:
         yield buid, valu
+
+class LoopTicker:
+    '''
+    Count event loop iterations while the context is active.
+    '''
+
+    def __init__(self):
+        self.ticks = 0
+        self.task = None
+
+    async def _tick(self):
+        while True:
+            self.ticks += 1
+            await asyncio.sleep(0)
+
+    async def __aenter__(self):
+        self.task = asyncio.create_task(self._tick())
+        await asyncio.sleep(0)
+        return self
+
+    async def __aexit__(self, cls, exc, tb):
+        self.task.cancel()
+        await asyncio.gather(self.task, return_exceptions=True)
 
 class LayerTest(s_t_utils.SynTest):
 
@@ -839,6 +863,55 @@ class LayerTest(s_t_utils.SynTest):
             with self.raises(s_exc.NotANumberCompared):
                 await alist(stor.indxBy(indxby, 'range=', (1.0, math.nan)))
 
+            # > and < exclude every entry equal to the value and treat -0.0 and 0.0 as distinct
+            dupsdb = layr.layrslab.initdb('tempdups', dupsort=True)
+            dupsby = s_layer.IndxBy(layr, b'', dupsdb)
+
+            maxf = sys.float_info.max
+            ents = (
+                (-math.inf, '-inf'),
+                (-42.1, '-42.1a'),
+                (-42.1, '-42.1b'),
+                (-0.0, '-0.0'),
+                (0.0, '0.0'),
+                (42.1, '42.1a'),
+                (42.1, '42.1b'),
+                (maxf, 'max'),
+                (math.inf, 'inf'),
+            )
+            for valu, name in ents:
+                layr.layrslab.put(stor.indx(valu)[0], s_msgpack.en(name), db=dupsdb)
+
+            lifts = (
+                ('>', 42.1, ['max', 'inf']),
+                ('<', 42.1, ['-inf', '-42.1b', '-42.1a', '-0.0', '0.0']),
+                ('>', -42.1, ['-0.0', '0.0', '42.1a', '42.1b', 'max', 'inf']),
+                ('<', -42.1, ['-inf']),
+                ('>', -0.0, ['0.0', '42.1a', '42.1b', 'max', 'inf']),
+                ('>', 0.0, ['42.1a', '42.1b', 'max', 'inf']),
+                ('<', 0.0, ['-inf', '-42.1b', '-42.1a', '-0.0']),
+                ('<', -0.0, ['-inf', '-42.1b', '-42.1a']),
+                ('>', maxf, ['inf']),
+                ('>', math.inf, []),
+                ('<', -math.inf, []),
+                ('>', -math.inf, ['-42.1b', '-42.1a', '-0.0', '0.0', '42.1a', '42.1b', 'max', 'inf']),
+                ('<', math.inf, ['-inf', '-42.1b', '-42.1a', '-0.0', '0.0', '42.1a', '42.1b', 'max']),
+            )
+            for cmpr, valu, expect in lifts:
+                retn = [s_msgpack.un(item[1]) async for item in stor.indxBy(dupsby, cmpr, valu)]
+                self.eq(retn, expect)
+
+                retn = [s_msgpack.un(item[1]) async for item in stor.indxBy(dupsby, cmpr, valu, reverse=True)]
+                self.eq(retn, expect[::-1])
+
+            # > NaN
+            with self.raises(s_exc.NotANumberCompared):
+                await alist(stor.indxBy(dupsby, '>', math.nan))
+
+            # < NaN
+            with self.raises(s_exc.NotANumberCompared):
+                await alist(stor.indxBy(dupsby, '<', math.nan))
+
     async def test_layer_stortype_guid(self):
         stor = s_layer.StorTypeGuid(None)
 
@@ -1238,6 +1311,64 @@ class LayerTest(s_t_utils.SynTest):
 
             nodes = await core.nodes('test:str=multi')
             self.eq(('score2',), nodes[0].getTagProps('foo'))
+
+            opts = {'vars': {'count': s_layer.LAYER_LIFT_YIELD * 2 + 50}}
+
+            q = 'for $i in $lib.range($count) { [ test:str=`liftscan{$i}` +#liftscan=(2010, 2011) .seen=(2010, 2011) ] }'
+            await core.nodes(q, opts=opts)
+            nodes = await core.nodes('[ test:str=liftscanmatch +#liftscan=(2024, 2025) .seen=(2024, 2025) ]')
+            buid = nodes[0].buid
+
+            ival = core.model.type('ival').norm(('2024', '2025'))[0]
+
+            rows = await alist(layr.liftByTagValu('liftscan', '@=', ival))
+            self.eq([buid], [row[1] for row in rows])
+
+            rows = await alist(layr.liftByTagValu('liftscan', '@=', ival, reverse=True))
+            self.eq([buid], [row[1] for row in rows])
+
+            rows = await alist(layr.liftByTagValu('liftscan', '@=', ival, form='test:str'))
+            self.eq([buid], [row[1] for row in rows])
+
+            # a lift with no matches still yields the event loop while scanning
+            ival = core.model.type('ival').norm(('2030', '2031'))[0]
+            async with LoopTicker() as ticker:
+                ticks = ticker.ticks
+                self.len(0, await alist(layr.liftByTagValu('liftscan', '@=', ival)))
+                self.ge(ticker.ticks - ticks, 2)
+
+            cmprvals = core.model.type('ival').getStorCmprs('@=', ('2024', '2025'))
+
+            rows = await alist(layr.liftByPropValu('test:str', '.seen', cmprvals))
+            self.eq([buid], [row[1] for row in rows])
+
+            rows = await alist(layr.liftByPropValu('test:str', '.seen', cmprvals, reverse=True))
+            self.eq([buid], [row[1] for row in rows])
+
+            cmprvals = core.model.type('ival').getStorCmprs('@=', ('2030', '2031'))
+            async with LoopTicker() as ticker:
+                ticks = ticker.ticks
+                self.len(0, await alist(layr.liftByPropValu('test:str', '.seen', cmprvals)))
+                self.ge(ticker.ticks - ticks, 2)
+
+            # every geo:place shares the longitude band of both near= lifts below
+            await core.nodes('for $i in $lib.range($count) { [ geo:place=* :latlong=(50.0, 0.0) ] }', opts=opts)
+            nodes = await core.nodes('[ geo:place=* :latlong=(0.001, 0.0) ]')
+            buid = nodes[0].buid
+
+            cmprvals = core.model.type('geo:latlong').getStorCmprs('near=', ((0.0, 0.0), '1km'))
+
+            rows = await alist(layr.liftByPropValu('geo:place', 'latlong', cmprvals))
+            self.eq([buid], [row[1] for row in rows])
+
+            rows = await alist(layr.liftByPropValu('geo:place', 'latlong', cmprvals, reverse=True))
+            self.eq([buid], [row[1] for row in rows])
+
+            cmprvals = core.model.type('geo:latlong').getStorCmprs('near=', ((-50.0, 0.0), '1km'))
+            async with LoopTicker() as ticker:
+                ticks = ticker.ticks
+                self.len(0, await alist(layr.liftByPropValu('geo:place', 'latlong', cmprvals)))
+                self.ge(ticker.ticks - ticks, 2)
 
     async def test_layer_waitForHot(self):
         self.thisHostMust(hasmemlocking=True)
