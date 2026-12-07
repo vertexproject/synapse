@@ -1,7 +1,0 @@
----
-desc: Updated the ``v3.prepare`` command to report an error for each extended model element which the Synapse 3.x
-  migration cannot migrate.
-desc:literal: false
-prs: []
-type: feat
-...
