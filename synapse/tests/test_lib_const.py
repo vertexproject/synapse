@@ -33,6 +33,9 @@ class ConstTest(s_t_utils.SynTest):
         self.isin('vertex', s_const.V3_RETIRED_PKGS)
         self.isin('synapse-mandiant', s_const.V3_RETIRED_PKGS)
         self.isin('synapse-passivetotal', s_const.V3_RETIRED_PKGS)
+        self.isin('synapse-google-ct', s_const.V3_RETIRED_PKGS)
+        self.isin('synapse-mitre-cve', s_const.V3_RETIRED_PKGS)
+        self.isin('synapse-utils', s_const.V3_RETIRED_PKGS)
 
         # a retired Power-Up never has a 3.x ready version
         self.len(0, s_const.V3_RETIRED_PKGS & s_const.V3_READY_PKG_VERSIONS.keys())
