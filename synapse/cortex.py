@@ -4019,21 +4019,10 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
                     badtypes.add(name)
                     yield ('error', mesg)
 
-        # 3.x declares an extended form on the type of its 2.x name, with all of its options
+        # 3.x declares an extended form as it does an extended type
         for (name, base, opts, _) in self.extforms.values():
-
-            if base in badtypes:
-                yield ('error', f'The extended form {name} is based on the extended type {base}, which Synapse 3.x '
-                                f'cannot migrate.')
-                continue
-
-            if base not in exttypes and getV3Type(base) != base:
-                yield ('error', f'The extended form {name} is based on the type {base}, which Synapse 3.x does not have.')
-                continue
-
-            if (bad := getBadOpts(base, opts)):
-                yield ('error', f'The extended form {name} has the type options {", ".join(bad)}, which Synapse 3.x '
-                                f'does not allow for {base}.')
+            if (mesg := getTypeError(f'The extended form {name}', base, opts, kind='type')) is not None:
+                yield ('error', mesg)
 
         extforms = {name for (name, _, _, _) in self.extforms.values()}
 

@@ -748,8 +748,10 @@ class StormlibModelTest(s_test.SynTest):
                 await core.addType('_t:sub', '_t:keys', {}, {})
 
                 await core.addForm('_f:good', 'str', {}, {})
-                await core.addForm('_f:prio', 'meta:priority', {}, {})
                 await core.addForm('_f:keys', '_t:keys', {}, {})
+
+                # a form of a type 3.x renamed, or with options 2.x ignored, migrates
+                await core.addForm('_f:prio', 'meta:priority', {}, {})
                 await core.addForm('_f:minval', 'int', {'minval': 0}, {})
 
                 await core.addFormProp('_f:good', '_name', ('str', {}), {})
@@ -797,8 +799,6 @@ class StormlibModelTest(s_test.SynTest):
                 errs = sorted(m[1]['mesg'] for m in msgs if m[0] == 'print' and m[1]['mesg'].startswith('ERROR: The extended'))
                 self.eq([
                     'ERROR: The extended form _f:keys is based on the extended type _t:keys, which Synapse 3.x cannot migrate.',
-                    'ERROR: The extended form _f:minval has the type options minval, which Synapse 3.x does not allow for int.',
-                    'ERROR: The extended form _f:prio is based on the type meta:priority, which Synapse 3.x does not have.',
                     'ERROR: The extended property econ:acquired:_gone is on a form which Synapse 3.x removes.',
                     'ERROR: The extended property inet:fqdn:_alias has the type ou:alias, which Synapse 3.x has no type for.',
                     'ERROR: The extended property inet:fqdn:_aliases has the type ou:alias, which Synapse 3.x has no type for.',
