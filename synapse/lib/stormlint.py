@@ -334,7 +334,7 @@ v3model = {
         'inet:url:ipv6': 'inet:url:host',
         'inet:web:': 'the inet:service:* forms',
         'inet:whois:contact': 'entity:contact in the :contacts of the record',
-        'inet:whois:email': 'entity:contact in the :contacts of the record',
+        'inet:whois:email': 'a -(refs)> edge from the record to the inet:email',
         'inet:whois:ipcontact': 'entity:contact in the :contacts of the record',
         'it:account:domain': 'the :domain of the account :host',
         'it:av:filehit': 'it:av:scan:result',
