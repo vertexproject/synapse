@@ -111,6 +111,7 @@ reqValidLdef = s_config.getJsValidator({
 
 WINDOW_MAXSIZE = 10_000
 MIGR_COMMIT_SIZE = 1_000
+LAYER_LIFT_YIELD = 100  # index entries scanned between event loop yields
 
 def reqValidNodeDataName(name):
     '''
@@ -1102,11 +1103,16 @@ class StorTypeFloat(StorType):
             yield item
 
     async def _liftFloatGt(self, liftby, valu, reverse=False):
-        abrvlen = liftby.abrvlen
-        valupack = self.fpack(valu)
+        if valu == math.inf:
+            return
+
+        # start at the next index key after valu; -0.0 is followed by 0.0
+        if valu == 0.0 and math.copysign(1.0, valu) < 0.0:
+            valu = 0.0
+        else:
+            valu = math.nextafter(valu, math.inf)
+
         async for item in self._liftFloatGeCommon(liftby, valu, reverse=reverse):
-            if item[0][abrvlen:] == valupack:
-                continue
             yield item
 
     async def _liftFloatLeCommon(self, liftby, valu, reverse=False):
@@ -1138,11 +1144,16 @@ class StorTypeFloat(StorType):
             yield item
 
     async def _liftFloatLt(self, liftby, valu, reverse=False):
-        abrvlen = liftby.abrvlen
-        valupack = self.fpack(valu)
+        if valu == -math.inf:
+            return
+
+        # start at the next index key before valu; 0.0 is preceded by -0.0
+        if valu == 0.0 and math.copysign(1.0, valu) > 0.0:
+            valu = -0.0
+        else:
+            valu = math.nextafter(valu, -math.inf)
+
         async for item in self._liftFloatLeCommon(liftby, valu, reverse=reverse):
-            if item[0][abrvlen:] == valupack:
-                continue
             yield item
 
     async def _liftFloatRange(self, liftby, valu, reverse=False):
@@ -1276,7 +1287,10 @@ class StorTypeIval(StorType):
         minindx = self.timetype.getIntIndx(valu[0])
         maxindx = self.timetype.getIntIndx(valu[1])
 
-        for lkey, buid in scan():
+        for i, (lkey, buid) in enumerate(scan()):
+
+            if i % LAYER_LIFT_YIELD == 0:
+                await asyncio.sleep(0)
 
             tick = lkey[-16:-8]
             tock = lkey[-8:]
@@ -1384,7 +1398,10 @@ class StorTypeLatLon(StorType):
             scan = liftby.scanByRange
 
         # scan by lon range and down-select the results to matches.
-        for lkey, buid in scan(lonminindx, lonmaxindx):
+        for i, (lkey, buid) in enumerate(scan(lonminindx, lonmaxindx)):
+
+            if i % LAYER_LIFT_YIELD == 0:
+                await asyncio.sleep(0)
 
             # lkey = <abrv> <lonindx> <latindx>
 
@@ -3219,7 +3236,11 @@ class Layer(s_nexus.Pusher):
         else:
             scan = self.layrslab.scanByPref
 
-        for lkey, buid in scan(abrv, db=self.bytag):
+        for i, (lkey, buid) in enumerate(scan(abrv, db=self.bytag)):
+
+            if i % LAYER_LIFT_YIELD == 0:
+                await asyncio.sleep(0)
+
             # filter based on the ival value before lifting the node...
             valu = await self.getNodeTag(buid, tag)
             if filt(valu):

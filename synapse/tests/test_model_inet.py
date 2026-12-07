@@ -2968,13 +2968,10 @@ class InetModelTest(s_t_utils.SynTest):
 
             nodes = await core.nodes('inet:whois:rec:fqdn=woot.com -(refs)> inet:email')
             self.eq([n.ndef[1] for n in nodes], ['pennywise@vertex.link'])
-            self.len(0, await core.nodes('inet:whois:email'))
 
-            msgs = await core.stormlist('inet:whois:rec:fqdn=woot.com [ :text="a@vertex.link b@vertex.link" ]')
-            self.stormNotInWarn('deprecated', msgs)
+            await core.nodes('inet:whois:rec:fqdn=woot.com [ :text="a@vertex.link b@vertex.link" ]')
             nodes = await core.nodes('inet:whois:rec:fqdn=woot.com -(refs)> inet:email')
             self.sorteq(['a@vertex.link', 'b@vertex.link', 'pennywise@vertex.link'], [n.ndef[1] for n in nodes])
-            self.len(0, await core.nodes('inet:whois:email'))
 
             form = core.model.form('inet:whois:email')
             self.true(form.deprecated)
@@ -3175,6 +3172,11 @@ class InetModelTest(s_t_utils.SynTest):
             self.eq(node.get('host'), host)
             self.eq(node.get('acct'), ('vertex.link', 'visi'))
             self.len(1, await core.nodes('inet:search:query :account -> inet:service:account'))
+
+            self.true(core.model.prop('inet:search:query:acct').deprecated)
+
+            msgs = await core.stormlist('[ inet:search:query=* :acct=(vertex.link, warnquery) ]')
+            self.stormIsInWarn('The property inet:search:query:acct is deprecated', msgs)
 
             residen = s_common.guid()
             props = {

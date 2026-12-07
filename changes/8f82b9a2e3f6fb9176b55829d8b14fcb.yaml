@@ -1,0 +1,8 @@
+---
+desc: Fixed tag value lifts such as `#tag@=(...)`, interval `@=` lifts, lat/long `near=`
+  lifts, and float `>` and `<` lifts holding the event loop while scanning index entries
+  that do not match.
+desc:literal: false
+prs: []
+type: bug
+...
