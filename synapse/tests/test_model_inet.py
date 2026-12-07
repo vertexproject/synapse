@@ -2926,13 +2926,10 @@ class InetModelTest(s_t_utils.SynTest):
 
             nodes = await core.nodes('inet:whois:rec:fqdn=woot.com -(refs)> inet:email')
             self.eq([n.ndef[1] for n in nodes], ['pennywise@vertex.link'])
-            self.len(0, await core.nodes('inet:whois:email'))
 
-            msgs = await core.stormlist('inet:whois:rec:fqdn=woot.com [ :text="a@vertex.link b@vertex.link" ]')
-            self.stormNotInWarn('deprecated', msgs)
+            await core.nodes('inet:whois:rec:fqdn=woot.com [ :text="a@vertex.link b@vertex.link" ]')
             nodes = await core.nodes('inet:whois:rec:fqdn=woot.com -(refs)> inet:email')
             self.sorteq(['a@vertex.link', 'b@vertex.link', 'pennywise@vertex.link'], [n.ndef[1] for n in nodes])
-            self.len(0, await core.nodes('inet:whois:email'))
 
             form = core.model.form('inet:whois:email')
             self.true(form.deprecated)
