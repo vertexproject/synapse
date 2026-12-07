@@ -3968,7 +3968,10 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
 
             return sorted(name for name in opts if name not in allowed)
 
-        def getTypeError(desc, tname, opts, named=False, has='has'):
+        def getTypeError(desc, tname, opts, kind='prop'):
+            # kind is the type, tagprop, or prop which has the type
+            has = 'is based on' if kind == 'type' else 'has'
+
             if tname in badtypes:
                 return f'{desc} {has} the extended type {tname}, which Synapse 3.x cannot migrate.'
 
@@ -3977,9 +3980,22 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
 
             opts = getReadOpts(tname, opts)
 
+            # a 2.x form whose nodes 3.x splits into several forms has no single 3.x type
             if isinstance(v3type, list):
-                if named or opts:
-                    return f'{desc} {has} the type {tname}, which Synapse 3.x has several forms for.'
+
+                forms = ' and '.join(v3type)
+                if len(v3type) > 2:
+                    forms = ', '.join(v3type[:-1]) + f', and {v3type[-1]}'
+                split = f'{tname}, which Synapse 3.x splits into the forms {forms}'
+
+                if kind == 'type':
+                    return f'{desc} is based on {split}, so there is no single type to base it on.'
+
+                if kind == 'tagprop':
+                    return f'{desc} has the type {split}, and a tag property must have a single type.'
+
+                if opts:
+                    return f'{desc} has type options on {split}, and type options need a single type to apply to.'
 
                 return None
 
@@ -3999,7 +4015,7 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
             for name in ready:
                 (base, opts) = todo.pop(name)
                 desc = f'The extended type {name}'
-                if (mesg := getTypeError(desc, base, opts, named=True, has='is based on')) is not None:
+                if (mesg := getTypeError(desc, base, opts, kind='type')) is not None:
                     badtypes.add(name)
                     yield ('error', mesg)
 
@@ -4082,7 +4098,7 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
                 continue
 
             (tname, topts) = (tdef[0], tdef[1] or {})
-            if (mesg := getTypeError(f'The extended tag property {name}', tname, topts, named=True)) is not None:
+            if (mesg := getTypeError(f'The extended tag property {name}', tname, topts, kind='tagprop')) is not None:
                 yield ('error', mesg)
 
         for (prop, _, _) in self.extunivs.values():

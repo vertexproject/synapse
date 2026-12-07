@@ -774,6 +774,8 @@ class StormlibModelTest(s_test.SynTest):
 
                 await core.addTagProp('tlp', ('int', {}), {})
                 await core.addTagProp('_role', ('ou:role', {}), {})
+                await core.addTagProp('_host', ('it:host', {}), {})
+                await core.addTagProp('_attendee', ('ou:attendee', {}), {})
                 await core.addTagProp('_score', ('int', {'minval': 0}), {})
                 await core.addTagProp('_teststr', ('test:str', {'lower': True}), {})
 
@@ -800,10 +802,12 @@ class StormlibModelTest(s_test.SynTest):
                     'ERROR: The extended property econ:acquired:_gone is on a form which Synapse 3.x removes.',
                     'ERROR: The extended property inet:fqdn:_alias has the type ou:alias, which Synapse 3.x has no type for.',
                     'ERROR: The extended property inet:fqdn:_aliases has the type ou:alias, which Synapse 3.x has no type for.',
-                    'ERROR: The extended property inet:fqdn:_hostopts has the type it:host, which Synapse 3.x has several forms for.',
+                    'ERROR: The extended property inet:fqdn:_hostopts has type options on it:host, which Synapse 3.x splits into the forms it:host, it:cloud:host, it:virtual:host, and it:physical:host, and type options need a single type to apply to.',
                     'ERROR: The extended property inet:ipv6:_clash is migrated onto the same Synapse 3.x property as inet:ipv4:_clash, which has another definition.',
+                    'ERROR: The extended tag property _attendee has the type ou:attendee, which Synapse 3.x splits into the forms entity:attended and entity:registered, and a tag property must have a single type.',
+                    'ERROR: The extended tag property _host has the type it:host, which Synapse 3.x splits into the forms it:host, it:cloud:host, it:virtual:host, and it:physical:host, and a tag property must have a single type.',
                     'ERROR: The extended tag property _role has the type ou:role, which Synapse 3.x has no type for.',
-                    'ERROR: The extended type _t:keys is based on the type crypto:key, which Synapse 3.x has several forms for.',
+                    'ERROR: The extended type _t:keys is based on crypto:key, which Synapse 3.x splits into the forms crypto:key:base, crypto:key:dsa, crypto:key:ecdsa, crypto:key:rsa, and crypto:key:secret, so there is no single type to base it on.',
                     'ERROR: The extended type _t:nameopt has the type options lower, which Synapse 3.x does not allow for inet:dns:name.',
                     'ERROR: The extended type _t:sub is based on the extended type _t:keys, which Synapse 3.x cannot migrate.',
                     'ERROR: The extended universal property _univ is not migrated, since Synapse 3.x has no universal properties.',

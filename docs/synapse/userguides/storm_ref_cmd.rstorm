@@ -2834,7 +2834,8 @@ The check of the Cortex prints an ``ERROR:`` line for each:
 - layer which contains deprecated model elements
 - extended model element which the Synapse 3.x migration cannot migrate:
 
-  - an extended type, form, property, or tag property whose type Synapse 3.x does not have, or has as several forms
+  - an extended type, form, property, or tag property whose type Synapse 3.x does not have, or splits into several forms
+    where a single type is needed (a type, a tag property, or a property with type options)
   - an extended type, form, property, or tag property with type options which Synapse 3.x does not allow
   - an extended property on a form which Synapse 3.x removes
   - an extended property which becomes the same Synapse 3.x property as one on another form, with a different
