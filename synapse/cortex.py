@@ -3928,6 +3928,12 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
 
             name = pkgdef['name']
 
+            if name in s_const.V3_RETIRED_PKGS:
+                mesg = (f'Power-Up {name} is retired and has no Synapse 3.x release. The 3.x migration removes it, '
+                        'along with its vaults, variables and package data.')
+                yield ('warning', mesg)
+                continue
+
             minv = s_const.V3_READY_PKG_VERSIONS.get(name)
             if minv is None:
 
@@ -3965,6 +3971,9 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
                 continue
 
             name = pkgdef['name']
+            if name in s_const.V3_RETIRED_PKGS:
+                continue
+
             maxv = max(i['version'] for i in inits['versions'])
             curv = await self.getStormPkgVar(name, 'storage:version', default=-1)
             if curv < maxv:

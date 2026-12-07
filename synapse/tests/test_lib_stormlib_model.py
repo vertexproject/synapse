@@ -460,6 +460,46 @@ class StormlibModelTest(s_test.SynTest):
 
                         self.stormNotInPrint('These services have errors', msgs)
 
+                        # a retired Power-Up is a warning, even with its inits incomplete, never an error
+                        pkgdef = {
+                            'name': 'oldvtxpkg',
+                            'version': '1.0.0',
+                            'author': vtxauthor,
+                            'inits': {'versions': [
+                                {'version': 1, 'name': 'one', 'inaugural': True, 'query': '$lib.raise(Fail, nope)'},
+                            ]},
+                        }
+                        waiter = core.waiter(1, 'core:pkg:onload:complete')
+                        await core.addStormPkg(pkgdef)
+                        self.nn(await waiter.wait(timeout=10))
+
+                        msgs = await core.stormlist('v3.prepare --dry-run')
+                        self.stormIsInPrint('ERROR: Power-Up oldvtxpkg is not yet available for Synapse 3.x.', msgs)
+                        self.stormIsInPrint('ERROR: Power-Up oldvtxpkg has not completed its inits yet', msgs)
+
+                        await core.addStormPkg({'name': 'oldthirdpkg', 'version': '1.0.0',
+                                                'author': {'url': 'https://example.com', 'name': 'Example'}})
+
+                        retired = frozenset(('oldvtxpkg', 'oldthirdpkg', 'notinstalledpkg'))
+                        with mock.patch.object(s_const, 'V3_RETIRED_PKGS', retired):
+                            msgs = await core.stormlist('v3.prepare --dry-run')
+                            self.stormNotInPrint('ERROR: ', msgs)
+                            self.stormNotInPrint('notinstalledpkg', msgs)
+                            warns = [m[1]['mesg'] for m in msgs if m[0] == 'print' and m[1]['mesg'].startswith('WARNING: ')]
+                            self.sorteq(warns, [
+                                'WARNING: Power-Up oldthirdpkg is retired and has no Synapse 3.x release. The 3.x migration '
+                                'removes it, along with its vaults, variables and package data.',
+                                'WARNING: Power-Up oldvtxpkg is retired and has no Synapse 3.x release. The 3.x migration '
+                                'removes it, along with its vaults, variables and package data.',
+                            ])
+                            self.stormIsInPrint('Your Cortex has no errors blocking Synapse 3.x.', msgs)
+
+                        await core.delStormPkg('oldvtxpkg')
+                        await core.delStormPkg('oldthirdpkg')
+
+                        msgs = await core.stormlist('v3.prepare --help')
+                        self.stormIsInPrint('retired and has no Synapse 3.x release, which the Synapse 3.x migration', msgs)
+
                         # each Storm service is checked and prepared in a section of its own
                         async with self.getTestCell(V3ReadyCell) as ready, self.getTestCell(NoV3ReadyCell) as noready:
 
