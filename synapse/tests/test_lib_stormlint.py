@@ -520,7 +520,7 @@ class StormLintTest(s_t_utils.SynTest):
             (1, 26, 'inet:web:acct is removed in 3.x, use the inet:service:* forms.'),
             (2, 2, 'it:av:sig is removed in 3.x, use it:av:scan:result.'),
             (2, 15, 'syn:cron is removed in 3.x, use cron.list or $lib.cron.list().'),
-            (2, 26, 'inet:whois:email is removed in 3.x, use entity:contact in the :contacts of the record.'),
+            (2, 26, 'inet:whois:email is removed in 3.x, use a -(refs)> edge from the record to the inet:email.'),
             (3, 1, 'risk:availability is removed in 3.x.'),
             (3, 19, 'inet:service:thread is removed in 3.x.'),
         ))
