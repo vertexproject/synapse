@@ -1777,7 +1777,7 @@ class LibModelMigrationsQueue(s_stormtypes.Lib):
                     (s_layer.EDIT_TAG_SET, (tagname, tagvalu, None), ()),
                 )
 
-            for tagprop, tagpropvalu in sode.get('tagprops', {}).items():
+            for tagname, tagpropvalu in sode.get('tagprops', {}).items():
                 for propname, propvalu in tagpropvalu.items():
                     propvalu, stortype = propvalu
                     nodeedits[layriden][buid][2].append(
