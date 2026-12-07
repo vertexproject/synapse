@@ -2824,7 +2824,8 @@ class InetModule(s_module.CoreModule):
                             'doc': 'The time the web search was issued.',
                         }),
                         ('acct', ('inet:web:acct', {}), {
-                            'doc': 'The account that the query was issued as.',
+                            'deprecated': True,
+                            'doc': 'Deprecated. Please use :account.',
                         }),
                         ('host', ('it:host', {}), {
                             'doc': 'The host that issued the query.',
