@@ -1519,8 +1519,7 @@ Lift all organizations whose name starts with the word "Acme ":
 
 Filter a set of Internet accounts to those with usernames starting with 'matrix':
 
-.. storm-pre:: [ inet:service:account=(twitter,matrixmaster) :user=matrixmaster ]
-.. storm-pre:: [ inet:service:account=(twitter,matrixneo) :user=matrixneo ]
+.. storm-pre:: [ inet:service:account=({"user": "matrixmaster"}) inet:service:account=({"user": "matrixneo"}) ]
 .. storm-cli:: inet:service:account +:user^=matrix
 
 
