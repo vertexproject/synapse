@@ -1,0 +1,5119 @@
+{
+  "forms": {
+    "auth:access": [],
+    "auth:creds": [],
+    "belief:subscriber": [
+      "entity:believed"
+    ],
+    "belief:system": [
+      "belief:system"
+    ],
+    "belief:system:type:taxonomy": [
+      "belief:system:type:taxonomy"
+    ],
+    "belief:tenet": [
+      "belief:tenet"
+    ],
+    "biz:bundle": [
+      "econ:lineitem"
+    ],
+    "biz:deal": [
+      "biz:deal"
+    ],
+    "biz:dealstatus": [],
+    "biz:dealtype": [
+      "biz:deal:type:taxonomy"
+    ],
+    "biz:listing": [
+      "biz:listing"
+    ],
+    "biz:prodtype": [
+      "biz:product:type:taxonomy"
+    ],
+    "biz:product": [
+      "biz:product"
+    ],
+    "biz:rfp": [
+      "biz:rfp"
+    ],
+    "biz:service": [
+      "biz:service"
+    ],
+    "biz:stake": [
+      "entity:owned"
+    ],
+    "crypto:algorithm": [
+      "meta:algorithm"
+    ],
+    "crypto:currency:address": [
+      "crypto:currency:address"
+    ],
+    "crypto:currency:block": [
+      "crypto:currency:block"
+    ],
+    "crypto:currency:bridge:swap": [
+      "crypto:currency:bridge:swap"
+    ],
+    "crypto:currency:chain": [
+      "crypto:currency:chain"
+    ],
+    "crypto:currency:client": [
+      "crypto:currency:client"
+    ],
+    "crypto:currency:coin": [
+      "crypto:currency:chain"
+    ],
+    "crypto:currency:transaction": [
+      "crypto:currency:transaction"
+    ],
+    "crypto:key": [
+      "crypto:key:base",
+      "crypto:key:dsa",
+      "crypto:key:ecdsa",
+      "crypto:key:rsa",
+      "crypto:key:secret"
+    ],
+    "crypto:payment:fee": [
+      "crypto:payment:fee"
+    ],
+    "crypto:payment:input": [
+      "crypto:payment:input"
+    ],
+    "crypto:payment:output": [
+      "crypto:payment:output"
+    ],
+    "crypto:smart:contract": [
+      "crypto:smart:contract"
+    ],
+    "crypto:smart:effect:burntoken": [
+      "crypto:smart:effect:burntoken"
+    ],
+    "crypto:smart:effect:edittokensupply": [
+      "crypto:smart:effect:edittokensupply"
+    ],
+    "crypto:smart:effect:freeze": [
+      "crypto:smart:effect:freeze"
+    ],
+    "crypto:smart:effect:minttoken": [
+      "crypto:smart:effect:minttoken"
+    ],
+    "crypto:smart:effect:proxytoken": [
+      "crypto:smart:effect:proxytoken"
+    ],
+    "crypto:smart:effect:proxytokenall": [
+      "crypto:smart:effect:proxytokenall"
+    ],
+    "crypto:smart:effect:proxytokens": [
+      "crypto:smart:effect:proxytokens"
+    ],
+    "crypto:smart:effect:seize": [
+      "crypto:smart:effect:seize"
+    ],
+    "crypto:smart:effect:swaptokens": [
+      "crypto:smart:effect:swaptokens"
+    ],
+    "crypto:smart:effect:transfertoken": [
+      "crypto:smart:effect:transfertoken"
+    ],
+    "crypto:smart:effect:transfertokens": [
+      "crypto:smart:effect:transfertokens"
+    ],
+    "crypto:smart:token": [
+      "crypto:smart:token"
+    ],
+    "crypto:x509:cert": [
+      "crypto:x509:cert"
+    ],
+    "crypto:x509:crl": [
+      "crypto:x509:crl"
+    ],
+    "crypto:x509:revoked": [
+      "crypto:x509:revoked"
+    ],
+    "crypto:x509:signedfile": [
+      "crypto:x509:signedfile"
+    ],
+    "doc:policy": [
+      "doc:policy"
+    ],
+    "doc:policy:type:taxonomy": [
+      "doc:policy:type:taxonomy"
+    ],
+    "doc:requirement": [
+      "doc:requirement"
+    ],
+    "doc:requirement:type:taxonomy": [
+      "doc:requirement:type:taxonomy"
+    ],
+    "doc:resume": [
+      "doc:resume"
+    ],
+    "doc:resume:type:taxonomy": [
+      "doc:resume:type:taxonomy"
+    ],
+    "doc:standard": [
+      "doc:standard"
+    ],
+    "doc:standard:type:taxonomy": [
+      "doc:standard:type:taxonomy"
+    ],
+    "econ:acct:balance": [
+      "econ:balance"
+    ],
+    "econ:acct:invoice": [
+      "econ:invoice"
+    ],
+    "econ:acct:payment": [
+      "econ:payment"
+    ],
+    "econ:acct:receipt": [
+      "econ:receipt"
+    ],
+    "econ:acquired": [],
+    "econ:bank:aba:rtn": [
+      "econ:bank:aba:rtn"
+    ],
+    "econ:bank:account": [
+      "econ:account"
+    ],
+    "econ:bank:account:type:taxonomy": [
+      "econ:account:type:taxonomy"
+    ],
+    "econ:bank:balance": [
+      "econ:balance"
+    ],
+    "econ:bank:iban": [
+      "econ:bank:iban"
+    ],
+    "econ:bank:statement": [
+      "econ:statement"
+    ],
+    "econ:bank:swift:bic": [
+      "econ:bank:swift:bic"
+    ],
+    "econ:currency": [
+      "econ:currency"
+    ],
+    "econ:fin:bar": [
+      "econ:security:ochlv"
+    ],
+    "econ:fin:exchange": [
+      "econ:exchange"
+    ],
+    "econ:fin:security": [
+      "econ:security"
+    ],
+    "econ:fin:tick": [
+      "econ:security:telem"
+    ],
+    "econ:pay:card": [
+      "econ:pay:card"
+    ],
+    "econ:pay:iin": [
+      "econ:pay:iin"
+    ],
+    "econ:pay:pan": [
+      "econ:pay:pan"
+    ],
+    "econ:purchase": [
+      "econ:purchase"
+    ],
+    "econ:receipt:item": [
+      "econ:lineitem"
+    ],
+    "edge:has": [],
+    "edge:refs": [],
+    "edge:wentto": [],
+    "edu:class": [
+      "edu:class"
+    ],
+    "edu:course": [
+      "edu:course"
+    ],
+    "entity:name": [
+      "entity:name"
+    ],
+    "entity:relationship": [
+      "entity:relationship"
+    ],
+    "entity:relationship:type:taxonomy": [
+      "entity:relationship:type:taxonomy"
+    ],
+    "file:archive:entry": [
+      "file:archive:entry"
+    ],
+    "file:attachment": [
+      "file:attachment"
+    ],
+    "file:base": [
+      "file:base"
+    ],
+    "file:bytes": [
+      "file:bytes"
+    ],
+    "file:filepath": [
+      "file:exemplar:entry"
+    ],
+    "file:ismime": [
+      "file:bytes"
+    ],
+    "file:mime": [
+      "file:mime"
+    ],
+    "file:mime:gif": [
+      "file:mime:gif"
+    ],
+    "file:mime:jpg": [
+      "file:mime:jpg"
+    ],
+    "file:mime:lnk": [
+      "file:mime:lnk"
+    ],
+    "file:mime:macho:loadcmd": [
+      "file:mime:macho:loadcmd"
+    ],
+    "file:mime:macho:section": [
+      "file:mime:macho:section"
+    ],
+    "file:mime:macho:segment": [
+      "file:mime:macho:segment"
+    ],
+    "file:mime:macho:uuid": [
+      "file:mime:macho:uuid"
+    ],
+    "file:mime:macho:version": [
+      "file:mime:macho:version"
+    ],
+    "file:mime:msdoc": [
+      "file:mime:msdoc"
+    ],
+    "file:mime:msppt": [
+      "file:mime:msppt"
+    ],
+    "file:mime:msxls": [
+      "file:mime:msxls"
+    ],
+    "file:mime:pdf": [
+      "file:mime:pdf"
+    ],
+    "file:mime:pe:export": [
+      "file:mime:pe:export"
+    ],
+    "file:mime:pe:resource": [
+      "file:mime:pe:resource"
+    ],
+    "file:mime:pe:section": [
+      "file:mime:pe:section"
+    ],
+    "file:mime:pe:vsvers:info": [
+      "file:mime:pe"
+    ],
+    "file:mime:pe:vsvers:keyval": [
+      "file:mime:pe:vsvers:keyval"
+    ],
+    "file:mime:png": [
+      "file:mime:png"
+    ],
+    "file:mime:rtf": [
+      "file:mime:rtf"
+    ],
+    "file:mime:tif": [
+      "file:mime:tif"
+    ],
+    "file:path": [
+      "file:path"
+    ],
+    "file:string": [],
+    "file:subfile": [
+      "file:subfile:entry"
+    ],
+    "geo:name": [
+      "geo:name"
+    ],
+    "geo:nloc": [],
+    "geo:place": [
+      "geo:place"
+    ],
+    "geo:place:taxonomy": [
+      "geo:place:type:taxonomy"
+    ],
+    "geo:telem": [
+      "geo:telem"
+    ],
+    "gov:cn:icp": [],
+    "gov:cn:mucd": [
+      "gov:cn:mucd"
+    ],
+    "gov:us:cage": [
+      "gov:us:cage"
+    ],
+    "gov:us:ssn": [
+      "gov:us:ssn"
+    ],
+    "gov:us:zip": [
+      "gov:us:zip"
+    ],
+    "graph:cluster": [],
+    "graph:edge": [],
+    "graph:event": [],
+    "graph:node": [],
+    "graph:timeedge": [],
+    "hash:md5": [
+      "crypto:hash:md5"
+    ],
+    "hash:sha1": [
+      "crypto:hash:sha1"
+    ],
+    "hash:sha256": [
+      "crypto:hash:sha256"
+    ],
+    "hash:sha384": [
+      "crypto:hash:sha384"
+    ],
+    "hash:sha512": [
+      "crypto:hash:sha512"
+    ],
+    "hash:ssdeep": [
+      "crypto:hash:ssdeep"
+    ],
+    "inet:asn": [
+      "inet:asn"
+    ],
+    "inet:asnet4": [
+      "inet:asnet"
+    ],
+    "inet:asnet6": [
+      "inet:asnet"
+    ],
+    "inet:banner": [
+      "inet:banner"
+    ],
+    "inet:cidr4": [
+      "inet:net"
+    ],
+    "inet:cidr6": [
+      "inet:net"
+    ],
+    "inet:client": [
+      "inet:client"
+    ],
+    "inet:dns:a": [
+      "inet:dns:a"
+    ],
+    "inet:dns:aaaa": [
+      "inet:dns:aaaa"
+    ],
+    "inet:dns:answer": [
+      "inet:dns:answer"
+    ],
+    "inet:dns:cname": [
+      "inet:dns:cname"
+    ],
+    "inet:dns:dynreg": [
+      "inet:dns:dynreg"
+    ],
+    "inet:dns:mx": [
+      "inet:dns:mx"
+    ],
+    "inet:dns:ns": [
+      "inet:dns:ns"
+    ],
+    "inet:dns:query": [
+      "inet:dns:query"
+    ],
+    "inet:dns:request": [
+      "inet:dns:request"
+    ],
+    "inet:dns:rev": [
+      "inet:dns:rev"
+    ],
+    "inet:dns:rev6": [
+      "inet:dns:rev"
+    ],
+    "inet:dns:soa": [
+      "inet:dns:soa"
+    ],
+    "inet:dns:txt": [
+      "inet:dns:txt"
+    ],
+    "inet:dns:wild:a": [
+      "inet:dns:wild:a"
+    ],
+    "inet:dns:wild:aaaa": [
+      "inet:dns:wild:aaaa"
+    ],
+    "inet:download": [
+      "it:exec:fetch"
+    ],
+    "inet:egress": [
+      "inet:egress"
+    ],
+    "inet:email": [
+      "inet:email"
+    ],
+    "inet:email:header": [
+      "inet:email:header"
+    ],
+    "inet:email:message": [
+      "inet:email:message"
+    ],
+    "inet:email:message:attachment": [
+      "file:attachment"
+    ],
+    "inet:email:message:link": [
+      "inet:hyperlink"
+    ],
+    "inet:flow": [
+      "inet:flow"
+    ],
+    "inet:fqdn": [
+      "inet:fqdn"
+    ],
+    "inet:group": [
+      "entity:name"
+    ],
+    "inet:http:cookie": [
+      "inet:http:cookie"
+    ],
+    "inet:http:param": [
+      "inet:http:param"
+    ],
+    "inet:http:request": [
+      "inet:http:request"
+    ],
+    "inet:http:request:header": [
+      "inet:http:request:header"
+    ],
+    "inet:http:response:header": [
+      "inet:http:response:header"
+    ],
+    "inet:http:session": [
+      "inet:http:session"
+    ],
+    "inet:iface": [
+      "it:nic"
+    ],
+    "inet:ipv4": [
+      "inet:ip"
+    ],
+    "inet:ipv6": [
+      "inet:ip"
+    ],
+    "inet:mac": [
+      "inet:mac"
+    ],
+    "inet:passwd": [
+      "auth:passwd"
+    ],
+    "inet:proto": [
+      "inet:proto"
+    ],
+    "inet:rfc2822:addr": [
+      "inet:rfc2822:addr"
+    ],
+    "inet:search:query": [
+      "inet:search:query"
+    ],
+    "inet:search:result": [
+      "inet:search:result"
+    ],
+    "inet:server": [
+      "inet:server"
+    ],
+    "inet:servfile": [
+      "inet:serverfile"
+    ],
+    "inet:service:access": [
+      "inet:service:access"
+    ],
+    "inet:service:account": [
+      "inet:service:account"
+    ],
+    "inet:service:agent": [
+      "inet:service:agent"
+    ],
+    "inet:service:app": [],
+    "inet:service:bucket": [
+      "inet:service:bucket"
+    ],
+    "inet:service:bucket:item": [
+      "inet:service:bucket:item"
+    ],
+    "inet:service:channel": [
+      "inet:service:channel"
+    ],
+    "inet:service:channel:member": [
+      "inet:service:member"
+    ],
+    "inet:service:emote": [
+      "inet:service:emote"
+    ],
+    "inet:service:group": [
+      "inet:service:role"
+    ],
+    "inet:service:group:member": [
+      "inet:service:member"
+    ],
+    "inet:service:instance": [],
+    "inet:service:login": [
+      "inet:service:login"
+    ],
+    "inet:service:message": [
+      "inet:service:message"
+    ],
+    "inet:service:message:attachment": [
+      "file:attachment"
+    ],
+    "inet:service:message:link": [
+      "inet:hyperlink"
+    ],
+    "inet:service:message:type:taxonomy": [
+      "inet:service:message:type:taxonomy"
+    ],
+    "inet:service:permission": [
+      "inet:service:permission"
+    ],
+    "inet:service:permission:type:taxonomy": [
+      "inet:service:permission:type:taxonomy"
+    ],
+    "inet:service:platform": [
+      "inet:service:platform"
+    ],
+    "inet:service:platform:type:taxonomy": [
+      "inet:service:platform:type:taxonomy"
+    ],
+    "inet:service:relationship": [
+      "inet:service:relationship"
+    ],
+    "inet:service:relationship:type:taxonomy": [
+      "inet:service:relationship:type:taxonomy"
+    ],
+    "inet:service:resource": [
+      "inet:service:resource"
+    ],
+    "inet:service:resource:type:taxonomy": [
+      "inet:service:resource:type:taxonomy"
+    ],
+    "inet:service:rule": [
+      "inet:service:rule"
+    ],
+    "inet:service:session": [
+      "inet:service:session"
+    ],
+    "inet:service:subscription": [
+      "inet:service:subscription"
+    ],
+    "inet:service:subscription:level:taxonomy": [
+      "inet:service:subscription:level:taxonomy"
+    ],
+    "inet:service:tenant": [
+      "inet:service:tenant"
+    ],
+    "inet:service:thread": [],
+    "inet:ssl:cert": [],
+    "inet:ssl:jarmhash": [
+      "inet:tls:jarmhash"
+    ],
+    "inet:ssl:jarmsample": [
+      "inet:tls:jarmsample"
+    ],
+    "inet:tls:clientcert": [
+      "inet:tls:clientcert"
+    ],
+    "inet:tls:handshake": [
+      "inet:tls:handshake"
+    ],
+    "inet:tls:ja3:sample": [
+      "inet:tls:ja3:sample"
+    ],
+    "inet:tls:ja3s:sample": [
+      "inet:tls:ja3s:sample"
+    ],
+    "inet:tls:ja4": [
+      "inet:tls:ja4"
+    ],
+    "inet:tls:ja4:sample": [
+      "inet:tls:ja4:sample"
+    ],
+    "inet:tls:ja4s": [
+      "inet:tls:ja4s"
+    ],
+    "inet:tls:ja4s:sample": [
+      "inet:tls:ja4s:sample"
+    ],
+    "inet:tls:servercert": [
+      "inet:tls:servercert"
+    ],
+    "inet:tunnel": [
+      "inet:tunnel"
+    ],
+    "inet:tunnel:type:taxonomy": [
+      "inet:tunnel:type:taxonomy"
+    ],
+    "inet:url": [
+      "inet:url"
+    ],
+    "inet:url:mirror": [
+      "inet:url:mirror"
+    ],
+    "inet:urlfile": [
+      "inet:urlfile"
+    ],
+    "inet:urlredir": [
+      "inet:url:redir"
+    ],
+    "inet:user": [
+      "entity:name"
+    ],
+    "inet:web:acct": [],
+    "inet:web:action": [],
+    "inet:web:attachment": [],
+    "inet:web:channel": [],
+    "inet:web:chprofile": [],
+    "inet:web:file": [],
+    "inet:web:follows": [],
+    "inet:web:group": [],
+    "inet:web:hashtag": [
+      "lang:hashtag"
+    ],
+    "inet:web:instance": [],
+    "inet:web:logon": [],
+    "inet:web:memb": [],
+    "inet:web:member": [],
+    "inet:web:mesg": [],
+    "inet:web:post": [],
+    "inet:web:post:link": [],
+    "inet:whois:contact": [
+      "entity:contact"
+    ],
+    "inet:whois:email": [],
+    "inet:whois:ipcontact": [
+      "inet:whois:iprecord"
+    ],
+    "inet:whois:ipquery": [
+      "inet:whois:ipquery"
+    ],
+    "inet:whois:iprec": [
+      "inet:whois:iprecord"
+    ],
+    "inet:whois:rar": [
+      "entity:name"
+    ],
+    "inet:whois:rec": [
+      "inet:whois:record"
+    ],
+    "inet:whois:recns": [
+      "inet:whois:record"
+    ],
+    "inet:whois:reg": [
+      "entity:name"
+    ],
+    "inet:whois:regid": [],
+    "inet:wifi:ap": [
+      "inet:wifi:ap"
+    ],
+    "inet:wifi:ssid": [
+      "inet:wifi:ssid"
+    ],
+    "iso:oid": [
+      "iso:oid"
+    ],
+    "it:account": [
+      "it:host:account"
+    ],
+    "it:adid": [
+      "it:adid"
+    ],
+    "it:app:sigma:matched": [
+      "it:app:sigma:matched"
+    ],
+    "it:app:sigma:rule": [
+      "it:app:sigma:rule"
+    ],
+    "it:app:snort:hit": [
+      "it:app:snort:matched"
+    ],
+    "it:app:snort:rule": [
+      "it:app:snort:rule"
+    ],
+    "it:app:suricata:matched": [
+      "it:app:suricata:matched"
+    ],
+    "it:app:suricata:rule": [
+      "it:app:suricata:rule"
+    ],
+    "it:app:yara:match": [
+      "it:app:yara:matched"
+    ],
+    "it:app:yara:netmatch": [
+      "it:app:yara:matched"
+    ],
+    "it:app:yara:procmatch": [
+      "it:app:yara:matched"
+    ],
+    "it:app:yara:rule": [
+      "it:app:yara:rule"
+    ],
+    "it:auth:passwdhash": [
+      "crypto:salthash"
+    ],
+    "it:av:filehit": [],
+    "it:av:prochit": [],
+    "it:av:scan:result": [
+      "it:av:scan:result"
+    ],
+    "it:av:sig": [],
+    "it:av:signame": [
+      "it:av:signame"
+    ],
+    "it:cmd": [
+      "it:cmd"
+    ],
+    "it:cmd:history": [
+      "it:exec:command"
+    ],
+    "it:cmd:session": [
+      "it:cmd:session"
+    ],
+    "it:dev:function": [
+      "it:dev:function"
+    ],
+    "it:dev:function:sample": [
+      "it:dev:function:sample"
+    ],
+    "it:dev:int": [
+      "it:dev:int"
+    ],
+    "it:dev:mutex": [
+      "it:dev:str"
+    ],
+    "it:dev:pipe": [
+      "it:dev:str"
+    ],
+    "it:dev:regkey": [
+      "it:os:windows:registry:key"
+    ],
+    "it:dev:regval": [
+      "it:os:windows:registry:entry"
+    ],
+    "it:dev:repo": [
+      "it:dev:repo"
+    ],
+    "it:dev:repo:branch": [
+      "it:dev:repo:branch"
+    ],
+    "it:dev:repo:commit": [
+      "it:dev:repo:commit"
+    ],
+    "it:dev:repo:diff": [
+      "it:dev:repo:diff"
+    ],
+    "it:dev:repo:diff:comment": [
+      "inet:service:comment"
+    ],
+    "it:dev:repo:entry": [
+      "it:dev:repo:entry"
+    ],
+    "it:dev:repo:issue": [
+      "it:dev:repo:issue"
+    ],
+    "it:dev:repo:issue:comment": [
+      "inet:service:comment"
+    ],
+    "it:dev:repo:issue:label": [
+      "inet:service:labeled"
+    ],
+    "it:dev:repo:label": [
+      "inet:service:label"
+    ],
+    "it:dev:repo:remote": [
+      "it:dev:repo:remote"
+    ],
+    "it:dev:repo:type:taxonomy": [
+      "it:dev:repo:type:taxonomy"
+    ],
+    "it:dev:str": [
+      "it:dev:str"
+    ],
+    "it:domain": [
+      "inet:service:platform"
+    ],
+    "it:exec:bind": [
+      "it:exec:bind"
+    ],
+    "it:exec:file:add": [
+      "it:exec:file:add"
+    ],
+    "it:exec:file:del": [
+      "it:exec:file:del"
+    ],
+    "it:exec:file:read": [
+      "it:exec:file:read"
+    ],
+    "it:exec:file:write": [
+      "it:exec:file:write"
+    ],
+    "it:exec:loadlib": [
+      "it:exec:lib:load"
+    ],
+    "it:exec:mmap": [
+      "it:exec:mmap:add"
+    ],
+    "it:exec:mutex": [
+      "it:exec:mutex:add"
+    ],
+    "it:exec:pipe": [
+      "it:exec:pipe:add"
+    ],
+    "it:exec:proc": [
+      "it:exec:proc"
+    ],
+    "it:exec:query": [
+      "it:exec:query"
+    ],
+    "it:exec:reg:del": [
+      "it:exec:windows:registry:del"
+    ],
+    "it:exec:reg:get": [
+      "it:exec:windows:registry:get"
+    ],
+    "it:exec:reg:set": [
+      "it:exec:windows:registry:set"
+    ],
+    "it:exec:thread": [
+      "it:exec:thread"
+    ],
+    "it:exec:url": [
+      "it:exec:fetch"
+    ],
+    "it:fs:file": [
+      "file:system:entry"
+    ],
+    "it:group": [
+      "it:host:group"
+    ],
+    "it:host": [
+      "it:host"
+    ],
+    "it:host:tenancy": [
+      "it:host:tenancy"
+    ],
+    "it:hostname": [
+      "it:hostname"
+    ],
+    "it:hostsoft": [
+      "it:installed"
+    ],
+    "it:hosturl": [
+      "it:exec:fetch"
+    ],
+    "it:log:event": [
+      "it:log:event"
+    ],
+    "it:log:event:type:taxonomy": [
+      "it:log:event:type:taxonomy"
+    ],
+    "it:logon": [
+      "it:host:login"
+    ],
+    "it:mitre:attack:campaign": [
+      "entity:campaign"
+    ],
+    "it:mitre:attack:data:component": [],
+    "it:mitre:attack:datasource": [],
+    "it:mitre:attack:flow": [],
+    "it:mitre:attack:group": [
+      "risk:threat"
+    ],
+    "it:mitre:attack:mitigation": [
+      "risk:mitigation"
+    ],
+    "it:mitre:attack:software": [
+      "it:software"
+    ],
+    "it:mitre:attack:tactic": [
+      "plan:phase"
+    ],
+    "it:mitre:attack:technique": [
+      "meta:technique"
+    ],
+    "it:network": [
+      "it:network"
+    ],
+    "it:network:type:taxonomy": [
+      "it:network:type:taxonomy"
+    ],
+    "it:os:android:aaid": [],
+    "it:os:android:ibroadcast": [
+      "it:os:android:ibroadcast"
+    ],
+    "it:os:android:ilisten": [
+      "it:os:android:ilisten"
+    ],
+    "it:os:android:intent": [
+      "it:os:android:intent"
+    ],
+    "it:os:android:perm": [
+      "it:os:android:perm"
+    ],
+    "it:os:android:reqperm": [
+      "it:os:android:reqperm"
+    ],
+    "it:os:ios:idfa": [],
+    "it:os:posix:cron": [
+      "it:os:posix:cron"
+    ],
+    "it:os:windows:service": [
+      "it:os:windows:service"
+    ],
+    "it:os:windows:task": [
+      "it:os:windows:task"
+    ],
+    "it:prod:component": [
+      "it:host:component"
+    ],
+    "it:prod:hardware": [
+      "it:hardware"
+    ],
+    "it:prod:hardwaretype": [
+      "it:hardware:type:taxonomy"
+    ],
+    "it:prod:soft": [
+      "it:software"
+    ],
+    "it:prod:soft:taxonomy": [
+      "it:software:type:taxonomy"
+    ],
+    "it:prod:softfile": [
+      "file:exemplar:entry"
+    ],
+    "it:prod:softid": [
+      "it:softid"
+    ],
+    "it:prod:softlib": [],
+    "it:prod:softname": [
+      "it:softwarename"
+    ],
+    "it:prod:softos": [],
+    "it:prod:softreg": [],
+    "it:prod:softver": [
+      "it:software"
+    ],
+    "it:query": [
+      "it:query"
+    ],
+    "it:reveng:filefunc": [
+      "it:dev:function:sample"
+    ],
+    "it:reveng:funcstr": [],
+    "it:reveng:function": [
+      "it:dev:function"
+    ],
+    "it:reveng:impfunc": [
+      "it:dev:str"
+    ],
+    "it:screenshot": [
+      "it:exec:screenshot"
+    ],
+    "it:sec:c2:config": [
+      "it:sec:c2:config"
+    ],
+    "it:sec:cpe": [
+      "it:sec:cpe"
+    ],
+    "it:sec:cve": [
+      "it:sec:cve"
+    ],
+    "it:sec:cwe": [
+      "it:sec:cwe"
+    ],
+    "it:sec:metrics": [
+      "it:sec:metrics"
+    ],
+    "it:sec:stix:bundle": [
+      "it:sec:stix:bundle"
+    ],
+    "it:sec:stix:indicator": [
+      "it:sec:stix:indicator"
+    ],
+    "it:sec:vuln:scan": [
+      "it:sec:vuln:scan"
+    ],
+    "it:sec:vuln:scan:result": [
+      "it:sec:vuln:scan:result"
+    ],
+    "it:software:image": [
+      "it:software:image"
+    ],
+    "it:storage:mount": [
+      "it:storage:mount"
+    ],
+    "it:storage:volume": [
+      "it:storage:volume"
+    ],
+    "it:storage:volume:type:taxonomy": [
+      "it:storage:volume:type:taxonomy"
+    ],
+    "lang:idiom": [],
+    "lang:language": [
+      "lang:language"
+    ],
+    "lang:name": [
+      "lang:name"
+    ],
+    "lang:phrase": [
+      "lang:phrase"
+    ],
+    "lang:trans": [],
+    "lang:translation": [
+      "lang:translation"
+    ],
+    "mat:item": [
+      "mat:item"
+    ],
+    "mat:itemimage": [],
+    "mat:spec": [
+      "mat:spec"
+    ],
+    "mat:specimage": [],
+    "math:algorithm": [
+      "meta:algorithm"
+    ],
+    "math:algorithm:type:taxonomy": [
+      "meta:algorithm:type:taxonomy"
+    ],
+    "media:news": [
+      "doc:report"
+    ],
+    "media:news:taxonomy": [
+      "doc:report:type:taxonomy"
+    ],
+    "media:topic": [
+      "meta:topic"
+    ],
+    "meta:aggregate": [
+      "meta:aggregate"
+    ],
+    "meta:aggregate:type:taxonomy": [
+      "meta:aggregate:type:taxonomy"
+    ],
+    "meta:cluster": [
+      "meta:cluster"
+    ],
+    "meta:cluster:type:taxonomy": [
+      "meta:cluster:type:taxonomy"
+    ],
+    "meta:event": [
+      "meta:event"
+    ],
+    "meta:event:taxonomy": [
+      "meta:event:type:taxonomy"
+    ],
+    "meta:feed": [
+      "meta:feed"
+    ],
+    "meta:feed:type:taxonomy": [
+      "meta:feed:type:taxonomy"
+    ],
+    "meta:note": [
+      "meta:note"
+    ],
+    "meta:note:type:taxonomy": [
+      "meta:note:type:taxonomy"
+    ],
+    "meta:rule": [
+      "meta:rule"
+    ],
+    "meta:rule:status:taxonomy": [],
+    "meta:rule:type:taxonomy": [
+      "meta:rule:type:taxonomy"
+    ],
+    "meta:ruleset": [
+      "meta:ruleset"
+    ],
+    "meta:seen": [],
+    "meta:source": [
+      "meta:source"
+    ],
+    "meta:timeline": [
+      "meta:timeline"
+    ],
+    "meta:timeline:taxonomy": [
+      "meta:timeline:type:taxonomy"
+    ],
+    "ou:asset": [
+      "ou:asset"
+    ],
+    "ou:asset:status:taxonomy": [],
+    "ou:asset:type:taxonomy": [
+      "ou:asset:type:taxonomy"
+    ],
+    "ou:attendee": [
+      "entity:attended",
+      "entity:registered"
+    ],
+    "ou:award": [
+      "meta:award"
+    ],
+    "ou:campaign": [
+      "entity:campaign"
+    ],
+    "ou:campname": [
+      "entity:name"
+    ],
+    "ou:camptype": [
+      "entity:campaign:type:taxonomy"
+    ],
+    "ou:candidate": [
+      "ou:candidate"
+    ],
+    "ou:candidate:method:taxonomy": [
+      "ou:candidate:method:taxonomy"
+    ],
+    "ou:candidate:referral": [
+      "ou:candidate:referral"
+    ],
+    "ou:conference": [
+      "ou:conference"
+    ],
+    "ou:conference:attendee": [],
+    "ou:conference:event": [
+      "ou:event"
+    ],
+    "ou:conference:event:attendee": [],
+    "ou:conflict": [
+      "entity:conflict"
+    ],
+    "ou:contest": [
+      "ou:contest"
+    ],
+    "ou:contest:result": [
+      "ou:contest:result"
+    ],
+    "ou:contract": [
+      "doc:contract"
+    ],
+    "ou:contribution": [
+      "entity:contributed"
+    ],
+    "ou:conttype": [
+      "doc:contract:type:taxonomy"
+    ],
+    "ou:employment": [
+      "ou:employment:type:taxonomy"
+    ],
+    "ou:enacted": [
+      "ou:enacted"
+    ],
+    "ou:enacted:status:taxonomy": [],
+    "ou:goal": [
+      "entity:goal"
+    ],
+    "ou:goal:type:taxonomy": [
+      "entity:goal:type:taxonomy"
+    ],
+    "ou:goalname": [],
+    "ou:hasalias": [],
+    "ou:hasgoal": [],
+    "ou:id:number": [
+      "ou:id"
+    ],
+    "ou:id:type": [
+      "ou:id:type:taxonomy"
+    ],
+    "ou:id:update": [
+      "ou:id:history"
+    ],
+    "ou:industry": [
+      "ind:industry"
+    ],
+    "ou:industry:type:taxonomy": [
+      "ind:industry:type:taxonomy"
+    ],
+    "ou:industryname": [
+      "ind:name"
+    ],
+    "ou:jobtitle": [
+      "entity:title"
+    ],
+    "ou:jobtype": [
+      "ou:job:type:taxonomy"
+    ],
+    "ou:meet": [
+      "ou:meeting"
+    ],
+    "ou:meet:attendee": [],
+    "ou:member": [],
+    "ou:name": [
+      "entity:name"
+    ],
+    "ou:opening": [
+      "ou:opening"
+    ],
+    "ou:org": [
+      "ou:org"
+    ],
+    "ou:org:has": [],
+    "ou:orgnet4": [
+      "ou:orgnet"
+    ],
+    "ou:orgnet6": [
+      "ou:orgnet"
+    ],
+    "ou:orgtype": [
+      "ou:org:type:taxonomy"
+    ],
+    "ou:position": [
+      "ou:position"
+    ],
+    "ou:preso": [
+      "ou:preso"
+    ],
+    "ou:requirement": [],
+    "ou:requirement:type:taxonomy": [],
+    "ou:suborg": [
+      "entity:owned"
+    ],
+    "ou:team": [
+      "ou:team"
+    ],
+    "ou:technique": [
+      "meta:technique"
+    ],
+    "ou:technique:taxonomy": [
+      "meta:technique:type:taxonomy"
+    ],
+    "ou:user": [
+      "entity:contact"
+    ],
+    "ou:vitals": [
+      "ou:vitals"
+    ],
+    "phys:contained": [
+      "phys:contained"
+    ],
+    "phys:contained:type:taxonomy": [
+      "phys:contained:type:taxonomy"
+    ],
+    "plan:phase": [
+      "plan:phase"
+    ],
+    "plan:procedure": [
+      "plan:procedure"
+    ],
+    "plan:procedure:link": [
+      "plan:procedure:link"
+    ],
+    "plan:procedure:step": [
+      "plan:procedure:step"
+    ],
+    "plan:procedure:type:taxonomy": [
+      "plan:procedure:type:taxonomy"
+    ],
+    "plan:procedure:variable": [
+      "plan:procedure:variable"
+    ],
+    "plan:system": [
+      "plan:system"
+    ],
+    "pol:candidate": [
+      "pol:candidate"
+    ],
+    "pol:country": [
+      "pol:country"
+    ],
+    "pol:election": [
+      "pol:election"
+    ],
+    "pol:immigration:status": [
+      "pol:immigration:status"
+    ],
+    "pol:immigration:status:type:taxonomy": [
+      "pol:immigration:status:type:taxonomy"
+    ],
+    "pol:office": [
+      "pol:office"
+    ],
+    "pol:pollingplace": [
+      "pol:pollingplace"
+    ],
+    "pol:race": [
+      "pol:race"
+    ],
+    "pol:term": [
+      "pol:term"
+    ],
+    "pol:vitals": [
+      "pol:vitals"
+    ],
+    "proj:attachment": [
+      "file:attachment"
+    ],
+    "proj:comment": [
+      "meta:note"
+    ],
+    "proj:epic": [
+      "proj:ticket"
+    ],
+    "proj:project": [
+      "proj:project"
+    ],
+    "proj:project:type:taxonomy": [
+      "proj:project:type:taxonomy"
+    ],
+    "proj:sprint": [
+      "proj:sprint"
+    ],
+    "proj:ticket": [
+      "proj:ticket"
+    ],
+    "ps:achievement": [
+      "entity:achieved"
+    ],
+    "ps:contact": [
+      "entity:contact"
+    ],
+    "ps:contact:type:taxonomy": [
+      "entity:contact:type:taxonomy"
+    ],
+    "ps:contactlist": [
+      "entity:contactlist"
+    ],
+    "ps:education": [
+      "entity:studied"
+    ],
+    "ps:name": [
+      "entity:name"
+    ],
+    "ps:person": [
+      "ps:person"
+    ],
+    "ps:person:has": [],
+    "ps:persona": [],
+    "ps:persona:has": [],
+    "ps:proficiency": [
+      "entity:proficiency"
+    ],
+    "ps:skill": [
+      "ps:skill"
+    ],
+    "ps:skill:type:taxonomy": [
+      "ps:skill:type:taxonomy"
+    ],
+    "ps:tokn": [],
+    "ps:vitals": [
+      "ps:vitals"
+    ],
+    "ps:workhist": [
+      "ps:workhist"
+    ],
+    "risk:alert": [
+      "risk:alert"
+    ],
+    "risk:alert:taxonomy": [
+      "risk:alert:type:taxonomy"
+    ],
+    "risk:alert:verdict:taxonomy": [
+      "risk:alert:verdict:taxonomy"
+    ],
+    "risk:attack": [
+      "risk:attack"
+    ],
+    "risk:attacktype": [
+      "risk:attack:type:taxonomy"
+    ],
+    "risk:availability": [],
+    "risk:compromise": [
+      "risk:compromise"
+    ],
+    "risk:compromisetype": [
+      "risk:compromise:type:taxonomy"
+    ],
+    "risk:extortion": [
+      "risk:extortion"
+    ],
+    "risk:extortion:type:taxonomy": [
+      "risk:extortion:type:taxonomy"
+    ],
+    "risk:hasvuln": [],
+    "risk:leak": [
+      "risk:leak"
+    ],
+    "risk:leak:type:taxonomy": [
+      "risk:leak:type:taxonomy"
+    ],
+    "risk:mitigation": [
+      "risk:mitigation"
+    ],
+    "risk:mitigation:type:taxonomy": [
+      "meta:technique:type:taxonomy"
+    ],
+    "risk:outage": [
+      "risk:outage"
+    ],
+    "risk:outage:cause:taxonomy": [
+      "risk:outage:cause:taxonomy"
+    ],
+    "risk:outage:type:taxonomy": [
+      "risk:outage:type:taxonomy"
+    ],
+    "risk:technique:masquerade": [],
+    "risk:threat": [
+      "risk:threat"
+    ],
+    "risk:threat:type:taxonomy": [
+      "risk:threat:type:taxonomy"
+    ],
+    "risk:tool:software": [
+      "it:software"
+    ],
+    "risk:tool:software:taxonomy": [
+      "it:software:type:taxonomy"
+    ],
+    "risk:vuln": [
+      "risk:vuln"
+    ],
+    "risk:vuln:soft:range": [],
+    "risk:vuln:type:taxonomy": [
+      "risk:vuln:type:taxonomy"
+    ],
+    "risk:vulnerable": [
+      "risk:vulnerable"
+    ],
+    "risk:vulnname": [],
+    "rsa:key": [
+      "crypto:key:rsa"
+    ],
+    "sci:evidence": [
+      "sci:evidence"
+    ],
+    "sci:experiment": [
+      "sci:experiment"
+    ],
+    "sci:experiment:type:taxonomy": [
+      "sci:experiment:type:taxonomy"
+    ],
+    "sci:hypothesis": [
+      "sci:hypothesis"
+    ],
+    "sci:hypothesis:type:taxonomy": [
+      "sci:hypothesis:type:taxonomy"
+    ],
+    "sci:observation": [
+      "sci:observation"
+    ],
+    "syn:cmd": [
+      "syn:cmd"
+    ],
+    "syn:cron": [
+      "syn:cron"
+    ],
+    "syn:form": [
+      "syn:form"
+    ],
+    "syn:prop": [
+      "syn:prop"
+    ],
+    "syn:tag": [
+      "syn:tag"
+    ],
+    "syn:tagprop": [
+      "syn:tagprop"
+    ],
+    "syn:trigger": [
+      "syn:trigger"
+    ],
+    "syn:type": [
+      "syn:type"
+    ],
+    "tel:call": [
+      "tel:call"
+    ],
+    "tel:mob:carrier": [
+      "tel:mob:carrier"
+    ],
+    "tel:mob:cell": [
+      "tel:mob:cell"
+    ],
+    "tel:mob:imei": [
+      "tel:mob:imei"
+    ],
+    "tel:mob:imid": [
+      "tel:mob:imid"
+    ],
+    "tel:mob:imsi": [
+      "tel:mob:imsi"
+    ],
+    "tel:mob:imsiphone": [
+      "tel:mob:imsiphone"
+    ],
+    "tel:mob:mcc": [
+      "tel:mob:mcc"
+    ],
+    "tel:mob:tac": [
+      "tel:mob:tac"
+    ],
+    "tel:mob:tadig": [
+      "tel:mob:tadig"
+    ],
+    "tel:mob:telem": [
+      "it:host:telem"
+    ],
+    "tel:phone": [
+      "tel:phone"
+    ],
+    "tel:phone:type:taxonomy": [
+      "tel:phone:type:taxonomy"
+    ],
+    "tel:txtmesg": [
+      "tel:txtmesg"
+    ],
+    "transport:air:craft": [
+      "transport:air:craft"
+    ],
+    "transport:air:flight": [
+      "transport:air:flight"
+    ],
+    "transport:air:flightnum": [
+      "transport:air:flightnum"
+    ],
+    "transport:air:occupant": [],
+    "transport:air:port": [
+      "transport:air:port"
+    ],
+    "transport:air:tailnum": [
+      "transport:air:tailnum"
+    ],
+    "transport:air:telem": [
+      "transport:air:telem"
+    ],
+    "transport:cargo": [
+      "transport:cargo"
+    ],
+    "transport:land:drive": [
+      "transport:land:drive"
+    ],
+    "transport:land:license": [
+      "transport:land:license"
+    ],
+    "transport:land:registration": [
+      "transport:land:registration"
+    ],
+    "transport:land:vehicle": [
+      "transport:land:vehicle"
+    ],
+    "transport:land:vehicle:type:taxonomy": [
+      "transport:land:vehicle:type:taxonomy"
+    ],
+    "transport:occupant": [
+      "transport:occupant"
+    ],
+    "transport:occupant:role:taxonomy": [
+      "transport:occupant:role:taxonomy"
+    ],
+    "transport:rail:car": [
+      "transport:rail:car"
+    ],
+    "transport:rail:car:type:taxonomy": [
+      "transport:rail:car:type:taxonomy"
+    ],
+    "transport:rail:consist": [
+      "transport:rail:consist"
+    ],
+    "transport:rail:train": [
+      "transport:rail:train"
+    ],
+    "transport:sea:telem": [
+      "transport:sea:telem"
+    ],
+    "transport:sea:vessel": [
+      "transport:sea:vessel"
+    ],
+    "transport:sea:vessel:type:taxonomy": [
+      "transport:sea:vessel:type:taxonomy"
+    ],
+    "transport:shipping:container": [
+      "transport:shipping:container"
+    ],
+    "transport:stop": [
+      "transport:stop"
+    ]
+  },
+  "children": {
+    "entity:goal": [
+      "entity:goal:financial",
+      "entity:goal:people"
+    ],
+    "file:archive:entry": [
+      "file:mime:rar:entry",
+      "file:mime:zip:entry"
+    ],
+    "file:mime:macho:loadcmd": [
+      "file:mime:macho:segment",
+      "file:mime:macho:uuid",
+      "file:mime:macho:version"
+    ],
+    "file:system:entry": [
+      "file:system:posix:entry"
+    ],
+    "inet:dns:answer": [
+      "inet:dns:mx:answer"
+    ],
+    "inet:service:message": [
+      "tel:txtmesg"
+    ],
+    "inet:service:resource": [
+      "inet:service:bucket",
+      "inet:service:bucket:item"
+    ],
+    "it:host": [
+      "it:cloud:host",
+      "it:physical:host",
+      "it:virtual:host"
+    ],
+    "it:host:account": [
+      "it:host:posix:account",
+      "it:host:windows:account"
+    ],
+    "it:host:group": [
+      "it:host:posix:group",
+      "it:host:windows:group"
+    ],
+    "it:nic": [
+      "it:wifi:nic"
+    ],
+    "meta:rule": [
+      "it:app:sigma:rule",
+      "it:app:snort:rule",
+      "it:app:suricata:rule",
+      "it:app:yara:rule"
+    ],
+    "meta:technique": [
+      "risk:mitigation"
+    ]
+  },
+  "types": {
+    "array": "array",
+    "auth:access": null,
+    "auth:creds": null,
+    "belief:subscriber": "entity:believed",
+    "belief:system": "belief:system",
+    "belief:system:type:taxonomy": "belief:system:type:taxonomy",
+    "belief:tenet": "belief:tenet",
+    "biz:bundle": "econ:lineitem",
+    "biz:deal": "biz:deal",
+    "biz:dealstatus": null,
+    "biz:dealtype": "biz:deal:type:taxonomy",
+    "biz:listing": "biz:listing",
+    "biz:prodtype": "biz:product:type:taxonomy",
+    "biz:product": "biz:product",
+    "biz:rfp": "biz:rfp",
+    "biz:service": "biz:service",
+    "biz:service:type:taxonomy": "biz:service:type:taxonomy",
+    "biz:stake": "entity:owned",
+    "bool": "bool",
+    "comp": "comp",
+    "crypto:algorithm": "meta:algorithm",
+    "crypto:currency:address": "crypto:currency:address",
+    "crypto:currency:block": "crypto:currency:block",
+    "crypto:currency:bridge:swap": "crypto:currency:bridge:swap",
+    "crypto:currency:chain": "crypto:currency:chain",
+    "crypto:currency:client": "crypto:currency:client",
+    "crypto:currency:coin": "crypto:currency:chain",
+    "crypto:currency:transaction": "crypto:currency:transaction",
+    "crypto:key": [
+      "crypto:key:base",
+      "crypto:key:dsa",
+      "crypto:key:ecdsa",
+      "crypto:key:rsa",
+      "crypto:key:secret"
+    ],
+    "crypto:payment:fee": "crypto:payment:fee",
+    "crypto:payment:input": "crypto:payment:input",
+    "crypto:payment:output": "crypto:payment:output",
+    "crypto:smart:contract": "crypto:smart:contract",
+    "crypto:smart:effect:burntoken": "crypto:smart:effect:burntoken",
+    "crypto:smart:effect:edittokensupply": "crypto:smart:effect:edittokensupply",
+    "crypto:smart:effect:freeze": "crypto:smart:effect:freeze",
+    "crypto:smart:effect:minttoken": "crypto:smart:effect:minttoken",
+    "crypto:smart:effect:proxytoken": "crypto:smart:effect:proxytoken",
+    "crypto:smart:effect:proxytokenall": "crypto:smart:effect:proxytokenall",
+    "crypto:smart:effect:proxytokens": "crypto:smart:effect:proxytokens",
+    "crypto:smart:effect:seize": "crypto:smart:effect:seize",
+    "crypto:smart:effect:swaptokens": "crypto:smart:effect:swaptokens",
+    "crypto:smart:effect:transfertoken": "crypto:smart:effect:transfertoken",
+    "crypto:smart:effect:transfertokens": "crypto:smart:effect:transfertokens",
+    "crypto:smart:token": "crypto:smart:token",
+    "crypto:x509:cert": "crypto:x509:cert",
+    "crypto:x509:crl": "crypto:x509:crl",
+    "crypto:x509:revoked": "crypto:x509:revoked",
+    "crypto:x509:san": "crypto:x509:san",
+    "crypto:x509:signedfile": "crypto:x509:signedfile",
+    "cvss:v2": "it:sec:cvss:v2",
+    "cvss:v3": "it:sec:cvss:v3",
+    "data": "data",
+    "doc:policy": "doc:policy",
+    "doc:policy:type:taxonomy": "doc:policy:type:taxonomy",
+    "doc:requirement": "doc:requirement",
+    "doc:requirement:type:taxonomy": "doc:requirement:type:taxonomy",
+    "doc:resume": "doc:resume",
+    "doc:resume:type:taxonomy": "doc:resume:type:taxonomy",
+    "doc:standard": "doc:standard",
+    "doc:standard:type:taxonomy": "doc:standard:type:taxonomy",
+    "duration": "duration",
+    "econ:acct:balance": "econ:balance",
+    "econ:acct:invoice": "econ:invoice",
+    "econ:acct:payment": "econ:payment",
+    "econ:acct:receipt": "econ:receipt",
+    "econ:acquired": null,
+    "econ:bank:aba:rtn": "econ:bank:aba:rtn",
+    "econ:bank:account": "econ:account",
+    "econ:bank:account:type:taxonomy": "econ:account:type:taxonomy",
+    "econ:bank:balance": "econ:balance",
+    "econ:bank:iban": "econ:bank:iban",
+    "econ:bank:statement": "econ:statement",
+    "econ:bank:swift:bic": "econ:bank:swift:bic",
+    "econ:currency": "econ:currency",
+    "econ:fin:bar": "econ:security:ochlv",
+    "econ:fin:exchange": "econ:exchange",
+    "econ:fin:security": "econ:security",
+    "econ:fin:tick": "econ:security:telem",
+    "econ:pay:card": "econ:pay:card",
+    "econ:pay:card:funding:type": "econ:pay:card:funding:type",
+    "econ:pay:cvv": "econ:pay:cvv",
+    "econ:pay:iin": "econ:pay:iin",
+    "econ:pay:instrument": "econ:pay:instrument",
+    "econ:pay:mii": "econ:pay:mii",
+    "econ:pay:pan": "econ:pay:pan",
+    "econ:pay:pin": "econ:pay:pin",
+    "econ:price": "econ:price",
+    "econ:purchase": "econ:purchase",
+    "econ:receipt:item": "econ:lineitem",
+    "edge": null,
+    "edge:has": null,
+    "edge:refs": null,
+    "edge:wentto": null,
+    "edu:class": "edu:class",
+    "edu:course": "edu:course",
+    "entity:actor": "entity:actor",
+    "entity:name": "entity:name",
+    "entity:relationship": "entity:relationship",
+    "entity:relationship:type:taxonomy": "entity:relationship:type:taxonomy",
+    "file:archive:entry": [
+      "file:archive:entry",
+      "file:mime:rar:entry",
+      "file:mime:zip:entry"
+    ],
+    "file:attachment": "file:attachment",
+    "file:base": "file:base",
+    "file:bytes": "file:bytes",
+    "file:filepath": "file:exemplar:entry",
+    "file:ismime": "file:bytes",
+    "file:mime": "file:mime",
+    "file:mime:gif": "file:mime:gif",
+    "file:mime:jpg": "file:mime:jpg",
+    "file:mime:lnk": "file:mime:lnk",
+    "file:mime:macho:loadcmd": "file:mime:macho:loadcmd",
+    "file:mime:macho:section": "file:mime:macho:section",
+    "file:mime:macho:segment": "file:mime:macho:segment",
+    "file:mime:macho:uuid": "file:mime:macho:uuid",
+    "file:mime:macho:version": "file:mime:macho:version",
+    "file:mime:msdoc": "file:mime:msdoc",
+    "file:mime:msppt": "file:mime:msppt",
+    "file:mime:msxls": "file:mime:msxls",
+    "file:mime:pdf": "file:mime:pdf",
+    "file:mime:pe:export": "file:mime:pe:export",
+    "file:mime:pe:resource": "file:mime:pe:resource",
+    "file:mime:pe:section": "file:mime:pe:section",
+    "file:mime:pe:vsvers:info": "file:mime:pe",
+    "file:mime:pe:vsvers:keyval": "file:mime:pe:vsvers:keyval",
+    "file:mime:png": "file:mime:png",
+    "file:mime:rtf": "file:mime:rtf",
+    "file:mime:tif": "file:mime:tif",
+    "file:path": "file:path",
+    "file:string": null,
+    "file:subfile": "file:subfile:entry",
+    "float": "float",
+    "geo:address": "geo:address",
+    "geo:altitude": "geo:altitude",
+    "geo:area": "geo:area",
+    "geo:bbox": "geo:bbox",
+    "geo:dist": "phys:distance",
+    "geo:json": "geo:json",
+    "geo:latitude": "geo:latitude",
+    "geo:latlong": "geo:latlong",
+    "geo:longitude": "geo:longitude",
+    "geo:name": "geo:name",
+    "geo:nloc": null,
+    "geo:place": "geo:place",
+    "geo:place:taxonomy": "geo:place:type:taxonomy",
+    "geo:telem": "geo:telem",
+    "gov:cn:icp": null,
+    "gov:cn:mucd": "gov:cn:mucd",
+    "gov:intl:un:m49": "gov:intl:un:m49",
+    "gov:us:cage": "gov:us:cage",
+    "gov:us:ssn": "gov:us:ssn",
+    "gov:us:zip": "gov:us:zip",
+    "graph:cluster": null,
+    "graph:edge": null,
+    "graph:event": null,
+    "graph:node": null,
+    "graph:timeedge": null,
+    "guid": "guid",
+    "hash:lm": "crypto:hash:lm",
+    "hash:md5": "crypto:hash:md5",
+    "hash:ntlm": "crypto:hash:ntlm",
+    "hash:sha1": "crypto:hash:sha1",
+    "hash:sha256": "crypto:hash:sha256",
+    "hash:sha384": "crypto:hash:sha384",
+    "hash:sha512": "crypto:hash:sha512",
+    "hash:ssdeep": "crypto:hash:ssdeep",
+    "hex": "hex",
+    "hugenum": "hugenum",
+    "inet:addr": "inet:sockaddr",
+    "inet:asn": "inet:asn",
+    "inet:asnet4": "inet:asnet",
+    "inet:asnet6": "inet:asnet",
+    "inet:banner": "inet:banner",
+    "inet:cidr4": "inet:net",
+    "inet:cidr6": "inet:net",
+    "inet:client": "inet:client",
+    "inet:dns:a": "inet:dns:a",
+    "inet:dns:aaaa": "inet:dns:aaaa",
+    "inet:dns:answer": [
+      "inet:dns:answer",
+      "inet:dns:mx:answer"
+    ],
+    "inet:dns:cname": "inet:dns:cname",
+    "inet:dns:dynreg": "inet:dns:dynreg",
+    "inet:dns:mx": "inet:dns:mx",
+    "inet:dns:name": "inet:dns:query:name",
+    "inet:dns:ns": "inet:dns:ns",
+    "inet:dns:query": "inet:dns:query",
+    "inet:dns:request": "inet:dns:request",
+    "inet:dns:rev": "inet:dns:rev",
+    "inet:dns:rev6": "inet:dns:rev",
+    "inet:dns:soa": "inet:dns:soa",
+    "inet:dns:txt": "inet:dns:txt",
+    "inet:dns:type": null,
+    "inet:dns:wild:a": "inet:dns:wild:a",
+    "inet:dns:wild:aaaa": "inet:dns:wild:aaaa",
+    "inet:download": "it:exec:fetch",
+    "inet:egress": "inet:egress",
+    "inet:email": "inet:email",
+    "inet:email:header": "inet:email:header",
+    "inet:email:header:name": "inet:email:header:name",
+    "inet:email:message": "inet:email:message",
+    "inet:email:message:attachment": "file:attachment",
+    "inet:email:message:link": "inet:hyperlink",
+    "inet:flow": "inet:flow",
+    "inet:fqdn": "inet:fqdn",
+    "inet:group": "entity:name",
+    "inet:http:cookie": "inet:http:cookie",
+    "inet:http:header": "inet:http:header",
+    "inet:http:header:name": "inet:http:header:name",
+    "inet:http:param": "inet:http:param",
+    "inet:http:request": "inet:http:request",
+    "inet:http:request:header": "inet:http:request:header",
+    "inet:http:response:header": "inet:http:response:header",
+    "inet:http:session": "inet:http:session",
+    "inet:iface": [
+      "it:nic",
+      "it:wifi:nic"
+    ],
+    "inet:ipv4": "inet:ip",
+    "inet:ipv4range": "inet:net",
+    "inet:ipv6": "inet:ip",
+    "inet:ipv6range": "inet:net",
+    "inet:mac": "inet:mac",
+    "inet:net4": "inet:net",
+    "inet:net6": "inet:net",
+    "inet:passwd": "auth:passwd",
+    "inet:port": "inet:port",
+    "inet:proto": "inet:proto",
+    "inet:rfc2822:addr": "inet:rfc2822:addr",
+    "inet:search:query": "inet:search:query",
+    "inet:search:result": "inet:search:result",
+    "inet:server": "inet:server",
+    "inet:servfile": "inet:serverfile",
+    "inet:service:access": "inet:service:access",
+    "inet:service:access:action:taxonomy": "inet:service:access:action:taxonomy",
+    "inet:service:account": "inet:service:account",
+    "inet:service:agent": "inet:service:agent",
+    "inet:service:app": null,
+    "inet:service:bucket": "inet:service:bucket",
+    "inet:service:bucket:item": "inet:service:bucket:item",
+    "inet:service:channel": "inet:service:channel",
+    "inet:service:channel:member": "inet:service:member",
+    "inet:service:emote": "inet:service:emote",
+    "inet:service:group": "inet:service:role",
+    "inet:service:group:member": "inet:service:member",
+    "inet:service:instance": null,
+    "inet:service:login": "inet:service:login",
+    "inet:service:login:method:taxonomy": "inet:service:login:method:taxonomy",
+    "inet:service:message": "inet:service:message",
+    "inet:service:message:attachment": "file:attachment",
+    "inet:service:message:link": "inet:hyperlink",
+    "inet:service:message:type:taxonomy": "inet:service:message:type:taxonomy",
+    "inet:service:object": "inet:service:object",
+    "inet:service:object:status": "title",
+    "inet:service:permission": "inet:service:permission",
+    "inet:service:permission:type:taxonomy": "inet:service:permission:type:taxonomy",
+    "inet:service:platform": "inet:service:platform",
+    "inet:service:platform:type:taxonomy": "inet:service:platform:type:taxonomy",
+    "inet:service:relationship": "inet:service:relationship",
+    "inet:service:relationship:type:taxonomy": "inet:service:relationship:type:taxonomy",
+    "inet:service:resource": "inet:service:resource",
+    "inet:service:resource:type:taxonomy": "inet:service:resource:type:taxonomy",
+    "inet:service:rule": "inet:service:rule",
+    "inet:service:session": "inet:service:session",
+    "inet:service:subscriber": "inet:service:subscriber",
+    "inet:service:subscription": "inet:service:subscription",
+    "inet:service:subscription:level:taxonomy": "inet:service:subscription:level:taxonomy",
+    "inet:service:tenant": "inet:service:tenant",
+    "inet:service:thread": null,
+    "inet:ssl:cert": null,
+    "inet:ssl:jarmhash": "inet:tls:jarmhash",
+    "inet:ssl:jarmsample": "inet:tls:jarmsample",
+    "inet:tls:clientcert": "inet:tls:clientcert",
+    "inet:tls:handshake": "inet:tls:handshake",
+    "inet:tls:ja3:sample": "inet:tls:ja3:sample",
+    "inet:tls:ja3s:sample": "inet:tls:ja3s:sample",
+    "inet:tls:ja4": "inet:tls:ja4",
+    "inet:tls:ja4:sample": "inet:tls:ja4:sample",
+    "inet:tls:ja4s": "inet:tls:ja4s",
+    "inet:tls:ja4s:sample": "inet:tls:ja4s:sample",
+    "inet:tls:servercert": "inet:tls:servercert",
+    "inet:tunnel": "inet:tunnel",
+    "inet:tunnel:type:taxonomy": "inet:tunnel:type:taxonomy",
+    "inet:url": "inet:url",
+    "inet:url:mirror": "inet:url:mirror",
+    "inet:urlfile": "inet:urlfile",
+    "inet:urlredir": "inet:url:redir",
+    "inet:user": "entity:name",
+    "inet:web:acct": null,
+    "inet:web:action": null,
+    "inet:web:attachment": null,
+    "inet:web:channel": null,
+    "inet:web:chprofile": null,
+    "inet:web:file": null,
+    "inet:web:follows": null,
+    "inet:web:group": null,
+    "inet:web:hashtag": "lang:hashtag",
+    "inet:web:instance": null,
+    "inet:web:logon": null,
+    "inet:web:memb": null,
+    "inet:web:member": null,
+    "inet:web:mesg": null,
+    "inet:web:post": null,
+    "inet:web:post:link": null,
+    "inet:whois:contact": "entity:contact",
+    "inet:whois:email": null,
+    "inet:whois:ipcontact": "inet:whois:iprecord",
+    "inet:whois:ipquery": "inet:whois:ipquery",
+    "inet:whois:iprec": "inet:whois:iprecord",
+    "inet:whois:rar": "entity:name",
+    "inet:whois:rec": "inet:whois:record",
+    "inet:whois:recns": "inet:whois:record",
+    "inet:whois:reg": "entity:name",
+    "inet:whois:regid": null,
+    "inet:wifi:ap": "inet:wifi:ap",
+    "inet:wifi:ssid": "inet:wifi:ssid",
+    "int": "int",
+    "iso:3166:cc": "iso:3166:alpha2",
+    "iso:oid": "iso:oid",
+    "it:account": [
+      "it:host:account",
+      "it:host:posix:account",
+      "it:host:windows:account"
+    ],
+    "it:adid": "it:adid",
+    "it:app:sigma:matched": "it:app:sigma:matched",
+    "it:app:sigma:rule": "it:app:sigma:rule",
+    "it:app:snort:hit": "it:app:snort:matched",
+    "it:app:snort:rule": "it:app:snort:rule",
+    "it:app:suricata:matched": "it:app:suricata:matched",
+    "it:app:suricata:rule": "it:app:suricata:rule",
+    "it:app:yara:match": "it:app:yara:matched",
+    "it:app:yara:netmatch": "it:app:yara:matched",
+    "it:app:yara:procmatch": "it:app:yara:matched",
+    "it:app:yara:rule": "it:app:yara:rule",
+    "it:auth:passwdhash": "crypto:salthash",
+    "it:av:filehit": null,
+    "it:av:prochit": null,
+    "it:av:scan:result": "it:av:scan:result",
+    "it:av:sig": null,
+    "it:av:signame": "it:av:signame",
+    "it:cmd": "it:cmd",
+    "it:cmd:history": "it:exec:command",
+    "it:cmd:session": "it:cmd:session",
+    "it:dev:function": "it:dev:function",
+    "it:dev:function:sample": "it:dev:function:sample",
+    "it:dev:int": "it:dev:int",
+    "it:dev:mutex": "it:dev:str",
+    "it:dev:pipe": "it:dev:str",
+    "it:dev:regkey": "it:os:windows:registry:key",
+    "it:dev:regval": "it:os:windows:registry:entry",
+    "it:dev:repo": "it:dev:repo",
+    "it:dev:repo:branch": "it:dev:repo:branch",
+    "it:dev:repo:commit": "it:dev:repo:commit",
+    "it:dev:repo:diff": "it:dev:repo:diff",
+    "it:dev:repo:diff:comment": "inet:service:comment",
+    "it:dev:repo:entry": "it:dev:repo:entry",
+    "it:dev:repo:issue": "it:dev:repo:issue",
+    "it:dev:repo:issue:comment": "inet:service:comment",
+    "it:dev:repo:issue:label": "inet:service:labeled",
+    "it:dev:repo:label": "inet:service:label",
+    "it:dev:repo:remote": "it:dev:repo:remote",
+    "it:dev:repo:type:taxonomy": "it:dev:repo:type:taxonomy",
+    "it:dev:str": "it:dev:str",
+    "it:domain": "inet:service:platform",
+    "it:exec:bind": "it:exec:bind",
+    "it:exec:file:add": "it:exec:file:add",
+    "it:exec:file:del": "it:exec:file:del",
+    "it:exec:file:read": "it:exec:file:read",
+    "it:exec:file:write": "it:exec:file:write",
+    "it:exec:loadlib": "it:exec:lib:load",
+    "it:exec:mmap": "it:exec:mmap:add",
+    "it:exec:mutex": "it:exec:mutex:add",
+    "it:exec:pipe": "it:exec:pipe:add",
+    "it:exec:proc": "it:exec:proc",
+    "it:exec:query": "it:exec:query",
+    "it:exec:reg:del": "it:exec:windows:registry:del",
+    "it:exec:reg:get": "it:exec:windows:registry:get",
+    "it:exec:reg:set": "it:exec:windows:registry:set",
+    "it:exec:thread": "it:exec:thread",
+    "it:exec:url": "it:exec:fetch",
+    "it:fs:file": [
+      "file:system:entry",
+      "file:system:posix:entry"
+    ],
+    "it:group": [
+      "it:host:group",
+      "it:host:posix:group",
+      "it:host:windows:group"
+    ],
+    "it:host": [
+      "it:host",
+      "it:cloud:host",
+      "it:virtual:host",
+      "it:physical:host"
+    ],
+    "it:host:tenancy": "it:host:tenancy",
+    "it:hostname": "it:hostname",
+    "it:hostsoft": "it:installed",
+    "it:hosturl": "it:exec:fetch",
+    "it:log:event": "it:log:event",
+    "it:log:event:type:taxonomy": "it:log:event:type:taxonomy",
+    "it:logon": "it:host:login",
+    "it:mitre:attack:campaign": "entity:campaign",
+    "it:mitre:attack:data:component": null,
+    "it:mitre:attack:datasource": null,
+    "it:mitre:attack:flow": null,
+    "it:mitre:attack:group": "risk:threat",
+    "it:mitre:attack:matrix": null,
+    "it:mitre:attack:mitigation": "risk:mitigation",
+    "it:mitre:attack:software": "it:software",
+    "it:mitre:attack:status": null,
+    "it:mitre:attack:tactic": "plan:phase",
+    "it:mitre:attack:technique": "meta:technique",
+    "it:network": "it:network",
+    "it:network:type:taxonomy": "it:network:type:taxonomy",
+    "it:os:android:aaid": null,
+    "it:os:android:ibroadcast": "it:os:android:ibroadcast",
+    "it:os:android:ilisten": "it:os:android:ilisten",
+    "it:os:android:intent": "it:os:android:intent",
+    "it:os:android:perm": "it:os:android:perm",
+    "it:os:android:reqperm": "it:os:android:reqperm",
+    "it:os:ios:idfa": null,
+    "it:os:posix:cron": "it:os:posix:cron",
+    "it:os:windows:service": "it:os:windows:service",
+    "it:os:windows:sid": "it:os:windows:sid",
+    "it:os:windows:task": "it:os:windows:task",
+    "it:prod:component": "it:host:component",
+    "it:prod:hardware": "it:hardware",
+    "it:prod:hardwaretype": "it:hardware:type:taxonomy",
+    "it:prod:soft": "it:software",
+    "it:prod:soft:taxonomy": "it:software:type:taxonomy",
+    "it:prod:softfile": "file:exemplar:entry",
+    "it:prod:softid": "it:softid",
+    "it:prod:softlib": null,
+    "it:prod:softname": "it:softwarename",
+    "it:prod:softos": null,
+    "it:prod:softreg": null,
+    "it:prod:softver": "it:software",
+    "it:query": "it:query",
+    "it:reveng:filefunc": "it:dev:function:sample",
+    "it:reveng:funcstr": null,
+    "it:reveng:function": "it:dev:function",
+    "it:reveng:impfunc": "it:dev:str",
+    "it:screenshot": "it:exec:screenshot",
+    "it:sec:c2:config": "it:sec:c2:config",
+    "it:sec:cpe": "it:sec:cpe",
+    "it:sec:cpe:v2_2": "it:sec:cpe:v2_2",
+    "it:sec:cve": "it:sec:cve",
+    "it:sec:cwe": "it:sec:cwe",
+    "it:sec:metrics": "it:sec:metrics",
+    "it:sec:stix:bundle": "it:sec:stix:bundle",
+    "it:sec:stix:indicator": "it:sec:stix:indicator",
+    "it:sec:tlp": "it:sec:tlp",
+    "it:sec:vuln:scan": "it:sec:vuln:scan",
+    "it:sec:vuln:scan:result": "it:sec:vuln:scan:result",
+    "it:semver": "it:semver",
+    "it:software:image": "it:software:image",
+    "it:software:image:type:taxonomy": "it:software:image:type:taxonomy",
+    "it:storage:mount": "it:storage:mount",
+    "it:storage:volume": "it:storage:volume",
+    "it:storage:volume:type:taxonomy": "it:storage:volume:type:taxonomy",
+    "ival": "ival",
+    "lang:code": "lang:code",
+    "lang:idiom": null,
+    "lang:language": "lang:language",
+    "lang:name": "lang:name",
+    "lang:phrase": "lang:phrase",
+    "lang:trans": null,
+    "lang:translation": "lang:translation",
+    "loc": "loc",
+    "markdown": "text",
+    "mass": "phys:mass",
+    "mat:item": "mat:item",
+    "mat:itemimage": null,
+    "mat:spec": "mat:spec",
+    "mat:specimage": null,
+    "mat:type": null,
+    "math:algorithm": "meta:algorithm",
+    "math:algorithm:type:taxonomy": "meta:algorithm:type:taxonomy",
+    "media:news": "doc:report",
+    "media:news:taxonomy": "doc:report:type:taxonomy",
+    "media:topic": "meta:topic",
+    "meta:activity": "meta:activity",
+    "meta:aggregate": "meta:aggregate",
+    "meta:aggregate:type:taxonomy": "meta:aggregate:type:taxonomy",
+    "meta:cluster": "meta:cluster",
+    "meta:cluster:type:taxonomy": "meta:cluster:type:taxonomy",
+    "meta:event": "meta:event",
+    "meta:event:taxonomy": "meta:event:type:taxonomy",
+    "meta:feed": "meta:feed",
+    "meta:feed:type:taxonomy": "meta:feed:type:taxonomy",
+    "meta:note": "meta:note",
+    "meta:note:type:taxonomy": "meta:note:type:taxonomy",
+    "meta:priority": "meta:score",
+    "meta:rule": "meta:rule",
+    "meta:rule:status:taxonomy": null,
+    "meta:rule:type:taxonomy": "meta:rule:type:taxonomy",
+    "meta:ruleset": "meta:ruleset",
+    "meta:ruleset:type:taxonomy": "meta:ruleset:type:taxonomy",
+    "meta:seen": null,
+    "meta:severity": "meta:score",
+    "meta:sophistication": "meta:score",
+    "meta:source": "meta:source",
+    "meta:timeline": "meta:timeline",
+    "meta:timeline:taxonomy": "meta:timeline:type:taxonomy",
+    "ndef": null,
+    "nodeprop": null,
+    "ou:alias": null,
+    "ou:asset": "ou:asset",
+    "ou:asset:status:taxonomy": null,
+    "ou:asset:type:taxonomy": "ou:asset:type:taxonomy",
+    "ou:attendee": [
+      "entity:attended",
+      "entity:registered"
+    ],
+    "ou:award": "meta:award",
+    "ou:campaign": "entity:campaign",
+    "ou:campname": "entity:name",
+    "ou:camptype": "entity:campaign:type:taxonomy",
+    "ou:candidate": "ou:candidate",
+    "ou:candidate:method:taxonomy": "ou:candidate:method:taxonomy",
+    "ou:candidate:referral": "ou:candidate:referral",
+    "ou:conference": "ou:conference",
+    "ou:conference:attendee": null,
+    "ou:conference:event": "ou:event",
+    "ou:conference:event:attendee": null,
+    "ou:conflict": "entity:conflict",
+    "ou:contest": "ou:contest",
+    "ou:contest:result": "ou:contest:result",
+    "ou:contract": "doc:contract",
+    "ou:contract:type": null,
+    "ou:contribution": "entity:contributed",
+    "ou:conttype": "doc:contract:type:taxonomy",
+    "ou:employment": "ou:employment:type:taxonomy",
+    "ou:enacted": "ou:enacted",
+    "ou:enacted:status:taxonomy": null,
+    "ou:goal": "entity:goal",
+    "ou:goal:type:taxonomy": "entity:goal:type:taxonomy",
+    "ou:goalname": null,
+    "ou:hasalias": null,
+    "ou:hasgoal": null,
+    "ou:id:number": "ou:id",
+    "ou:id:type": "ou:id:type:taxonomy",
+    "ou:id:update": "ou:id:history",
+    "ou:id:value": "base:id",
+    "ou:industry": "ind:industry",
+    "ou:industry:type:taxonomy": "ind:industry:type:taxonomy",
+    "ou:industryname": "ind:name",
+    "ou:isic": "ou:isic",
+    "ou:jobtitle": "entity:title",
+    "ou:jobtype": "ou:job:type:taxonomy",
+    "ou:meet": "ou:meeting",
+    "ou:meet:attendee": null,
+    "ou:member": null,
+    "ou:naics": "ou:naics",
+    "ou:name": "entity:name",
+    "ou:opening": "ou:opening",
+    "ou:org": "ou:org",
+    "ou:org:has": null,
+    "ou:orgnet4": "ou:orgnet",
+    "ou:orgnet6": "ou:orgnet",
+    "ou:orgtype": "ou:org:type:taxonomy",
+    "ou:position": "ou:position",
+    "ou:preso": "ou:preso",
+    "ou:requirement": null,
+    "ou:requirement:type:taxonomy": null,
+    "ou:role": null,
+    "ou:sic": "ou:sic",
+    "ou:suborg": "entity:owned",
+    "ou:team": "ou:team",
+    "ou:technique": "meta:technique",
+    "ou:technique:taxonomy": "meta:technique:type:taxonomy",
+    "ou:user": "entity:contact",
+    "ou:vitals": "ou:vitals",
+    "pe:langid": "pe:langid",
+    "pe:resource:type": "pe:resource:type",
+    "phys:contained": "phys:contained",
+    "phys:contained:type:taxonomy": "phys:contained:type:taxonomy",
+    "phys:object": "phys:object",
+    "plan:phase": "plan:phase",
+    "plan:procedure": "plan:procedure",
+    "plan:procedure:link": "plan:procedure:link",
+    "plan:procedure:step": "plan:procedure:step",
+    "plan:procedure:type:taxonomy": "plan:procedure:type:taxonomy",
+    "plan:procedure:variable": "plan:procedure:variable",
+    "plan:system": "plan:system",
+    "pol:candidate": "pol:candidate",
+    "pol:country": "pol:country",
+    "pol:election": "pol:election",
+    "pol:immigration:status": "pol:immigration:status",
+    "pol:immigration:status:type:taxonomy": "pol:immigration:status:type:taxonomy",
+    "pol:iso2": "iso:3166:alpha2",
+    "pol:iso3": "iso:3166:alpha3",
+    "pol:isonum": "iso:3166:numeric3",
+    "pol:office": "pol:office",
+    "pol:pollingplace": "pol:pollingplace",
+    "pol:race": "pol:race",
+    "pol:term": "pol:term",
+    "pol:vitals": "pol:vitals",
+    "proj:attachment": "file:attachment",
+    "proj:comment": "meta:note",
+    "proj:epic": "proj:ticket",
+    "proj:project": "proj:project",
+    "proj:project:type:taxonomy": "proj:project:type:taxonomy",
+    "proj:sprint": "proj:sprint",
+    "proj:ticket": "proj:ticket",
+    "ps:achievement": "entity:achieved",
+    "ps:contact": "entity:contact",
+    "ps:contact:type:taxonomy": "entity:contact:type:taxonomy",
+    "ps:contactlist": "entity:contactlist",
+    "ps:education": "entity:studied",
+    "ps:name": "entity:name",
+    "ps:person": "ps:person",
+    "ps:person:has": null,
+    "ps:persona": null,
+    "ps:persona:has": null,
+    "ps:proficiency": "entity:proficiency",
+    "ps:skill": "ps:skill",
+    "ps:skill:type:taxonomy": "ps:skill:type:taxonomy",
+    "ps:tokn": null,
+    "ps:vitals": "ps:vitals",
+    "ps:workhist": "ps:workhist",
+    "range": "range",
+    "risk:alert": "risk:alert",
+    "risk:alert:taxonomy": "risk:alert:type:taxonomy",
+    "risk:alert:verdict:taxonomy": "risk:alert:verdict:taxonomy",
+    "risk:attack": "risk:attack",
+    "risk:attacktype": "risk:attack:type:taxonomy",
+    "risk:availability": null,
+    "risk:compromise": "risk:compromise",
+    "risk:compromisetype": "risk:compromise:type:taxonomy",
+    "risk:extortion": "risk:extortion",
+    "risk:extortion:type:taxonomy": "risk:extortion:type:taxonomy",
+    "risk:hasvuln": null,
+    "risk:leak": "risk:leak",
+    "risk:leak:type:taxonomy": "risk:leak:type:taxonomy",
+    "risk:mitigation": "risk:mitigation",
+    "risk:mitigation:type:taxonomy": "meta:technique:type:taxonomy",
+    "risk:outage": "risk:outage",
+    "risk:outage:cause:taxonomy": "risk:outage:cause:taxonomy",
+    "risk:outage:type:taxonomy": "risk:outage:type:taxonomy",
+    "risk:technique:masquerade": null,
+    "risk:threat": "risk:threat",
+    "risk:threat:type:taxonomy": "risk:threat:type:taxonomy",
+    "risk:tool:software": "it:software",
+    "risk:tool:software:taxonomy": "it:software:type:taxonomy",
+    "risk:vuln": "risk:vuln",
+    "risk:vuln:soft:range": null,
+    "risk:vuln:type:taxonomy": "risk:vuln:type:taxonomy",
+    "risk:vulnerable": "risk:vulnerable",
+    "risk:vulnname": null,
+    "rsa:key": "crypto:key:rsa",
+    "sci:evidence": "sci:evidence",
+    "sci:experiment": "sci:experiment",
+    "sci:experiment:type:taxonomy": "sci:experiment:type:taxonomy",
+    "sci:hypothesis": "sci:hypothesis",
+    "sci:hypothesis:type:taxonomy": "sci:hypothesis:type:taxonomy",
+    "sci:observation": "sci:observation",
+    "str": "str",
+    "syn:cmd": "syn:cmd",
+    "syn:cron": null,
+    "syn:form": "syn:form",
+    "syn:nodedata": null,
+    "syn:prop": "syn:prop",
+    "syn:role": "syn:role",
+    "syn:tag": "syn:tag",
+    "syn:tag:part": "syn:tag:part",
+    "syn:tagprop": "syn:tagprop",
+    "syn:trigger": null,
+    "syn:type": "syn:type",
+    "syn:user": "syn:user",
+    "taxon": "taxon",
+    "taxonomy": "taxonomy",
+    "tel:call": "tel:call",
+    "tel:mob:carrier": "tel:mob:carrier",
+    "tel:mob:cell": "tel:mob:cell",
+    "tel:mob:imei": "tel:mob:imei",
+    "tel:mob:imid": "tel:mob:imid",
+    "tel:mob:imsi": "tel:mob:imsi",
+    "tel:mob:imsiphone": "tel:mob:imsiphone",
+    "tel:mob:mcc": "tel:mob:mcc",
+    "tel:mob:mnc": "tel:mob:mnc",
+    "tel:mob:tac": "tel:mob:tac",
+    "tel:mob:tadig": "tel:mob:tadig",
+    "tel:mob:telem": "it:host:telem",
+    "tel:phone": "tel:phone",
+    "tel:phone:type:taxonomy": "tel:phone:type:taxonomy",
+    "tel:txtmesg": "tel:txtmesg",
+    "time": "time",
+    "timeedge": null,
+    "transport:air:craft": "transport:air:craft",
+    "transport:air:flight": "transport:air:flight",
+    "transport:air:flightnum": "transport:air:flightnum",
+    "transport:air:occupant": null,
+    "transport:air:port": "transport:air:port",
+    "transport:air:tailnum": "transport:air:tailnum",
+    "transport:air:telem": "transport:air:telem",
+    "transport:cargo": "transport:cargo",
+    "transport:container": "transport:container",
+    "transport:direction": "transport:direction",
+    "transport:land:drive": "transport:land:drive",
+    "transport:land:license": "transport:land:license",
+    "transport:land:registration": "transport:land:registration",
+    "transport:land:vehicle": "transport:land:vehicle",
+    "transport:land:vehicle:type:taxonomy": "transport:land:vehicle:type:taxonomy",
+    "transport:occupant": "transport:occupant",
+    "transport:occupant:role:taxonomy": "transport:occupant:role:taxonomy",
+    "transport:point": "transport:point",
+    "transport:rail:car": "transport:rail:car",
+    "transport:rail:car:type:taxonomy": "transport:rail:car:type:taxonomy",
+    "transport:rail:consist": "transport:rail:consist",
+    "transport:rail:train": "transport:rail:train",
+    "transport:sea:imo": "transport:sea:imo",
+    "transport:sea:mmsi": "transport:sea:mmsi",
+    "transport:sea:telem": "transport:sea:telem",
+    "transport:sea:vessel": "transport:sea:vessel",
+    "transport:sea:vessel:type:taxonomy": "transport:sea:vessel:type:taxonomy",
+    "transport:shipping:container": "transport:shipping:container",
+    "transport:stop": "transport:stop",
+    "transport:trip": "transport:trip",
+    "transport:vehicle": "transport:vehicle",
+    "velocity": "velocity"
+  },
+  "opts": {
+    "array": [
+      "sorted",
+      "split",
+      "type",
+      "typeopts",
+      "uniq"
+    ],
+    "auth:passwd": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "base:id": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "belief:system": [],
+    "belief:system:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "belief:tenet": [],
+    "biz:deal": [],
+    "biz:deal:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "biz:listing": [],
+    "biz:product": [],
+    "biz:product:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "biz:rfp": [],
+    "biz:service": [],
+    "biz:service:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "bool": [],
+    "comp": [
+      "fields",
+      "sepr"
+    ],
+    "crypto:currency:address": [
+      "fields",
+      "sepr"
+    ],
+    "crypto:currency:block": [
+      "fields",
+      "sepr"
+    ],
+    "crypto:currency:bridge:swap": [],
+    "crypto:currency:chain": [],
+    "crypto:currency:client": [
+      "fields",
+      "sepr"
+    ],
+    "crypto:currency:transaction": [],
+    "crypto:hash:lm": [
+      "size",
+      "zeropad"
+    ],
+    "crypto:hash:md5": [
+      "size",
+      "zeropad"
+    ],
+    "crypto:hash:ntlm": [
+      "size",
+      "zeropad"
+    ],
+    "crypto:hash:sha1": [
+      "size",
+      "zeropad"
+    ],
+    "crypto:hash:sha256": [
+      "size",
+      "zeropad"
+    ],
+    "crypto:hash:sha384": [
+      "size",
+      "zeropad"
+    ],
+    "crypto:hash:sha512": [
+      "size",
+      "zeropad"
+    ],
+    "crypto:hash:ssdeep": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "crypto:key:rsa": [],
+    "crypto:payment:fee": [],
+    "crypto:payment:input": [],
+    "crypto:payment:output": [],
+    "crypto:salthash": [],
+    "crypto:smart:contract": [],
+    "crypto:smart:effect:burntoken": [],
+    "crypto:smart:effect:edittokensupply": [],
+    "crypto:smart:effect:freeze": [],
+    "crypto:smart:effect:minttoken": [],
+    "crypto:smart:effect:proxytoken": [],
+    "crypto:smart:effect:proxytokenall": [],
+    "crypto:smart:effect:proxytokens": [],
+    "crypto:smart:effect:seize": [],
+    "crypto:smart:effect:swaptokens": [],
+    "crypto:smart:effect:transfertoken": [],
+    "crypto:smart:effect:transfertokens": [],
+    "crypto:smart:token": [
+      "fields",
+      "sepr"
+    ],
+    "crypto:x509:cert": [],
+    "crypto:x509:crl": [],
+    "crypto:x509:revoked": [
+      "fields",
+      "sepr"
+    ],
+    "crypto:x509:san": [
+      "fields",
+      "sepr"
+    ],
+    "crypto:x509:signedfile": [
+      "fields",
+      "sepr"
+    ],
+    "data": [
+      "schema"
+    ],
+    "doc:contract": [],
+    "doc:contract:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "doc:policy": [],
+    "doc:policy:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "doc:report": [],
+    "doc:report:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "doc:requirement": [],
+    "doc:requirement:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "doc:resume": [],
+    "doc:resume:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "doc:standard": [],
+    "doc:standard:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "duration": [
+      "precision",
+      "signed"
+    ],
+    "econ:account": [],
+    "econ:account:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "econ:balance": [],
+    "econ:bank:aba:rtn": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "econ:bank:iban": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "econ:bank:swift:bic": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "econ:currency": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "econ:exchange": [],
+    "econ:invoice": [],
+    "econ:lineitem": [],
+    "econ:pay:card": [],
+    "econ:pay:card:funding:type": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "econ:pay:cvv": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "econ:pay:iin": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "econ:pay:instrument": [
+      "docs",
+      "interfaces",
+      "types"
+    ],
+    "econ:pay:mii": [
+      "enums",
+      "enums:strict",
+      "fmt",
+      "ismax",
+      "ismin",
+      "max",
+      "min",
+      "signed",
+      "size"
+    ],
+    "econ:pay:pan": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "econ:pay:pin": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "econ:payment": [],
+    "econ:price": [
+      "defunit",
+      "max",
+      "maxisvalid",
+      "min",
+      "minisvalid",
+      "modulo",
+      "units"
+    ],
+    "econ:purchase": [],
+    "econ:receipt": [],
+    "econ:security": [],
+    "econ:security:ochlv": [],
+    "econ:security:telem": [],
+    "econ:statement": [],
+    "edu:class": [],
+    "edu:course": [],
+    "entity:achieved": [],
+    "entity:actor": [
+      "docs",
+      "interfaces",
+      "types"
+    ],
+    "entity:believed": [],
+    "entity:campaign": [],
+    "entity:campaign:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "entity:conflict": [],
+    "entity:contact": [],
+    "entity:contact:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "entity:contactlist": [],
+    "entity:contributed": [],
+    "entity:goal": [],
+    "entity:goal:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "entity:name": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "entity:owned": [],
+    "entity:proficiency": [],
+    "entity:relationship": [],
+    "entity:relationship:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "entity:studied": [],
+    "entity:title": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "file:attachment": [],
+    "file:base": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "file:bytes": [],
+    "file:exemplar:entry": [],
+    "file:mime": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "file:mime:gif": [],
+    "file:mime:jpg": [],
+    "file:mime:lnk": [],
+    "file:mime:macho:loadcmd": [],
+    "file:mime:macho:section": [],
+    "file:mime:macho:segment": [],
+    "file:mime:macho:uuid": [],
+    "file:mime:macho:version": [],
+    "file:mime:msdoc": [],
+    "file:mime:msppt": [],
+    "file:mime:msxls": [],
+    "file:mime:pdf": [],
+    "file:mime:pe": [],
+    "file:mime:pe:export": [],
+    "file:mime:pe:resource": [],
+    "file:mime:pe:section": [],
+    "file:mime:pe:vsvers:keyval": [
+      "fields",
+      "sepr"
+    ],
+    "file:mime:png": [],
+    "file:mime:rtf": [],
+    "file:mime:tif": [],
+    "file:path": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "file:subfile:entry": [],
+    "float": [
+      "fmt",
+      "max",
+      "maxisvalid",
+      "min",
+      "minisvalid"
+    ],
+    "geo:address": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "geo:altitude": [
+      "baseoff",
+      "enums",
+      "enums:strict",
+      "fmt",
+      "ismax",
+      "ismin",
+      "max",
+      "min",
+      "signed",
+      "size"
+    ],
+    "geo:area": [
+      "enums",
+      "enums:strict",
+      "fmt",
+      "ismax",
+      "ismin",
+      "max",
+      "min",
+      "signed",
+      "size"
+    ],
+    "geo:bbox": [
+      "fields",
+      "sepr"
+    ],
+    "geo:json": [
+      "schema"
+    ],
+    "geo:latitude": [
+      "fmt",
+      "max",
+      "maxisvalid",
+      "min",
+      "minisvalid"
+    ],
+    "geo:latlong": [],
+    "geo:longitude": [
+      "fmt",
+      "max",
+      "maxisvalid",
+      "min",
+      "minisvalid"
+    ],
+    "geo:name": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "geo:place": [],
+    "geo:place:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "geo:telem": [],
+    "gov:cn:mucd": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "gov:intl:un:m49": [
+      "enums",
+      "enums:strict",
+      "fmt",
+      "ismax",
+      "ismin",
+      "max",
+      "min",
+      "signed",
+      "size"
+    ],
+    "gov:us:cage": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "gov:us:ssn": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "gov:us:zip": [
+      "enums",
+      "enums:strict",
+      "fmt",
+      "ismax",
+      "ismin",
+      "max",
+      "min",
+      "signed",
+      "size"
+    ],
+    "guid": [],
+    "hex": [
+      "size",
+      "zeropad"
+    ],
+    "hugenum": [
+      "defunit",
+      "max",
+      "maxisvalid",
+      "min",
+      "minisvalid",
+      "modulo",
+      "units"
+    ],
+    "ind:industry": [],
+    "ind:industry:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "ind:name": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "inet:asn": [
+      "enums",
+      "enums:strict",
+      "fmt",
+      "ismax",
+      "ismin",
+      "max",
+      "min",
+      "signed",
+      "size"
+    ],
+    "inet:asnet": [
+      "fields",
+      "sepr"
+    ],
+    "inet:banner": [],
+    "inet:client": [
+      "defport",
+      "defproto",
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "inet:dns:a": [
+      "fields",
+      "sepr"
+    ],
+    "inet:dns:aaaa": [
+      "fields",
+      "sepr"
+    ],
+    "inet:dns:cname": [
+      "fields",
+      "sepr"
+    ],
+    "inet:dns:dynreg": [],
+    "inet:dns:mx": [
+      "fields",
+      "sepr"
+    ],
+    "inet:dns:ns": [
+      "fields",
+      "sepr"
+    ],
+    "inet:dns:query": [
+      "fields",
+      "sepr"
+    ],
+    "inet:dns:query:name": [
+      "docs",
+      "interfaces",
+      "types"
+    ],
+    "inet:dns:request": [],
+    "inet:dns:rev": [
+      "fields",
+      "sepr"
+    ],
+    "inet:dns:soa": [],
+    "inet:dns:txt": [
+      "fields",
+      "sepr"
+    ],
+    "inet:dns:wild:a": [
+      "fields",
+      "sepr"
+    ],
+    "inet:dns:wild:aaaa": [
+      "fields",
+      "sepr"
+    ],
+    "inet:egress": [],
+    "inet:email": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "inet:email:header": [
+      "fields",
+      "sepr"
+    ],
+    "inet:email:header:name": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "inet:email:message": [],
+    "inet:flow": [],
+    "inet:fqdn": [],
+    "inet:http:cookie": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "inet:http:header": [
+      "fields",
+      "sepr"
+    ],
+    "inet:http:header:name": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "inet:http:param": [
+      "fields",
+      "sepr"
+    ],
+    "inet:http:request": [],
+    "inet:http:request:header": [
+      "fields",
+      "sepr"
+    ],
+    "inet:http:response:header": [
+      "fields",
+      "sepr"
+    ],
+    "inet:http:session": [],
+    "inet:hyperlink": [],
+    "inet:ip": [
+      "version"
+    ],
+    "inet:mac": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "inet:net": [
+      "cidr",
+      "type"
+    ],
+    "inet:port": [
+      "enums",
+      "enums:strict",
+      "fmt",
+      "ismax",
+      "ismin",
+      "max",
+      "min",
+      "signed",
+      "size"
+    ],
+    "inet:proto": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "inet:rfc2822:addr": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "inet:search:query": [],
+    "inet:search:result": [],
+    "inet:server": [
+      "defport",
+      "defproto",
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "inet:serverfile": [
+      "fields",
+      "sepr"
+    ],
+    "inet:service:access": [],
+    "inet:service:access:action:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "inet:service:account": [],
+    "inet:service:agent": [],
+    "inet:service:bucket": [],
+    "inet:service:bucket:item": [],
+    "inet:service:channel": [],
+    "inet:service:comment": [],
+    "inet:service:emote": [],
+    "inet:service:label": [],
+    "inet:service:labeled": [],
+    "inet:service:login": [],
+    "inet:service:login:method:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "inet:service:member": [],
+    "inet:service:message": [],
+    "inet:service:message:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "inet:service:object": [
+      "docs",
+      "interfaces",
+      "types"
+    ],
+    "inet:service:permission": [],
+    "inet:service:permission:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "inet:service:platform": [],
+    "inet:service:platform:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "inet:service:relationship": [],
+    "inet:service:relationship:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "inet:service:resource": [],
+    "inet:service:resource:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "inet:service:role": [],
+    "inet:service:rule": [],
+    "inet:service:session": [],
+    "inet:service:subscriber": [
+      "docs",
+      "interfaces",
+      "types"
+    ],
+    "inet:service:subscription": [],
+    "inet:service:subscription:level:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "inet:service:tenant": [],
+    "inet:sockaddr": [
+      "defport",
+      "defproto",
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "inet:tls:clientcert": [
+      "fields",
+      "sepr"
+    ],
+    "inet:tls:handshake": [],
+    "inet:tls:ja3:sample": [
+      "fields",
+      "sepr"
+    ],
+    "inet:tls:ja3s:sample": [
+      "fields",
+      "sepr"
+    ],
+    "inet:tls:ja4": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "inet:tls:ja4:sample": [
+      "fields",
+      "sepr"
+    ],
+    "inet:tls:ja4s": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "inet:tls:ja4s:sample": [
+      "fields",
+      "sepr"
+    ],
+    "inet:tls:jarmhash": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "inet:tls:jarmsample": [
+      "fields",
+      "sepr"
+    ],
+    "inet:tls:servercert": [
+      "fields",
+      "sepr"
+    ],
+    "inet:tunnel": [],
+    "inet:tunnel:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "inet:url": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "inet:url:mirror": [
+      "fields",
+      "sepr"
+    ],
+    "inet:url:redir": [
+      "fields",
+      "sepr"
+    ],
+    "inet:urlfile": [
+      "fields",
+      "sepr"
+    ],
+    "inet:whois:ipquery": [],
+    "inet:whois:iprecord": [],
+    "inet:whois:record": [],
+    "inet:wifi:ap": [],
+    "inet:wifi:ssid": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "int": [
+      "enums",
+      "enums:strict",
+      "fmt",
+      "ismax",
+      "ismin",
+      "max",
+      "min",
+      "signed",
+      "size"
+    ],
+    "iso:3166:alpha2": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "iso:3166:alpha3": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "iso:3166:numeric3": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "iso:oid": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "it:adid": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "it:app:sigma:matched": [],
+    "it:app:sigma:rule": [],
+    "it:app:snort:matched": [],
+    "it:app:snort:rule": [],
+    "it:app:suricata:matched": [],
+    "it:app:suricata:rule": [],
+    "it:app:yara:matched": [],
+    "it:app:yara:rule": [],
+    "it:av:scan:result": [],
+    "it:av:signame": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "it:cmd": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "it:cmd:session": [],
+    "it:dev:function": [],
+    "it:dev:function:sample": [],
+    "it:dev:int": [
+      "enums",
+      "enums:strict",
+      "fmt",
+      "ismax",
+      "ismin",
+      "max",
+      "min",
+      "signed",
+      "size"
+    ],
+    "it:dev:repo": [],
+    "it:dev:repo:branch": [],
+    "it:dev:repo:commit": [],
+    "it:dev:repo:diff": [],
+    "it:dev:repo:entry": [],
+    "it:dev:repo:issue": [],
+    "it:dev:repo:remote": [],
+    "it:dev:repo:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "it:dev:str": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "it:exec:bind": [],
+    "it:exec:command": [],
+    "it:exec:fetch": [],
+    "it:exec:file:add": [],
+    "it:exec:file:del": [],
+    "it:exec:file:read": [],
+    "it:exec:file:write": [],
+    "it:exec:lib:load": [],
+    "it:exec:mmap:add": [],
+    "it:exec:mutex:add": [],
+    "it:exec:pipe:add": [],
+    "it:exec:proc": [],
+    "it:exec:query": [],
+    "it:exec:screenshot": [],
+    "it:exec:thread": [],
+    "it:exec:windows:registry:del": [],
+    "it:exec:windows:registry:get": [],
+    "it:exec:windows:registry:set": [],
+    "it:hardware": [],
+    "it:hardware:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "it:host:component": [],
+    "it:host:login": [],
+    "it:host:telem": [],
+    "it:host:tenancy": [],
+    "it:hostname": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "it:installed": [],
+    "it:log:event": [],
+    "it:log:event:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "it:network": [],
+    "it:network:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "it:os:android:ibroadcast": [
+      "fields",
+      "sepr"
+    ],
+    "it:os:android:ilisten": [
+      "fields",
+      "sepr"
+    ],
+    "it:os:android:intent": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "it:os:android:perm": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "it:os:android:reqperm": [
+      "fields",
+      "sepr"
+    ],
+    "it:os:posix:cron": [],
+    "it:os:windows:registry:entry": [],
+    "it:os:windows:registry:key": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "it:os:windows:service": [],
+    "it:os:windows:sid": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "it:os:windows:task": [],
+    "it:query": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "it:sec:c2:config": [],
+    "it:sec:cpe": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "it:sec:cpe:v2_2": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "it:sec:cve": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "it:sec:cvss:v2": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "it:sec:cvss:v3": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "it:sec:cwe": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "it:sec:metrics": [],
+    "it:sec:stix:bundle": [],
+    "it:sec:stix:indicator": [],
+    "it:sec:tlp": [
+      "enums",
+      "enums:strict",
+      "fmt",
+      "ismax",
+      "ismin",
+      "max",
+      "min",
+      "signed",
+      "size"
+    ],
+    "it:sec:vuln:scan": [],
+    "it:sec:vuln:scan:result": [],
+    "it:semver": [
+      "enums",
+      "enums:strict",
+      "fmt",
+      "ismax",
+      "ismin",
+      "max",
+      "min",
+      "signed",
+      "size"
+    ],
+    "it:softid": [],
+    "it:software": [],
+    "it:software:image": [],
+    "it:software:image:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "it:software:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "it:softwarename": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "it:storage:mount": [],
+    "it:storage:volume": [],
+    "it:storage:volume:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "ival": [
+      "names",
+      "precision"
+    ],
+    "lang:code": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "lang:hashtag": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "lang:language": [],
+    "lang:name": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "lang:phrase": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "lang:translation": [],
+    "loc": [],
+    "mat:item": [],
+    "mat:spec": [],
+    "meta:activity": [],
+    "meta:aggregate": [],
+    "meta:aggregate:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "meta:algorithm": [],
+    "meta:algorithm:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "meta:award": [],
+    "meta:cluster": [],
+    "meta:cluster:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "meta:event": [],
+    "meta:event:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "meta:feed": [],
+    "meta:feed:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "meta:note": [],
+    "meta:note:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "meta:rule": [],
+    "meta:rule:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "meta:ruleset": [],
+    "meta:ruleset:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "meta:score": [
+      "enums",
+      "enums:strict",
+      "fmt",
+      "ismax",
+      "ismin",
+      "max",
+      "min",
+      "signed",
+      "size"
+    ],
+    "meta:source": [],
+    "meta:technique": [],
+    "meta:technique:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "meta:timeline": [],
+    "meta:timeline:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "meta:topic": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "ou:asset": [],
+    "ou:asset:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "ou:candidate": [],
+    "ou:candidate:method:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "ou:candidate:referral": [],
+    "ou:conference": [],
+    "ou:contest": [],
+    "ou:contest:result": [],
+    "ou:employment:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "ou:enacted": [],
+    "ou:event": [],
+    "ou:id": [],
+    "ou:id:history": [],
+    "ou:id:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "ou:isic": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "ou:job:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "ou:meeting": [],
+    "ou:naics": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "ou:opening": [],
+    "ou:org": [],
+    "ou:org:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "ou:orgnet": [],
+    "ou:position": [],
+    "ou:preso": [],
+    "ou:sic": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "ou:team": [],
+    "ou:vitals": [],
+    "pe:langid": [
+      "enums",
+      "enums:strict",
+      "fmt",
+      "ismax",
+      "ismin",
+      "max",
+      "min",
+      "signed",
+      "size"
+    ],
+    "pe:resource:type": [
+      "enums",
+      "enums:strict",
+      "fmt",
+      "ismax",
+      "ismin",
+      "max",
+      "min",
+      "signed",
+      "size"
+    ],
+    "phys:contained": [],
+    "phys:contained:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "phys:distance": [
+      "baseoff",
+      "enums",
+      "enums:strict",
+      "fmt",
+      "ismax",
+      "ismin",
+      "max",
+      "min",
+      "signed",
+      "size"
+    ],
+    "phys:mass": [
+      "defunit",
+      "max",
+      "maxisvalid",
+      "min",
+      "minisvalid",
+      "modulo",
+      "units"
+    ],
+    "phys:object": [
+      "docs",
+      "interfaces",
+      "types"
+    ],
+    "plan:phase": [],
+    "plan:procedure": [],
+    "plan:procedure:link": [],
+    "plan:procedure:step": [],
+    "plan:procedure:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "plan:procedure:variable": [],
+    "plan:system": [],
+    "pol:candidate": [],
+    "pol:country": [],
+    "pol:election": [],
+    "pol:immigration:status": [],
+    "pol:immigration:status:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "pol:office": [],
+    "pol:pollingplace": [],
+    "pol:race": [],
+    "pol:term": [],
+    "pol:vitals": [],
+    "proj:project": [],
+    "proj:project:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "proj:sprint": [],
+    "proj:ticket": [],
+    "ps:person": [],
+    "ps:skill": [],
+    "ps:skill:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "ps:vitals": [],
+    "ps:workhist": [],
+    "range": [
+      "type"
+    ],
+    "risk:alert": [],
+    "risk:alert:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "risk:alert:verdict:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "risk:attack": [],
+    "risk:attack:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "risk:compromise": [],
+    "risk:compromise:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "risk:extortion": [],
+    "risk:extortion:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "risk:leak": [],
+    "risk:leak:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "risk:mitigation": [],
+    "risk:outage": [],
+    "risk:outage:cause:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "risk:outage:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "risk:threat": [],
+    "risk:threat:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "risk:vuln": [],
+    "risk:vuln:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "risk:vulnerable": [],
+    "sci:evidence": [],
+    "sci:experiment": [],
+    "sci:experiment:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "sci:hypothesis": [],
+    "sci:hypothesis:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "sci:observation": [],
+    "str": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "syn:cmd": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "syn:form": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "syn:prop": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "syn:role": [],
+    "syn:tag": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "syn:tag:part": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "syn:tagprop": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "syn:type": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "syn:user": [],
+    "taxon": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "tel:call": [],
+    "tel:mob:carrier": [
+      "fields",
+      "sepr"
+    ],
+    "tel:mob:cell": [],
+    "tel:mob:imei": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "tel:mob:imid": [
+      "fields",
+      "sepr"
+    ],
+    "tel:mob:imsi": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "tel:mob:imsiphone": [
+      "fields",
+      "sepr"
+    ],
+    "tel:mob:mcc": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "tel:mob:mnc": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "tel:mob:tac": [
+      "enums",
+      "enums:strict",
+      "fmt",
+      "ismax",
+      "ismin",
+      "max",
+      "min",
+      "signed",
+      "size"
+    ],
+    "tel:mob:tadig": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "tel:phone": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "tel:phone:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "tel:txtmesg": [],
+    "text": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "time": [
+      "ismax",
+      "ismin",
+      "maxfill",
+      "precision"
+    ],
+    "title": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "transport:air:craft": [],
+    "transport:air:flight": [],
+    "transport:air:flightnum": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "transport:air:port": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "transport:air:tailnum": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "transport:air:telem": [],
+    "transport:cargo": [],
+    "transport:container": [
+      "docs",
+      "interfaces",
+      "types"
+    ],
+    "transport:direction": [
+      "defunit",
+      "max",
+      "maxisvalid",
+      "min",
+      "minisvalid",
+      "modulo",
+      "units"
+    ],
+    "transport:land:drive": [],
+    "transport:land:license": [],
+    "transport:land:registration": [],
+    "transport:land:vehicle": [],
+    "transport:land:vehicle:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "transport:occupant": [],
+    "transport:occupant:role:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "transport:point": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "transport:rail:car": [],
+    "transport:rail:car:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "transport:rail:consist": [],
+    "transport:rail:train": [],
+    "transport:sea:imo": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "transport:sea:mmsi": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "transport:sea:telem": [],
+    "transport:sea:vessel": [],
+    "transport:sea:vessel:type:taxonomy": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "mapping",
+      "onespace",
+      "regex",
+      "replace",
+      "strip",
+      "upper"
+    ],
+    "transport:shipping:container": [],
+    "transport:stop": [],
+    "transport:trip": [
+      "docs",
+      "interfaces",
+      "types"
+    ],
+    "transport:vehicle": [
+      "docs",
+      "interfaces",
+      "types"
+    ],
+    "velocity": [
+      "relative"
+    ]
+  },
+  "opts2x": {
+    "array": [
+      "sorted",
+      "split",
+      "type",
+      "typeopts",
+      "uniq"
+    ],
+    "comp": [
+      "fields",
+      "sepr"
+    ],
+    "data": [
+      "schema"
+    ],
+    "duration": [
+      "signed"
+    ],
+    "edge": [
+      "n1:forms",
+      "n2:forms"
+    ],
+    "float": [
+      "fmt",
+      "max",
+      "maxisvalid",
+      "min",
+      "minisvalid"
+    ],
+    "hex": [
+      "size",
+      "zeropad"
+    ],
+    "hugenum": [
+      "modulo",
+      "units"
+    ],
+    "int": [
+      "enums",
+      "enums:strict",
+      "fmt",
+      "ismax",
+      "ismin",
+      "max",
+      "min",
+      "signed",
+      "size"
+    ],
+    "ndef": [
+      "forms",
+      "interfaces"
+    ],
+    "range": [
+      "type"
+    ],
+    "str": [
+      "enums",
+      "globsuffix",
+      "lower",
+      "onespace",
+      "regex",
+      "replace",
+      "strip"
+    ],
+    "time": [
+      "ismax",
+      "ismin"
+    ],
+    "velocity": [
+      "relative"
+    ]
+  },
+  "tagprops": [
+    "confidence",
+    "tlp"
+  ],
+  "propmigrs": {
+    "media:news": [
+      "_intel471:admiralty",
+      "_intel471:source:characterization"
+    ],
+    "risk:alert": [
+      "_recordedfuture:alert:assignee",
+      "_recordedfuture:alert:status"
+    ],
+    "risk:compromise": [
+      "_intel471:confidence"
+    ]
+  },
+  "retypes": {
+    "_spur:client:spread": "geo:dist"
+  },
+  "proptypes": {
+    "_intel471:malware:family:uid": "str",
+    "_intel471:uid": "str",
+    "_recordedfuture:risk:criticality": "int",
+    "_recordedfuture:risk:score": "int",
+    "_spur:infrastructure": "str",
+    "_urlscan:overall:score": "int",
+    "_urlscan:score": "int",
+    "_virustotal:vhash": "str"
+  }
+}

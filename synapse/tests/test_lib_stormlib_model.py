@@ -2,6 +2,7 @@ import asyncio
 import collections
 
 import synapse.exc as s_exc
+import synapse.data as s_data
 import synapse.common as s_common
 
 import synapse.lib.cell as s_cell
@@ -739,6 +740,74 @@ class StormlibModelTest(s_test.SynTest):
                 self.isin(f'ERROR: Layer {layr} contains deprecated model element test:dep:str:beep', errs)
                 self.stormNotInPrint('test:dep:easy.pdep', msgs)
                 self.stormIsInPrint('Your Cortex has errors blocking Synapse 3.x.', msgs)
+
+                # the extended model elements the Synapse 3.x migration cannot migrate are errors
+                await core.addType('_t:good', 'int', {'minval': 0}, {})
+                await core.addType('_t:nameopt', 'inet:dns:name', {'lower': True}, {})
+                await core.addType('_t:keys', 'crypto:key', {}, {})
+                await core.addType('_t:sub', '_t:keys', {}, {})
+
+                await core.addForm('_f:good', 'str', {}, {})
+                await core.addForm('_f:prio', 'meta:priority', {}, {})
+                await core.addForm('_f:keys', '_t:keys', {}, {})
+                await core.addForm('_f:minval', 'int', {'minval': 0}, {})
+
+                await core.addFormProp('_f:good', '_name', ('str', {}), {})
+                await core.addFormProp('econ:acquired', '_gone', ('str', {}), {})
+                await core.addFormProp('inet:ipv4', '_clash', ('int', {}), {})
+                await core.addFormProp('inet:ipv6', '_clash', ('str', {}), {})
+                await core.addFormProp('inet:ipv4', '_same', ('str', {}), {})
+                await core.addFormProp('inet:ipv6', '_same', ('str', {}), {})
+                await core.addFormProp('inet:fqdn', '_alias', ('ou:alias', {}), {})
+                await core.addFormProp('inet:fqdn', '_aliases', ('array', {'type': 'ou:alias'}), {})
+                await core.addFormProp('inet:fqdn', '_lower', ('str', {'lower': True}), {})
+                await core.addFormProp('inet:fqdn', '_prio', ('meta:priority', {'minval': 0}), {})
+                await core.addFormProp('inet:fqdn', '_keys', ('crypto:key', {}), {})
+                await core.addFormProp('inet:fqdn', '_hostopts', ('it:host', {'newp': True}), {})
+                await core.addFormProp('inet:fqdn', '_named', ('str', {'lower': True}), {})
+                await core.addFormProp('inet:fqdn', '_namedext', ('_t:good', {'min': 1}), {})
+                await core.addFormProp('inet:fqdn', '_retyped', ('ou:alias', {}), {})
+                await core.addFormProp('inet:fqdn', '_dropped', ('ou:alias', {}), {})
+                await core.addFormProp('inet:fqdn', '_old', ('ou:alias', {}), {'deprecated': True})
+                await core.addFormProp('it:host', '_kind', ('str', {}), {})
+                await core.addFormProp('test:str', '_testprop', ('ou:alias', {}), {})
+
+                await core.addTagProp('tlp', ('int', {}), {})
+                await core.addTagProp('_role', ('ou:role', {}), {})
+                await core.addTagProp('_score', ('int', {'minval': 0}), {})
+                await core.addTagProp('_teststr', ('test:str', {'lower': True}), {})
+
+                await core.addUnivProp('_univ', ('int', {}), {})
+
+                # with Power-Up properties which the migration moves, migrates to another type, or declares a
+                # named type for
+                v3info = s_data.getJSON('v3extmodel')
+                v3info['propmigrs']['inet:fqdn'] = ['_dropped']
+                v3info['retypes']['_retyped'] = 'ou:alias'
+                v3info['proptypes']['_named'] = 'str'
+                v3info['proptypes']['_namedext'] = 'int'
+
+                with mock.patch('synapse.data.getJSON', return_value=v3info):
+                    msgs = await core.stormlist('v3.prepare --dry-run')
+
+                self.stormIsInPrint('Checking the extended model for elements Synapse 3.x cannot migrate...', msgs)
+
+                errs = sorted(m[1]['mesg'] for m in msgs if m[0] == 'print' and m[1]['mesg'].startswith('ERROR: The extended'))
+                self.eq([
+                    'ERROR: The extended form _f:keys is based on the extended type _t:keys, which Synapse 3.x cannot migrate.',
+                    'ERROR: The extended form _f:minval has the type options minval, which Synapse 3.x does not allow for int.',
+                    'ERROR: The extended form _f:prio is based on the type meta:priority, which Synapse 3.x does not have.',
+                    'ERROR: The extended property econ:acquired:_gone is on a form which Synapse 3.x removes.',
+                    'ERROR: The extended property inet:fqdn:_alias has the type ou:alias, which Synapse 3.x has no type for.',
+                    'ERROR: The extended property inet:fqdn:_aliases has the type ou:alias, which Synapse 3.x has no type for.',
+                    'ERROR: The extended property inet:fqdn:_hostopts has the type it:host, which Synapse 3.x has several forms for.',
+                    'ERROR: The extended property inet:ipv6:_clash is migrated onto the same Synapse 3.x property as inet:ipv4:_clash, which has another definition.',
+                    'ERROR: The extended tag property _role has the type ou:role, which Synapse 3.x has no type for.',
+                    'ERROR: The extended type _t:keys is based on the type crypto:key, which Synapse 3.x has several forms for.',
+                    'ERROR: The extended type _t:nameopt has the type options lower, which Synapse 3.x does not allow for inet:dns:name.',
+                    'ERROR: The extended type _t:sub is based on the extended type _t:keys, which Synapse 3.x cannot migrate.',
+                    'ERROR: The extended universal property _univ is not migrated, since Synapse 3.x has no universal properties.',
+                ], errs)
 
     async def test_stormlib_model_migration(self):
 

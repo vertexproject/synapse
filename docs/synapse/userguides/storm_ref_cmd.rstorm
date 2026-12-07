@@ -2832,6 +2832,10 @@ check has no errors.
 The check of the Cortex prints an ``ERROR:`` line for each:
 
 - layer which contains deprecated model elements
+- extended model element which the Synapse 3.x migration cannot migrate: an extended type, form, property, or tag
+  property of a type which Synapse 3.x has no single type for, or with type options which Synapse 3.x does not allow, an
+  extended property on a form which Synapse 3.x removes, or migrated onto the same Synapse 3.x property as an extended
+  property of another form with another definition, and an extended universal property
 - installed Power-Up which is below the minimum version that supports Synapse 3.x
 - installed Vertex Power-Up which is not yet available for Synapse 3.x
 - layer model migration or Power-Up init which has not completed yet
