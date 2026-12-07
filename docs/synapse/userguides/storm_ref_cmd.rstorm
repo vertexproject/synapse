@@ -2838,7 +2838,9 @@ The check of the Cortex prints an ``ERROR:`` line for each:
 - embedded Axon or JSONStor (see :ref:`devops-task-v3-carve-out`)
 
 It prints a ``WARNING:`` line for an ``axon`` or ``jsonstor`` directory left in the Cortex storage once the ``axon`` or
-``jsonstor`` configuration option is set. It also prints a ``WARNING:`` line for each layer with a ``mirror`` or
+``jsonstor`` configuration option is set. It prints a ``WARNING:`` line for each installed Power-Up which is retired and
+has no Synapse 3.x release, rather than an ``ERROR:`` line. The Synapse 3.x migration removes it, along with its vaults,
+variables, and package data. It also prints a ``WARNING:`` line for each layer with a ``mirror`` or
 ``upstream`` setting. Synapse 3.x keeps the layer and its data but drops the setting, so the layer stops syncing. Layer
 push or pull can be set up again after migrating. It also prints a ``WARNING:`` line for each enabled layer push or pull
 configuration, which the Synapse 3.x migration disables. Once both Cortexes are on Synapse 3.x, re-create it with

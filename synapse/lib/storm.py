@@ -6061,11 +6061,13 @@ class V3PrepareCmd(Cmd):
     Vertex Power-Up which is not yet available for Synapse 3.x, layer model
     migration or Power-Up init which has not completed yet, and embedded
     Axon or JSONStor, and a warning for an Axon or JSONStor directory left
-    behind in the Cortex storage, for each enabled layer push or pull
-    configuration, which the Synapse 3.x migration disables, and for each
-    lint finding in stored Storm (cron jobs, triggers, macros, dmons,
-    Extended HTTP APIs, view hooks, and graph projections) which must change
-    for Synapse 3.x. Each Storm service,
+    behind in the Cortex storage, for each installed Power-Up which is
+    retired and has no Synapse 3.x release, which the Synapse 3.x migration
+    removes along with its vaults, variables, and package data, for each
+    enabled layer push or pull configuration, which the Synapse 3.x
+    migration disables, and for each lint finding in stored Storm (cron
+    jobs, triggers, macros, dmons, Extended HTTP APIs, view hooks, and graph
+    projections) which must change for Synapse 3.x. Each Storm service,
     such as Optic, and then the Axon and JSONStor which the Cortex is
     configured to use, is checked and prepared in a section of its own, and
     those which are not ready are named.
