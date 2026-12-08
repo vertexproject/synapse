@@ -3927,7 +3927,8 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
     async def _checkV3ExtModel(self):
         '''
         Find the extended model elements the Synapse 3.x migration cannot migrate,
-        from what synapse/data/v3extmodel.json holds of it.
+        from what synapse/data/v3extmodel.json holds of it. It only has the model
+        elements 3.x changed, and the rest are the same in 3.x.
         '''
         yield ('print', 'Checking the extended model for elements Synapse 3.x cannot migrate...')
 
@@ -3962,8 +3963,13 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
             return [name for name in opts if name in known]
 
         def getBadOpts(tname, opts):
-            # the options of a type which 3.x does not allow
-            if (allowed := v3info['opts'].get(getV3Type(getRoot(tname)))) is None:
+            # the options of a type which 3.x does not allow, which its 3.x builtin type sets
+            root = getRoot(tname)
+            if (builtin := v3info['builtins'].get(root)) is None:
+                bases = self.model.type(root).info['bases']
+                builtin = bases[1] if len(bases) > 1 else root
+
+            if (allowed := v3info['opts'].get(builtin)) is None:
                 return []
 
             return sorted(name for name in opts if name not in allowed)
@@ -4053,8 +4059,8 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
 
             if form in extforms:
                 destforms = [form]
-            elif (destforms := v3info['forms'].get(form)) is None:
-                continue
+            else:
+                destforms = v3info['forms'].get(form, [form])
 
             if not destforms:
                 yield ('error', f'{desc} is on a form which Synapse 3.x removes.')

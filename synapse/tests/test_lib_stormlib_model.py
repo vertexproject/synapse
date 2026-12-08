@@ -772,7 +772,6 @@ class StormlibModelTest(s_test.SynTest):
                 await core.addFormProp('inet:fqdn', '_dropped', ('ou:alias', {}), {})
                 await core.addFormProp('inet:fqdn', '_old', ('ou:alias', {}), {'deprecated': True})
                 await core.addFormProp('it:host', '_kind', ('str', {}), {})
-                await core.addFormProp('test:str', '_testprop', ('ou:alias', {}), {})
 
                 await core.addTagProp('tlp', ('int', {}), {})
                 await core.addTagProp('_role', ('ou:role', {}), {})
@@ -780,6 +779,7 @@ class StormlibModelTest(s_test.SynTest):
                 await core.addTagProp('_attendee', ('ou:attendee', {}), {})
                 await core.addTagProp('_score', ('int', {'minval': 0}), {})
                 await core.addTagProp('_teststr', ('test:str', {'lower': True}), {})
+                await core.addTagProp('_testtype', ('test:type', {}), {})
 
                 await core.addUnivProp('_univ', ('int', {}), {})
 
