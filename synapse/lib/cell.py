@@ -5216,8 +5216,9 @@ class Cell(s_nexus.Pusher, s_telepath.Aware):
         Check the cell for readiness to upgrade to Synapse 3.x and, if the check has no errors, prepare it, on the
         leader. The result of both is recorded in the `preflight` DB of the v3migration slab as `result`.
 
-        A cell type implements _checkV3Ready() and _prepareV3() as needed. Its check must never error on something
-        its own preparation fixes, since a check with errors skips the preparation.
+        Every cell checks for user passwords in a deprecated format, which the Synapse 3.x migration removes. A cell
+        type implements _checkV3Ready() and _prepareV3() as needed. Its check must never error on something its own
+        preparation fixes, since a check with errors skips the preparation.
 
         Args:
             dryrun (bool): Only check the cell. A dry run records nothing, but one with errors clears the result.
@@ -5233,8 +5234,24 @@ class Cell(s_nexus.Pusher, s_telepath.Aware):
             async for mesg in genr:
                 yield mesg
 
+    async def _checkV3Auth(self):
+
+        yield ('print', 'Checking for user passwords in a deprecated format...')
+
+        for user in self.auth.users():
+
+            await asyncio.sleep(0)
+
+            shadow = user.info.get('passwd')
+            if shadow is None or isinstance(shadow, dict):
+                continue
+
+            yield ('warning', f'User {user.name} ({user.iden}) has a password in a deprecated format, which the '
+                              'Synapse 3.x migration removes. Have the user log in before migrating, which updates '
+                              'it, or set a new password.')
+
     async def _checkV3Ready(self):
-        yield ('print', f'This {self.getCellType()} has no Synapse 3.x readiness checks.')
+        yield ('print', f'This {self.getCellType()} has no other Synapse 3.x readiness checks.')
 
     async def _prepareV3(self):
         yield ('print', f'This {self.getCellType()} has nothing to prepare for Synapse 3.x.')
@@ -5271,6 +5288,7 @@ class Cell(s_nexus.Pusher, s_telepath.Aware):
 
                         queue.put_nowait((name, mesg))
 
+                await relay(self._checkV3Auth())
                 await relay(self._checkV3Ready())
 
                 if dryrun:

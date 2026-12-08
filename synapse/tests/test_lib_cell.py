@@ -3497,11 +3497,14 @@ class CellTest(s_t_utils.SynTest):
                     self.eq(0, await prox.getV3DbSize('vals'))
                     self.eq(['empty'], await prox.getV3DbNames())
 
-                    # a base cell has no 3.x readiness checks, and nothing to prepare
-                    self.eq([('print', 'This cell has no Synapse 3.x readiness checks.')],
-                            await s_t_utils.alist(prox.prepareV3(dryrun=True)))
+                    # a base cell only has the user password check, and nothing to prepare
                     self.eq([
-                        ('print', 'This cell has no Synapse 3.x readiness checks.'),
+                        ('print', 'Checking for user passwords in a deprecated format...'),
+                        ('print', 'This cell has no other Synapse 3.x readiness checks.'),
+                    ], await s_t_utils.alist(prox.prepareV3(dryrun=True)))
+                    self.eq([
+                        ('print', 'Checking for user passwords in a deprecated format...'),
+                        ('print', 'This cell has no other Synapse 3.x readiness checks.'),
                         ('print', 'This cell has nothing to prepare for Synapse 3.x.'),
                     ], await s_t_utils.alist(prox.prepareV3()))
 
@@ -3561,6 +3564,8 @@ class CellTest(s_t_utils.SynTest):
 
                     cell00 = await base.enter_context(self.addSvcToAha(aha, '00.cell', V3Cell, dirn=dirn00))
 
+                    authmesg = ('print', 'Checking for user passwords in a deprecated format...')
+
                     # the check, then the preparation, relay the messages of the cell type's hooks, and both are recorded
                     cell00.v3check = [('print', 'Checking...'), ('warning', 'Something to know.')]
                     cell00.v3prep = [('print', 'Preparing...'), ('warning', 'Widget 2 failed.')]
@@ -3568,6 +3573,7 @@ class CellTest(s_t_utils.SynTest):
                         mesgs = await s_t_utils.alist(prox.prepareV3())
 
                     self.eq([
+                        authmesg,
                         ('print', 'Checking...'),
                         ('warning', 'Something to know.'),
                         ('print', 'Preparing...'),
@@ -3586,21 +3592,67 @@ class CellTest(s_t_utils.SynTest):
                     # a dry run only checks, and records nothing
                     async with cell00.getLocalProxy() as prox:
                         self.eq([
+                            authmesg,
                             ('print', 'Checking...'),
                             ('warning', 'Something to know.'),
                         ], await s_t_utils.alist(prox.prepareV3(dryrun=True)))
 
                     self.eq(info, await cell00.getV3Value('preflight', 'result'))
 
+                    # every cell warns about each user with a password in a deprecated format, which never blocks it
+                    user = await cell00.auth.addUser('legacy')
+                    salt = s_common.guid()
+                    await cell00.auth.setUserInfo(user.iden, 'passwd', (salt, s_common.guid((salt, 'secret'))))
+
+                    authwarn = (f'User legacy ({user.iden}) has a password in a deprecated format, which the Synapse '
+                                '3.x migration removes. Have the user log in before migrating, which updates it, or set '
+                                'a new password.')
+
+                    async with cell00.getLocalProxy() as prox:
+                        self.eq([
+                            authmesg,
+                            ('warning', authwarn),
+                            ('print', 'Checking...'),
+                            ('warning', 'Something to know.'),
+                        ], await s_t_utils.alist(prox.prepareV3(dryrun=True)))
+
+                        mesgs = await s_t_utils.alist(prox.prepareV3())
+
+                    self.eq([
+                        authmesg,
+                        ('warning', authwarn),
+                        ('print', 'Checking...'),
+                        ('warning', 'Something to know.'),
+                        ('print', 'Preparing...'),
+                        ('warning', 'Widget 2 failed.'),
+                    ], mesgs)
+
+                    info = await cell00.getV3Value('preflight', 'result')
+                    self.true(info['ok'])
+                    self.eq([authwarn, 'Something to know.', 'Widget 2 failed.'], info['warnings'])
+
+                    # logging in updates the password
+                    self.true(await user.tryPasswd('secret'))
+                    self.isinstance(user.info.get('passwd'), dict)
+
+                    async with cell00.getLocalProxy() as prox:
+                        self.eq([
+                            authmesg,
+                            ('print', 'Checking...'),
+                            ('warning', 'Something to know.'),
+                        ], await s_t_utils.alist(prox.prepareV3(dryrun=True)))
+
                     # but one with errors clears the last result, which no longer holds
                     cell00.v3check = [('error', 'Fix the widgets.')]
                     async with cell00.getLocalProxy() as prox:
-                        self.eq([('error', 'Fix the widgets.')], await s_t_utils.alist(prox.prepareV3(dryrun=True)))
+                        self.eq([authmesg, ('error', 'Fix the widgets.')],
+                                await s_t_utils.alist(prox.prepareV3(dryrun=True)))
 
                     self.none(await cell00.getV3Value('preflight', 'result', defval=None))
 
                     # a check with errors skips the preparation
                     self.eq([
+                        authmesg,
                         ('error', 'Fix the widgets.'),
                         ('print', 'This v3cell was not prepared for Synapse 3.x, as its check has errors.'),
                     ], await s_t_utils.alist(cell00.prepareV3()))
@@ -3611,7 +3663,7 @@ class CellTest(s_t_utils.SynTest):
 
                     cell00.v3check = []
                     cell00.v3prep = [('error', 'Not prepared.')]
-                    self.eq([('error', 'Not prepared.')], await s_t_utils.alist(cell00.prepareV3()))
+                    self.eq([authmesg, ('error', 'Not prepared.')], await s_t_utils.alist(cell00.prepareV3()))
 
                     info = await cell00.getV3Value('preflight', 'result')
                     self.false(info['ok'])
@@ -3630,6 +3682,7 @@ class CellTest(s_t_utils.SynTest):
                     cell00.v3wait = asyncio.Event()
 
                     genr = cell00.prepareV3()
+                    self.eq(authmesg, await genr.__anext__())
                     self.eq(('print', 'Checking...'), await genr.__anext__())
 
                     with self.raises(s_exc.BadState) as cm:
@@ -3665,6 +3718,7 @@ class CellTest(s_t_utils.SynTest):
                     cell00.v3wait = asyncio.Event()
 
                     genr = cell00.prepareV3()
+                    self.eq(authmesg, await genr.__anext__())
                     self.eq(('print', 'Checking...'), await genr.__anext__())
 
                     await cell01.promote(graceful=True)
@@ -3680,7 +3734,7 @@ class CellTest(s_t_utils.SynTest):
                     # and the new leader may run it
                     cell01.v3check = []
                     cell01.v3prep = []
-                    self.eq([], await s_t_utils.alist(cell01.prepareV3()))
+                    self.eq([authmesg], await s_t_utils.alist(cell01.prepareV3()))
                     self.true((await cell01.getV3Value('preflight', 'result'))['ok'])
 
     async def test_cell_nexus_compat(self):

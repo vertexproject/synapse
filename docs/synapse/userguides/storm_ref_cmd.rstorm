@@ -2855,6 +2855,10 @@ itself. The command prints an ``ERROR:`` line for a service which:
 - is connected to a mirror
 - raises an error while it is checked or prepared
 
+The check of the Cortex and of each service also prints a ``WARNING:`` line for each user whose password is in a
+deprecated format, which the Synapse 3.x migration removes. Have the user log in before migrating, which updates it, or
+set a new password.
+
 The command waits for each service to finish its check and preparation, however long they take, including in a dry
 run. Cancel the command to stop it, which also stops the check or preparation of the service it is waiting for. A
 service which is already being prepared is listed, to be run again once it finishes.
