@@ -3594,16 +3594,33 @@ class CellTest(s_t_utils.SynTest):
 
                     # every cell warns about each user with a password in a deprecated format, which never blocks it
                     user = await cell00.auth.addUser('legacy')
-                    salt = s_common.guid()
-                    await cell00.auth.setUserInfo(user.iden, 'passwd', (salt, s_common.guid((salt, 'secret'))))
+                    locked = await cell00.auth.addUser('locked')
+                    archived = await cell00.auth.addUser('archived')
+
+                    await locked.setLocked(True)
+                    await archived.setArchived(True)
+
+                    for item in (user, locked, archived):
+                        salt = s_common.guid()
+                        await cell00.auth.setUserInfo(item.iden, 'passwd', (salt, s_common.guid((salt, 'secret'))))
 
                     authwarn = (f'User legacy ({user.iden}) has a password in a deprecated format, which the Synapse '
                                 '3.x migration removes. Have the user log in before migrating, which updates it, or set '
                                 'a new password.')
 
+                    # a locked user, as every archived user is, cannot log in to update it
+                    archwarn = (f'User archived ({archived.iden}) has a password in a deprecated format, which the '
+                                'Synapse 3.x migration removes. Set a new password for the user, who is locked and '
+                                'cannot log in to update it.')
+                    lockwarn = (f'User locked ({locked.iden}) has a password in a deprecated format, which the Synapse '
+                                '3.x migration removes. Set a new password for the user, who is locked and cannot log '
+                                'in to update it.')
+
                     async with cell00.getLocalProxy() as prox:
                         self.eq([
+                            ('warning', archwarn),
                             ('warning', authwarn),
+                            ('warning', lockwarn),
                             ('print', 'Checking...'),
                             ('warning', 'Something to know.'),
                         ], await s_t_utils.alist(prox.prepareV3(dryrun=True)))
@@ -3611,7 +3628,9 @@ class CellTest(s_t_utils.SynTest):
                         mesgs = await s_t_utils.alist(prox.prepareV3())
 
                     self.eq([
+                        ('warning', archwarn),
                         ('warning', authwarn),
+                        ('warning', lockwarn),
                         ('print', 'Checking...'),
                         ('warning', 'Something to know.'),
                         ('print', 'Preparing...'),
@@ -3620,11 +3639,15 @@ class CellTest(s_t_utils.SynTest):
 
                     info = await cell00.getV3Value('preflight', 'result')
                     self.true(info['ok'])
-                    self.eq([authwarn, 'Something to know.', 'Widget 2 failed.'], info['warnings'])
+                    self.eq([archwarn, authwarn, lockwarn, 'Something to know.', 'Widget 2 failed.'], info['warnings'])
 
-                    # logging in updates the password
+                    # logging in updates the password, which a locked user cannot do, but setting a new one does
                     self.true(await user.tryPasswd('secret'))
                     self.isinstance(user.info.get('passwd'), dict)
+
+                    self.false(await locked.tryPasswd('secret'))
+                    await locked.setPasswd('newsecret')
+                    await archived.setPasswd('newsecret')
 
                     async with cell00.getLocalProxy() as prox:
                         self.eq([

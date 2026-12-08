@@ -6074,6 +6074,7 @@ class V3PrepareCmd(Cmd):
     each service also prints a warning for each user with a password in a
     deprecated format, which the Synapse 3.x migration removes. Have the
     user log in before migrating, which updates it, or set a new password.
+    A locked or archived user cannot log in, so set a new password for them.
 
     Errors block the upgrade and must be fixed by hand, so they also skip the
     preparation of the Cortex or service which has them. Warnings do not. Use

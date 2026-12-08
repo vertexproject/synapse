@@ -5244,9 +5244,14 @@ class Cell(s_nexus.Pusher, s_telepath.Aware):
             if shadow is None or isinstance(shadow, dict):
                 continue
 
+            # every archived user is locked
+            if user.isLocked():
+                fix = 'Set a new password for the user, who is locked and cannot log in to update it.'
+            else:
+                fix = 'Have the user log in before migrating, which updates it, or set a new password.'
+
             yield ('warning', f'User {user.name} ({user.iden}) has a password in a deprecated format, which the '
-                              'Synapse 3.x migration removes. Have the user log in before migrating, which updates '
-                              'it, or set a new password.')
+                              f'Synapse 3.x migration removes. {fix}')
 
     async def _checkV3Ready(self):
         yield ('print', f'This {self.getCellType()} has no other Synapse 3.x readiness checks.')
