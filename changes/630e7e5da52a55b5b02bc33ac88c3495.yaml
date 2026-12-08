@@ -1,7 +1,0 @@
----
-desc: Fixed an issue where the `repairNode()` method of the `$lib.model.migration.s`
-  queue libraries restored tag properties under the wrong tag.
-desc:literal: false
-prs: []
-type: bug
-...
