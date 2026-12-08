@@ -79,6 +79,8 @@ V3_RETIRED_PKGS = frozenset((
     'synapse-passivetotal',
     'synapse-utils',
     'vertex',
+    'vertex-threat-intel',
+    'vertex-triage',
 ))
 
 # Author URL of Power-Ups published by The Vertex Project
