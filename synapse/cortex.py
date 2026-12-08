@@ -3935,6 +3935,8 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
         v3info = s_data.getJSON('v3extmodel')
 
         exttypes = {name: (base, opts) for (name, base, opts, _) in self.exttypes.values()}
+        extforms = {name: base for (name, base, _, _) in self.extforms.values()}
+        extbases = {**{name: base for (name, (base, _)) in exttypes.items()}, **extforms}
         badtypes = set()
 
         def getV3Type(tname):
@@ -3945,11 +3947,41 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
             return v3info['types'].get(tname, tname)
 
         def getRoot(tname):
-            # the builtin type an extended type is based on
-            while tname in exttypes:
-                tname = exttypes[tname][0]
+            # the builtin type an extended type or form is based on
+            while tname in extbases:
+                tname = extbases[tname]
 
             return tname
+
+        def getBases(tname):
+            # the builtin 2.x types a type is based on, with the one it is declared from
+            root = getRoot(tname)
+            return (*self.model.type(root).info['bases'], root)
+
+        def getTypeNames(tname, opts):
+            # the types a type is based on, or names in its options
+            names = [tname]
+            bases = getBases(tname)
+
+            if 'comp' in bases:
+                names.extend(ftype if isinstance(ftype, str) else ftype[0] for (_, ftype) in opts.get('fields', ()))
+
+            elif 'range' in bases and (subtype := opts.get('type')) is not None:
+                names.extend(getTypeNames(subtype[0], subtype[1]))
+
+            elif 'array' in bases and (subname := opts.get('type')) is not None:
+                names.extend(getTypeNames(subname, opts.get('typeopts') or {}))
+
+            return names
+
+        def getArrayTypedef(tname, opts):
+            # the array an extended type based on one is, with the options of each type it is based on
+            opts = dict(opts)
+            while tname in exttypes:
+                (tname, baseopts) = exttypes[tname]
+                opts = {**baseopts, **opts}
+
+            return (tname, opts)
 
         def getReadOpts(tname, opts):
             # the options 2.x read, which the migration keeps, of the ones a type has
@@ -3975,16 +4007,21 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
             return sorted(name for name in opts if name not in allowed)
 
         def getTypeError(desc, tname, opts, kind='prop'):
-            # kind is the type, tagprop, or prop which has the type
-            has = 'is based on' if kind == 'type' else 'has'
+            # kind is the type, tagprop, or prop which has the type, or the opts of a type which name it
+            has = {'type': 'is based on', 'opts': 'names'}.get(kind, 'has')
 
             if tname in badtypes:
-                return f'{desc} {has} the extended type {tname}, which Synapse 3.x cannot migrate.'
+                extkind = 'form' if tname in extforms else 'type'
+                return f'{desc} {has} the extended {extkind} {tname}, which Synapse 3.x cannot migrate.'
 
             if (v3type := getV3Type(tname)) is None:
                 return f'{desc} {has} the type {tname}, which Synapse 3.x has no type for.'
 
-            opts = getReadOpts(tname, opts)
+            if kind != 'prop' and 'array' in getBases(tname):
+                what = 'array' if tname == 'array' else f'{tname}, which is an array'
+                return f'{desc} {has} the type {what}, and Synapse 3.x only allows an array on a property.'
+
+            readopts = getReadOpts(tname, opts)
 
             # a 2.x form whose nodes 3.x splits into several forms has no single 3.x type
             if isinstance(v3type, list):
@@ -4000,43 +4037,89 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
                 if kind == 'tagprop':
                     return f'{desc} has the type {split}, and a tag property must have a single type.'
 
-                if opts:
+                if kind == 'opts':
+                    return f'{desc} names the type {split}, and a type option must name a single type.'
+
+                if readopts:
                     return f'{desc} has type options on {split}, and type options need a single type to apply to.'
 
                 return None
 
-            if (bad := getBadOpts(tname, opts)):
+            if (bad := getBadOpts(tname, readopts)):
                 return f'{desc} has the type options {", ".join(bad)}, which Synapse 3.x does not allow for {tname}.'
+
+            return getOptsError(desc, tname, {name: valu for (name, valu) in opts.items() if name in readopts})
+
+        def getOptsError(desc, tname, opts):
+            # the fields of a comp, and the type of a range, are types of their own
+            bases = getBases(tname)
+
+            if 'comp' in bases:
+                for (fname, ftype) in opts.get('fields', ()):
+
+                    if not isinstance(ftype, str):
+                        return f'{desc} has type options on its field {fname}, which Synapse 3.x does not allow.'
+
+                    if (mesg := getTypeError(desc, ftype, {}, kind='opts')) is not None:
+                        return mesg
+
+            elif 'range' in bases and (subtype := opts.get('type')) is not None:
+                return getTypeError(desc, subtype[0], subtype[1], kind='opts')
 
             return None
 
-        # an extended type may be based on another, which is checked first
+        # an extended type may be based on, or name in its options, another, which is checked first
         todo = dict(exttypes)
         while todo:
 
-            ready = sorted(name for (name, (base, _)) in todo.items() if base not in todo)
+            ready = sorted(name for (name, (base, opts)) in todo.items()
+                           if not any(sub in todo for sub in getTypeNames(base, opts)))
             if not ready:  # pragma: no cover
                 break
 
             for name in ready:
                 (base, opts) = todo.pop(name)
                 desc = f'The extended type {name}'
-                if (mesg := getTypeError(desc, base, opts, kind='type')) is not None:
+
+                # 3.x declares one based on an array on each property of it, as an array of its type
+                if 'array' in getBases(name):
+                    (_, opts) = getArrayTypedef(name, {})
+                    mesg = getTypeError(desc, opts['type'], opts.get('typeopts') or {}, kind='opts')
+                else:
+                    mesg = getTypeError(desc, base, opts, kind='type')
+
+                if mesg is not None:
                     badtypes.add(name)
                     yield ('error', mesg)
 
-        # 3.x declares an extended form as it does an extended type
-        for (name, base, opts, _) in self.extforms.values():
-            if (mesg := getTypeError(f'The extended form {name}', base, opts, kind='type')) is not None:
-                yield ('error', mesg)
+        # 3.x declares an extended form as it does an extended type, with its interfaces
+        for (name, base, opts, info) in self.extforms.values():
 
-        extforms = {name for (name, _, _, _) in self.extforms.values()}
+            desc = f'The extended form {name}'
+            if (mesg := getTypeError(desc, base, opts, kind='type')) is not None:
+                badtypes.add(name)
+                yield ('error', mesg)
+                continue
+
+            ifaces = info.get('interfaces', ())
+            if (gone := [iface for iface in ifaces if v3info['ifaces'].get(iface, ()) is None]):
+                badtypes.add(name)
+                yield ('error', f'{desc} has the interfaces {", ".join(gone)}, which Synapse 3.x cannot add to an '
+                                f'extended form.')
+                continue
+
+            if (kept := sorted({prop for iface in ifaces for prop in v3info['ifaces'].get(iface, ())})):
+                yield ('warning', f'{desc} has the interface properties {", ".join(kept)}, which Synapse 3.x does not '
+                                  f'have on it. The migration keeps their values in its deleted database.')
 
         def getPropTypeError(desc, prop, tdef):
 
             (tname, topts) = (tdef[0], tdef[1] or {})
             if v3info['retypes'].get(prop) == tname:
                 return None
+
+            if tname in exttypes and 'array' in getBases(tname) and tname not in badtypes:
+                (tname, topts) = getArrayTypedef(tname, topts)
 
             if tname == 'array':
                 (tname, topts) = (topts['type'], topts.get('typeopts') or {})

@@ -747,12 +747,31 @@ class StormlibModelTest(s_test.SynTest):
                 await core.addType('_t:keys', 'crypto:key', {}, {})
                 await core.addType('_t:sub', '_t:keys', {}, {})
 
+                # and those of the types named in their options, which 3.x converts where it renamed them
+                await core.addType('_t:comp', 'comp', {'fields': (('a', 'ou:alias'), ('b', 'int'))}, {})
+                await core.addType('_t:ipcomp', 'comp', {'fields': (('ip', 'inet:ipv4'), ('b', 'int'))}, {})
+                await core.addType('_t:keycomp', 'comp', {'fields': (('k', 'crypto:key'),)}, {})
+                await core.addType('_t:optcomp', 'comp', {'fields': (('s', ('str', {'lower': True})),)}, {})
+                await core.addType('_t:nestcomp', 'comp', {'fields': (('a', '_t:comp'),)}, {})
+                await core.addType('_t:range', 'range', {'type': ('ou:alias', {})}, {})
+                await core.addType('_t:array', 'array', {'type': 'int'}, {})
+                await core.addType('_t:subarray', '_t:array', {'uniq': True}, {})
+                await core.addType('_t:gonearray', 'array', {'type': 'ou:alias'}, {})
+                await core.addType('_t:arraycomp', 'comp', {'fields': (('a', '_t:array'),)}, {})
+
                 await core.addForm('_f:good', 'str', {}, {})
                 await core.addForm('_f:keys', '_t:keys', {}, {})
 
                 # a form of a type 3.x renamed, or with options 2.x ignored, migrates
                 await core.addForm('_f:prio', 'meta:priority', {}, {})
                 await core.addForm('_f:minval', 'int', {'minval': 0}, {})
+                await core.addForm('_f:dns', 'inet:dns:name', {}, {})
+                await core.addForm('_f:array', '_t:array', {}, {})
+
+                # one with interfaces 3.x has, which does not have all of their properties, or removed
+                await core.addForm('_f:tax', 'guid', {}, {'interfaces': ('meta:taxonomy',)})
+                await core.addForm('_f:act', 'guid', {}, {'interfaces': ('it:host:activity', 'phys:object')})
+                await core.addForm('_f:task', 'guid', {}, {'interfaces': ('proj:task',)})
 
                 await core.addFormProp('_f:good', '_name', ('str', {}), {})
                 await core.addFormProp('econ:acquired', '_gone', ('str', {}), {})
@@ -772,6 +791,14 @@ class StormlibModelTest(s_test.SynTest):
                 await core.addFormProp('inet:fqdn', '_dropped', ('ou:alias', {}), {})
                 await core.addFormProp('inet:fqdn', '_old', ('ou:alias', {}), {'deprecated': True})
                 await core.addFormProp('it:host', '_kind', ('str', {}), {})
+                # of an extended form, with type options 3.x does not allow for its builtin type, or 2.x ignored
+                await core.addFormProp('inet:fqdn', '_viaform', ('_f:dns', {'lower': True}), {})
+                await core.addFormProp('inet:fqdn', '_formtypo', ('_f:minval', {'minval': 1}), {})
+                await core.addFormProp('inet:fqdn', '_task', ('_f:task', {}), {})
+                await core.addFormProp('inet:fqdn', '_comp', ('_t:comp', {}), {})
+                # of an extended type based on an array, which is declared as an array of its type
+                await core.addFormProp('inet:fqdn', '_ints', ('_t:subarray', {}), {})
+                await core.addFormProp('inet:fqdn', '_aliasarray', ('_t:gonearray', {}), {})
 
                 await core.addTagProp('tlp', ('int', {}), {})
                 await core.addTagProp('_role', ('ou:role', {}), {})
@@ -798,20 +825,39 @@ class StormlibModelTest(s_test.SynTest):
 
                 errs = sorted(m[1]['mesg'] for m in msgs if m[0] == 'print' and m[1]['mesg'].startswith('ERROR: The extended'))
                 self.eq([
+                    'ERROR: The extended form _f:array is based on the type _t:array, which is an array, and Synapse 3.x only allows an array on a property.',
                     'ERROR: The extended form _f:keys is based on the extended type _t:keys, which Synapse 3.x cannot migrate.',
+                    'ERROR: The extended form _f:task has the interfaces proj:task, which Synapse 3.x cannot add to an extended form.',
                     'ERROR: The extended property econ:acquired:_gone is on a form which Synapse 3.x removes.',
                     'ERROR: The extended property inet:fqdn:_alias has the type ou:alias, which Synapse 3.x has no type for.',
+                    'ERROR: The extended property inet:fqdn:_aliasarray has the extended type _t:gonearray, which Synapse 3.x cannot migrate.',
                     'ERROR: The extended property inet:fqdn:_aliases has the type ou:alias, which Synapse 3.x has no type for.',
+                    'ERROR: The extended property inet:fqdn:_comp has the extended type _t:comp, which Synapse 3.x cannot migrate.',
                     'ERROR: The extended property inet:fqdn:_hostopts has type options on it:host, which Synapse 3.x splits into the forms it:host, it:cloud:host, it:virtual:host, and it:physical:host, and type options need a single type to apply to.',
+                    'ERROR: The extended property inet:fqdn:_task has the extended form _f:task, which Synapse 3.x cannot migrate.',
+                    'ERROR: The extended property inet:fqdn:_viaform has the type options lower, which Synapse 3.x does not allow for _f:dns.',
                     'ERROR: The extended property inet:ipv6:_clash is migrated onto the same Synapse 3.x property as inet:ipv4:_clash, which has another definition.',
                     'ERROR: The extended tag property _attendee has the type ou:attendee, which Synapse 3.x splits into the forms entity:attended and entity:registered, and a tag property must have a single type.',
                     'ERROR: The extended tag property _host has the type it:host, which Synapse 3.x splits into the forms it:host, it:cloud:host, it:virtual:host, and it:physical:host, and a tag property must have a single type.',
                     'ERROR: The extended tag property _role has the type ou:role, which Synapse 3.x has no type for.',
+                    'ERROR: The extended type _t:arraycomp names the type _t:array, which is an array, and Synapse 3.x only allows an array on a property.',
+                    'ERROR: The extended type _t:comp names the type ou:alias, which Synapse 3.x has no type for.',
+                    'ERROR: The extended type _t:gonearray names the type ou:alias, which Synapse 3.x has no type for.',
+                    'ERROR: The extended type _t:keycomp names the type crypto:key, which Synapse 3.x splits into the forms crypto:key:base, crypto:key:dsa, crypto:key:ecdsa, crypto:key:rsa, and crypto:key:secret, and a type option must name a single type.',
                     'ERROR: The extended type _t:keys is based on crypto:key, which Synapse 3.x splits into the forms crypto:key:base, crypto:key:dsa, crypto:key:ecdsa, crypto:key:rsa, and crypto:key:secret, so there is no single type to base it on.',
                     'ERROR: The extended type _t:nameopt has the type options lower, which Synapse 3.x does not allow for inet:dns:name.',
+                    'ERROR: The extended type _t:nestcomp names the extended type _t:comp, which Synapse 3.x cannot migrate.',
+                    'ERROR: The extended type _t:optcomp has type options on its field s, which Synapse 3.x does not allow.',
+                    'ERROR: The extended type _t:range names the type ou:alias, which Synapse 3.x has no type for.',
                     'ERROR: The extended type _t:sub is based on the extended type _t:keys, which Synapse 3.x cannot migrate.',
                     'ERROR: The extended universal property _univ is not migrated, since Synapse 3.x has no universal properties.',
                 ], errs)
+
+                warns = [m[1]['mesg'] for m in msgs if m[0] == 'print' and m[1]['mesg'].startswith('WARNING: The extended')]
+                self.eq([
+                    'WARNING: The extended form _f:act has the interface properties proc, thread, time, which Synapse 3.x does '
+                    'not have on it. The migration keeps their values in its deleted database.',
+                ], warns)
 
     async def test_stormlib_model_migration(self):
 

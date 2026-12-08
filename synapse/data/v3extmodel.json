@@ -1046,6 +1046,69 @@
     "transport:trip": "poly",
     "transport:vehicle": "poly"
   },
+  "ifaces": {
+    "doc:document": null,
+    "econ:pay:instrument": [
+      "contact"
+    ],
+    "file:mime:image": [
+      "imageid"
+    ],
+    "file:mime:macho:loadcmd": null,
+    "inet:proto:request": [
+      "client:ipv4",
+      "client:ipv6",
+      "exe",
+      "host",
+      "proc",
+      "server:ipv4",
+      "server:ipv6",
+      "server:port",
+      "thread"
+    ],
+    "inet:service:action": [
+      "account",
+      "agent",
+      "error:code",
+      "error:reason",
+      "rule",
+      "success"
+    ],
+    "it:host:activity": [
+      "proc",
+      "thread",
+      "time"
+    ],
+    "proj:task": null,
+    "transport:container": [
+      "built",
+      "manufacturer",
+      "manufacturer:name",
+      "owner"
+    ],
+    "transport:schedule": [
+      "arrived",
+      "departed",
+      "duration",
+      "scheduled:arrival",
+      "scheduled:departure",
+      "scheduled:duration"
+    ],
+    "transport:trip": [
+      "arrived",
+      "departed",
+      "duration",
+      "scheduled:arrival",
+      "scheduled:departure",
+      "scheduled:duration"
+    ],
+    "transport:vehicle": [
+      "built",
+      "manufacturer",
+      "manufacturer:name",
+      "owner"
+    ]
+  },
   "opts": {
     "array": [
       "sorted",
