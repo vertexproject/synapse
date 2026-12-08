@@ -64,7 +64,6 @@ class V3PrepareToolTest(s_test.SynTest):
             # a cell type with no checks and nothing to prepare is ready
             outp = self.getTestOutp()
             self.eq(0, await s_v3prepare.main(argv, outp=outp))
-            outp.expect('Checking for user passwords in a deprecated format...')
             outp.expect('This cell has no other Synapse 3.x readiness checks.')
             outp.expect('This cell has nothing to prepare for Synapse 3.x.')
             outp.expect('The service is ready for Synapse 3.x.')

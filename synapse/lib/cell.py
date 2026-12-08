@@ -5236,8 +5236,6 @@ class Cell(s_nexus.Pusher, s_telepath.Aware):
 
     async def _checkV3Auth(self):
 
-        yield ('print', 'Checking for user passwords in a deprecated format...')
-
         for user in self.auth.users():
 
             await asyncio.sleep(0)
