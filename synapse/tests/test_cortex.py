@@ -363,7 +363,7 @@ class CortexTest(s_t_utils.SynTest):
                 # the JSONStor is checked and prepared through the Cortex
                 msgs = await core.stormlist('v3.prepare --dry-run')
                 self.stormIsInPrint('Checking the JSONStor...', msgs)
-                self.stormIsInPrint('This jsonstorcell has no Synapse 3.x readiness checks.', msgs)
+                self.stormIsInPrint('This jsonstorcell has no other Synapse 3.x readiness checks.', msgs)
                 self.stormNotInPrint('These services', msgs)
                 self.none(await jsonstor.getV3Value('preflight', 'result', defval=None))
 
@@ -7663,7 +7663,7 @@ class CortexBasicTest(s_t_utils.SynTest):
                     # the Axon is checked and prepared through the Cortex
                     msgs = await core.stormlist('v3.prepare --dry-run')
                     self.stormIsInPrint('Checking the Axon...', msgs)
-                    self.stormIsInPrint('This axon has no Synapse 3.x readiness checks.', msgs)
+                    self.stormIsInPrint('This axon has no other Synapse 3.x readiness checks.', msgs)
                     self.stormNotInPrint('These services', msgs)
                     self.none(await axon.getV3Value('preflight', 'result', defval=None))
 
