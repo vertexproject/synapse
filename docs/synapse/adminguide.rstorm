@@ -1511,6 +1511,14 @@ model elements in the Cortex. Warnings will be produced for any deprecated model
 unlocked or still in use in the Cortex. Once all warnings have been resolved, your Cortex will be
 ready for future model updates.
 
+The ``v3.prepare`` command also reports deprecated model elements still in use, as errors blocking the upgrade to
+Synapse 3.x. See :ref:`admin_v3_prepare`.
+
+.. _admin_v3_prepare:
+
+Prepare for Synapse 3.x
+=======================
+
 To prepare your Cortex to upgrade to Synapse 3.x, use the :ref:`storm-v3-prepare` command:
 
 #. Run ``v3.prepare --dry-run`` to check the Cortex, each Storm service such as Optic, and the Axon and JSONStor which
