@@ -2841,7 +2841,7 @@ The check of the Cortex prints an ``ERROR:`` line for each:
     ``range``, which Synapse 3.x does not have, or splits into several forms, or a ``comp`` field with type options
   - an extended form based on an ``array``, or a type which names one in its type options, since Synapse 3.x only allows
     an array on a property. A property of an extended type based on an ``array`` is migrated as an array of its type.
-  - an extended form with an interface which Synapse 3.x removes, or cannot add to an extended form
+  - an extended form with an interface which Synapse 3.x cannot add to an extended form
   - an extended property on a form which Synapse 3.x removes
   - an extended property which becomes the same Synapse 3.x property as one on another form, with a different
     definition

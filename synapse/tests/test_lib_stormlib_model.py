@@ -768,10 +768,12 @@ class StormlibModelTest(s_test.SynTest):
                 await core.addForm('_f:dns', 'inet:dns:name', {}, {})
                 await core.addForm('_f:array', '_t:array', {}, {})
 
-                # one with interfaces 3.x has, which does not have all of their properties, or removed
+                # one with interfaces 3.x has, renamed, does not have all of the properties of, or cannot add
                 await core.addForm('_f:tax', 'guid', {}, {'interfaces': ('meta:taxonomy',)})
                 await core.addForm('_f:act', 'guid', {}, {'interfaces': ('it:host:activity', 'phys:object')})
                 await core.addForm('_f:task', 'guid', {}, {'interfaces': ('proj:task',)})
+                await core.addForm('_f:svc', 'guid', {}, {'interfaces': ('inet:service:action',)})
+                await core.addForm('_f:doc', 'guid', {}, {'interfaces': ('doc:document',), 'template': {'type': 'str'}})
 
                 await core.addFormProp('_f:good', '_name', ('str', {}), {})
                 await core.addFormProp('econ:acquired', '_gone', ('str', {}), {})
@@ -795,6 +797,7 @@ class StormlibModelTest(s_test.SynTest):
                 await core.addFormProp('inet:fqdn', '_viaform', ('_f:dns', {'lower': True}), {})
                 await core.addFormProp('inet:fqdn', '_formtypo', ('_f:minval', {'minval': 1}), {})
                 await core.addFormProp('inet:fqdn', '_task', ('_f:task', {}), {})
+                await core.addFormProp('inet:fqdn', '_doc', ('_f:doc', {}), {})
                 await core.addFormProp('inet:fqdn', '_comp', ('_t:comp', {}), {})
                 # of an extended type based on an array, which is declared as an array of its type
                 await core.addFormProp('inet:fqdn', '_ints', ('_t:subarray', {}), {})
@@ -826,15 +829,15 @@ class StormlibModelTest(s_test.SynTest):
                 errs = sorted(m[1]['mesg'] for m in msgs if m[0] == 'print' and m[1]['mesg'].startswith('ERROR: The extended'))
                 self.eq([
                     'ERROR: The extended form _f:array is based on the type _t:array, which is an array, and Synapse 3.x only allows an array on a property.',
+                    'ERROR: The extended form _f:doc has the interfaces doc:document, which Synapse 3.x cannot add to an extended form.',
                     'ERROR: The extended form _f:keys is based on the extended type _t:keys, which Synapse 3.x cannot migrate.',
-                    'ERROR: The extended form _f:task has the interfaces proj:task, which Synapse 3.x cannot add to an extended form.',
                     'ERROR: The extended property econ:acquired:_gone is on a form which Synapse 3.x removes.',
                     'ERROR: The extended property inet:fqdn:_alias has the type ou:alias, which Synapse 3.x has no type for.',
                     'ERROR: The extended property inet:fqdn:_aliasarray has the extended type _t:gonearray, which Synapse 3.x cannot migrate.',
                     'ERROR: The extended property inet:fqdn:_aliases has the type ou:alias, which Synapse 3.x has no type for.',
                     'ERROR: The extended property inet:fqdn:_comp has the extended type _t:comp, which Synapse 3.x cannot migrate.',
+                    'ERROR: The extended property inet:fqdn:_doc has the extended form _f:doc, which Synapse 3.x cannot migrate.',
                     'ERROR: The extended property inet:fqdn:_hostopts has type options on it:host, which Synapse 3.x splits into the forms it:host, it:cloud:host, it:virtual:host, and it:physical:host, and type options need a single type to apply to.',
-                    'ERROR: The extended property inet:fqdn:_task has the extended form _f:task, which Synapse 3.x cannot migrate.',
                     'ERROR: The extended property inet:fqdn:_viaform has the type options lower, which Synapse 3.x does not allow for _f:dns.',
                     'ERROR: The extended property inet:ipv6:_clash is migrated onto the same Synapse 3.x property as inet:ipv4:_clash, which has another definition.',
                     'ERROR: The extended tag property _attendee has the type ou:attendee, which Synapse 3.x splits into the forms entity:attended and entity:registered, and a tag property must have a single type.',
@@ -855,8 +858,8 @@ class StormlibModelTest(s_test.SynTest):
 
                 warns = [m[1]['mesg'] for m in msgs if m[0] == 'print' and m[1]['mesg'].startswith('WARNING: The extended')]
                 self.eq([
-                    'WARNING: The extended form _f:act has the interface properties proc, thread, time, which Synapse 3.x does '
-                    'not have on it. The migration keeps their values in its deleted database.',
+                    'WARNING: The extended form _f:svc has the interface properties error:code, error:reason, rule, success, '
+                    'which Synapse 3.x does not have on it. The migration keeps their values in its deleted database.',
                 ], warns)
 
     async def test_stormlib_model_migration(self):
