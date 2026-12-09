@@ -518,7 +518,7 @@ class StormlibModelTest(s_test.SynTest):
                             self.stormIsInPrint('WARNING: Something to know.', msgs)
                             self.stormNotInPrint('Preparing the widgets...', msgs)
                             self.stormIsInPrint('Checking service nov3ready...', msgs)
-                            self.stormIsInPrint('This nov3readycell has no Synapse 3.x readiness checks.', msgs)
+                            self.stormIsInPrint('This nov3readycell has no other Synapse 3.x readiness checks.', msgs)
                             self.stormNotInPrint('ERROR: ', msgs)
                             self.stormIsInPrint('Your Cortex has no errors blocking Synapse 3.x.', msgs)
                             self.stormNotInPrint('These services have errors', msgs)

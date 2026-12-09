@@ -3759,6 +3759,9 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
         async for mesg in self._checkV3Migrations(pkgdefs):
             yield mesg
 
+        async for mesg in self._checkV3MigrQueues():
+            yield mesg
+
         async for mesg in self._checkV3SubCells():
             yield mesg
 
@@ -4242,6 +4245,24 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
             if curv < maxv:
                 mesg = f'Power-Up {name} has not completed its inits yet (version {curv}, expected {maxv}).'
                 yield ('error', mesg)
+
+    async def _checkV3MigrQueues(self):
+
+        yield ('print', 'Checking for nodes left in model migration queues...')
+
+        for (name, forms, fix) in s_const.V3_MIGR_QUEUES:
+
+            if not self.multiqueue.exists(name):
+                continue
+
+            size = self.multiqueue.size(name)
+            if not size:
+                continue
+
+            noun = 'node' if size == 1 else 'nodes'
+            mesg = (f'The {name} queue holds {size} {noun} which the {forms} model migration could not migrate. The '
+                    f'Synapse 3.x migration drops the queue along with its nodes. {fix} before migrating.')
+            yield ('warning', mesg)
 
     async def _checkV3Layers(self):
 

@@ -2860,7 +2860,10 @@ which Synapse 3.x does not have on it, whose values the Synapse 3.x migration ke
 ``upstream`` setting. Synapse 3.x keeps the layer and its data but drops the setting, so the layer stops syncing. Layer
 push or pull can be set up again after migrating. It also prints a ``WARNING:`` line for each enabled layer push or pull
 configuration, which the Synapse 3.x migration disables. Once both Cortexes are on Synapse 3.x, re-create it with
-``layer.push.add`` or ``layer.pull.add`` rather than re-enabling it, so it does not resume from a 2.x offset.
+``layer.push.add`` or ``layer.pull.add`` rather than re-enabling it, so it does not resume from a 2.x offset. It
+also prints a ``WARNING:`` line for each model migration queue, such as ``model_0_2_31:nodes`` for ``it:sec:cpe``, which
+still holds nodes that a model migration could not migrate. The Synapse 3.x migration drops the queue along with its
+nodes, so review or repair them before migrating, with the Storm library or queue which the warning names.
 
 Each Storm service, and then the Axon and JSONStor which the Cortex is configured to use, is checked and prepared in a
 section of its own, printing its own errors and warnings. An embedded Axon or JSONStor is not checked or prepared
@@ -2870,6 +2873,10 @@ itself. The command prints an ``ERROR:`` line for a service which:
 - runs a Synapse version which cannot prepare it for Synapse 3.x
 - is connected to a mirror
 - raises an error while it is checked or prepared
+
+The check of the Cortex and of each service also prints a ``WARNING:`` line for each user whose password is in a
+deprecated format, which the Synapse 3.x migration removes. Have the user log in before migrating, which updates it, or
+set a new password. A locked or archived user cannot log in, so set a new password for them.
 
 The command waits for each service to finish its check and preparation, however long they take, including in a dry
 run. Cancel the command to stop it, which also stops the check or preparation of the service it is waiting for. A

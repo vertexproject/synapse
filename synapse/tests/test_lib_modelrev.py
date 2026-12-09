@@ -1024,6 +1024,11 @@ class ModelRevTest(s_tests.SynTest):
                 {'name': 'model_0_2_31:nodes', 'size': 11, 'offs': 11},
             ))
 
+            # v3.prepare warns that the Synapse 3.x migration drops the queued nodes
+            msgs = await core.stormlist('v3.prepare --dry-run')
+            self.stormIsInPrint('WARNING: The model_0_2_31:nodes queue holds 11 nodes which the it:sec:cpe model '
+                                'migration could not migrate.', msgs)
+
             q = '''
                 $ret = ([])
                 $q = $lib.queue.get('model_0_2_31:nodes')
@@ -2767,6 +2772,46 @@ class ModelRevTest(s_tests.SynTest):
 
                 msgs = await core.stormlist(f'{path}.repairNode((0), newp)')
                 self.stormIsInPrint(f'Queue {name}:nodes not found, no nodes to repair.', msgs)
+
+                # tag properties are restored under the tag they belong to, whether or not
+                # they were the last tag processed, and without any tags on the node
+                layriden = core.getLayer().iden
+                stortype = core.model.type('int').stortype
+
+                def getItem(valu, tags, tagprops):
+                    sode = {'tagprops': {tag: {'score': (score, stortype)} for tag, score in tagprops.items()}}
+                    if tags:
+                        sode['tags'] = {tag: (None, None) for tag in tags}
+
+                    return {
+                        'iden': s_common.ehex(s_common.buid(('test:str', valu))),
+                        'formname': 'test:str',
+                        'formvalu': valu,
+                        'layers': [layriden],
+                        'sodes': {layriden: sode},
+                        'nodedata': {}, 'n1edges': {}, 'n2edges': {}, 'refs': {}, 'sources': [],
+                    }
+
+                await core.addCoreQueue(f'{name}:nodes', {})
+                await core.coreQueuePuts(f'{name}:nodes', (
+                    getItem('bad:a', ('rep', 'rep.one', 'zzz'), {'rep': 5, 'rep.one': 10}),
+                    getItem('bad:b', (), {'rep.two': 20}),
+                ))
+
+                msgs = await core.stormlist(f'{path}.repairNode((0), "{name}:a")')
+                self.stormHasNoWarnErr(msgs)
+
+                msgs = await core.stormlist(f'{path}.repairNode((1), "{name}:b")')
+                self.stormHasNoWarnErr(msgs)
+
+                nodes = await core.nodes(f'test:str="{name}:a"')
+                self.len(1, nodes)
+                self.eq(('rep', 'rep.one', 'zzz'), tuple(sorted(nodes[0].tags)))
+                self.eq({'rep': {'score': 5}, 'rep.one': {'score': 10}}, nodes[0].tagprops)
+
+                nodes = await core.nodes(f'test:str="{name}:b"')
+                self.len(1, nodes)
+                self.eq({'rep.two': {'score': 20}}, nodes[0].tagprops)
 
                 # each library reports its own Storm path, rather than that of the
                 # last library registered with the shared implementation
