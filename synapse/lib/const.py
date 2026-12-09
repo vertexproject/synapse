@@ -83,6 +83,18 @@ V3_RETIRED_PKGS = frozenset((
     'vertex-triage',
 ))
 
+# The 2.x model migration queues of nodes which could not be migrated automatically. The Synapse 3.x migration drops
+# every Cortex queue, so v3.prepare warns about each of these which still holds nodes. Keep in step with the
+# cortex:queue:* rule of the carry plan in the 3.x migrator.
+V3_MIGR_QUEUES = (
+    ('model_0_2_31:nodes', 'it:sec:cpe', 'Review or repair them with $lib.model.migration.s.model_0_2_31'),
+    ('model_0_2_35:nodes', 'inet:server, inet:client and inet:url',
+     'Review them with $lib.queue.get(model_0_2_35:nodes)'),
+    ('model_0_2_37:nodes', 'econ:bank:aba:rtn, econ:bank:iban and econ:bank:swift:bic',
+     'Review or repair them with $lib.model.migration.s.model_0_2_37'),
+    ('model_0_2_38:nodes', 'inet:url', 'Review or repair them with $lib.model.migration.s.model_0_2_38'),
+)
+
 # Author URL of Power-Ups published by The Vertex Project
 VERTEX_PKG_AUTHOR_URL = 'https://vertex.link'
 

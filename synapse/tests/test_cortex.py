@@ -588,6 +588,80 @@ class CortexTest(s_t_utils.SynTest):
                 layr = core01.getLayer(layr01iden)
                 await layr.storNodeEdits((), {'user': s_common.guid()})
 
+    async def test_cortex_v3_migr_queues(self):
+
+        async with self.getTestAxon() as axon, self.getTestJsonStor() as jsonstor:
+
+            conf = {'axon': axon.getLocalUrl(), 'jsonstor': jsonstor.getLocalUrl()}
+
+            async with self.getTestCore(conf=conf) as core:
+
+                def getWarns(msgs):
+                    return [m[1]['mesg'] for m in msgs
+                            if m[0] == 'print' and m[1]['mesg'].startswith('WARNING: ')]
+
+                tail = ('model migration could not migrate. The Synapse 3.x migration drops the queue along with its '
+                        'nodes.')
+
+                msgs = await core.stormlist('v3.prepare --dry-run')
+                self.stormIsInPrint('Checking for nodes left in model migration queues...', msgs)
+                self.stormHasNoWarnErr(msgs)
+
+                names = [q[0] for q in s_const.V3_MIGR_QUEUES]
+                self.eq(names, ['model_0_2_31:nodes', 'model_0_2_35:nodes', 'model_0_2_37:nodes',
+                                'model_0_2_38:nodes'])
+
+                # an empty queue is not a warning
+                for name in names:
+                    await core.addCoreQueue(name, {})
+
+                msgs = await core.stormlist('v3.prepare --dry-run')
+                self.len(0, getWarns(msgs))
+                self.stormHasNoWarnErr(msgs)
+
+                for size, name in enumerate(names, start=1):
+                    await core.coreQueuePuts(name, [{'formname': 'test:str', 'formvalu': str(i)} for i in range(size)])
+
+                mesgs = (
+                    'WARNING: The model_0_2_31:nodes queue holds 1 node which the it:sec:cpe ' + tail +
+                    ' Review or repair them with $lib.model.migration.s.model_0_2_31 before migrating.',
+                    'WARNING: The model_0_2_35:nodes queue holds 2 nodes which the inet:server, inet:client and '
+                    'inet:url ' + tail + ' Review them with $lib.queue.get(model_0_2_35:nodes) before migrating.',
+                    'WARNING: The model_0_2_37:nodes queue holds 3 nodes which the econ:bank:aba:rtn, '
+                    'econ:bank:iban and econ:bank:swift:bic ' + tail +
+                    ' Review or repair them with $lib.model.migration.s.model_0_2_37 before migrating.',
+                    'WARNING: The model_0_2_38:nodes queue holds 4 nodes which the inet:url ' + tail +
+                    ' Review or repair them with $lib.model.migration.s.model_0_2_38 before migrating.',
+                )
+
+                msgs = await core.stormlist('v3.prepare --dry-run')
+                self.eq(list(mesgs), getWarns(msgs))
+                self.stormNotInPrint('ERROR: ', msgs)
+                self.stormIsInPrint('Your Cortex has no errors blocking Synapse 3.x.', msgs)
+
+                # the warnings do not block the preparation
+                msgs = await core.stormlist('v3.prepare')
+                self.eq(list(mesgs), getWarns(msgs))
+                self.stormNotInPrint('ERROR: ', msgs)
+                self.stormIsInPrint('Your Cortex is ready for Synapse 3.x.', msgs)
+
+                result = await core.getV3Value('preflight', 'result')
+                self.true(result['ok'])
+
+                # repairing a queued node removes it from the queue and the count
+                await core.coreQueuePop('model_0_2_38:nodes', 0)
+
+                msgs = await core.stormlist('v3.prepare --dry-run')
+                self.isin(mesgs[3].replace('holds 4 nodes', 'holds 3 nodes'), getWarns(msgs))
+
+                # an emptied queue is not a warning
+                for name in names:
+                    await core.coreQueueCull(name, 10)
+
+                msgs = await core.stormlist('v3.prepare --dry-run')
+                self.len(0, getWarns(msgs))
+                self.stormHasNoWarnErr(msgs)
+
     async def test_cortex_v3_layers(self):
 
         async with self.getTestAxon() as axon, self.getTestJsonStor() as jsonstor:
