@@ -391,6 +391,12 @@ class IndxBy:
         for item in genr:
             yield item
 
+    async def countByDups(self, indx):
+        return self.layr.layrslab.count(self.abrv + indx, db=self.db)
+
+    async def countByPref(self, indx=b'', maxsize=None):
+        return await self.layr.layrslab.countByPref(self.abrv + indx, db=self.db, maxsize=maxsize)
+
     def hasIndxNid(self, indx, nid):
         return self.layr.layrslab.hasdup(self.abrv + indx, nid, db=self.db)
 
@@ -410,6 +416,39 @@ class IndxBy:
             return s_common.novalu
 
         return self.getSodeValu(sode)
+
+class IndxCount:
+    '''
+    Stands in for an IndxBy passed to a lifter, counting the rows the lifter selects
+    from the index rather than scanning them. Only exact and prefix selections have a
+    cheap count. A prefix count stops once the total reaches maxsize.
+    '''
+    def __init__(self, indxby, maxsize=None):
+        self.count = 0
+        self.indxby = indxby
+        self.maxsize = maxsize
+
+    async def keyNidsByDups(self, indx, reverse=False):
+        self.count += await self.indxby.countByDups(indx)
+        if False:  # pragma: no cover
+            yield None
+
+    async def keyNidsByPref(self, indx=b'', reverse=False):
+        maxsize = None
+        if self.maxsize is not None:
+            maxsize = self.maxsize - self.count
+            if maxsize <= 0:
+                return
+
+        self.count += await self.indxby.countByPref(indx, maxsize=maxsize)
+        if False:  # pragma: no cover
+            yield None
+
+    async def keyNidsByRange(self, minindx, maxindx, reverse=False):
+        mesg = 'A range comparison has no cheap count.'
+        raise s_exc.BadArg(mesg=mesg)
+        if False:  # pragma: no cover
+            yield None
 
 class IndxByForm(IndxBy):
 
@@ -613,11 +652,16 @@ class IndxByPoly(IndxBy):
     async def countByPref(self, indx=b'', maxsize=None):
         # each poly key is <propabrv><stortype><typeabrv><value>; self.abrv is <propabrv><stortype>,
         # so count each member type's slice via the concrete <abrv><typeabrv><value> prefix.
-        # constructed with typenames (getPolyPropPrefCount), so self.typeabrvs is always a set here.
+        # constructed with typenames (getPolyPropPrefCount, countByPropVirt), so self.typeabrvs is
+        # always a set here.
         count = 0
         for typeabrv in self.typeabrvs:
+            size = None if maxsize is None else maxsize - count
+            if size is not None and size <= 0:
+                break
+
             count += await self.layr.layrslab.countByPref(self.abrv + typeabrv + indx,
-                                                          db=self.db, maxsize=maxsize)
+                                                          db=self.db, maxsize=size)
         return count
 
     def __repr__(self):
@@ -895,8 +939,8 @@ class IndxByPropArraySize(IndxByProp):
 
 class IndxByPropIvalMin(IndxByPoly):
 
-    def __init__(self, layr, form, prop):
-        IndxByPoly.__init__(self, layr, form, prop, STOR_TYPE_IVAL)
+    def __init__(self, layr, form, prop, typenames=None):
+        IndxByPoly.__init__(self, layr, form, prop, STOR_TYPE_IVAL, typenames=typenames)
 
     async def keyNidsByRange(self, minindx, maxindx, reverse=False):
         minindx += self.layr.ivaltimetype.zerobyts
@@ -953,8 +997,8 @@ class IndxByPropVersIndex(IndxBy):
 
 class IndxByPropPriceRangeMin(IndxByPoly):
 
-    def __init__(self, layr, form, prop):
-        IndxByPoly.__init__(self, layr, form, prop, STOR_TYPE_PRICERANGE)
+    def __init__(self, layr, form, prop, typenames=None):
+        IndxByPoly.__init__(self, layr, form, prop, STOR_TYPE_PRICERANGE, typenames=typenames)
 
     async def keyNidsByRange(self, minindx, maxindx, reverse=False):
         minindx += self.layr.pricerangehugetype.zerobyts
@@ -1182,6 +1226,18 @@ class StorType:
 
         async for item in self.indxBy(indxby, cmpr, valu, reverse=reverse):
             yield item
+
+    async def countBy(self, liftby, cmpr, valu, maxsize=None):
+        '''
+        Return the number of index rows the cmpr lifter selects from liftby, counted
+        without scanning them. Raises BadArg for a comparison with no cheap count.
+        A count which reaches maxsize may stop there.
+        '''
+        counter = IndxCount(liftby, maxsize=maxsize)
+        async for _ in self.lifters[cmpr](counter, valu):  # pragma: no cover
+            pass
+
+        return counter.count
 
     async def indxByPropArray(self, form, prop, cmpr, valu, reverse=False, virt=None):  # pragma: no cover
         raise NotImplementedError
@@ -2685,6 +2741,31 @@ class StorTypePoly(StorType):
 
         return (typename, valu)
 
+    async def countByPropVirt(self, form, prop, cmpr, valu, virt, stortype, typenames, maxsize=None):
+        '''
+        Return the number of index rows a lift by a virtual prop of a polymorphic
+        property selects, using the same index indxByProp() lifts from. A virtual
+        prop lift scans every member type, so typenames names the member types
+        whose slices of a per-type index are counted.
+        '''
+        realtype = stortype & STOR_MASK_POLY
+        realstor = self.layr.stortypes[realtype]
+
+        try:
+            if realtype in (STOR_TYPE_IVAL, STOR_TYPE_PRICERANGE):
+                indxtype = realstor.propindx.get(cmpr, IndxByProp)
+                if issubclass(indxtype, IndxByPoly):
+                    indxby = indxtype(self.layr, form, prop, typenames=typenames)
+                else:
+                    indxby = indxtype(self.layr, form, prop)
+            else:
+                indxby = IndxByPolyVirt(self.layr, form, prop, virt, realtype)
+
+        except s_exc.NoSuchAbrv:
+            return 0
+
+        return await realstor.countBy(indxby, cmpr, valu, maxsize=maxsize)
+
     async def indxByProp(self, form, prop, cmpr, valu, reverse=False, virt=None, stortype=None):
         try:
             if (lift := self.lifters.get(cmpr)) is not None:
@@ -3951,6 +4032,19 @@ class Layer(s_nexus.Pusher):
             return 0
 
         return self.indxcounts.get(abrv, 0)
+
+    async def countByPropVirt(self, form, prop, cmprvals, virt, typenames, maxsize=None):
+        '''
+        Return the number of index rows a liftByPropValu() by a virtual prop of a
+        polymorphic property with the same arguments would yield. typenames names
+        the property's member types. A count which reaches maxsize may stop there.
+        '''
+        count = 0
+        for cmpr, valu, kind in cmprvals:
+            size = None if maxsize is None else maxsize - count
+            count += await self.polytype.countByPropVirt(form, prop, cmpr, valu, virt, kind, typenames, maxsize=size)
+
+        return count
 
     def getPropValuCount(self, formname, propname, stortype, valu):
         try:

@@ -801,8 +801,11 @@ class AgendaTest(s_t_utils.SynTest):
             async with self.getTestCore(dirn=path00) as core00:
                 self.false(core00.conf.get('parent'))
 
-                # a one-shot job keeps a second run from racing the leader/mirror comparison
-                await core00.callStorm('cron.at --minute +1 { $lib.time.sleep(5) }')
+                # a one-shot job keeps a second run from racing the leader/mirror comparison.
+                # cron.at truncates to the minute, so +1 minute may be due in under a second,
+                # and the mirror, which adds the job when it catches up on its own clock,
+                # would reject it as in the past. +1 hour is still in the future then.
+                await core00.callStorm('cron.at --hour +1 { $lib.time.sleep(5) }')
 
                 url = core00.getLocalUrl()
 

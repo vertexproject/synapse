@@ -1330,6 +1330,70 @@ class TypesTest(s_t_utils.SynTest):
             msgs = await core.stormlist('[ test:guid=({"name": "ival-unsets", "$unsets": ["seen.min"]}) ]')
             self.stormIsInErr('No property named', msgs)
 
+            # a virt key matches on that virt alone, not the whole base value
+            nodes_v08 = await core.nodes('[ test:guid=* :name=ival-match :seen=(2020, 2021) ]')
+            self.len(1, nodes_v08)
+            nodes_v09 = await core.nodes('[ test:guid=({"name": "ival-match", "seen.min": "2020"}) ]')
+            self.len(1, nodes_v09)
+            self.eq(nodes_v08[0].ndef, nodes_v09[0].ndef)
+            self.propeq(nodes_v09[0], 'seen', (1577836800000000, 1609459200000000, 1609459200000000 - 1577836800000000))
+
+            nodes_v10 = await core.nodes('[ test:guid=({"name": "ival-match", "seen.max": "2021"}) ]')
+            self.len(1, nodes_v10)
+            self.eq(nodes_v08[0].ndef, nodes_v10[0].ndef)
+
+            nodes_v11 = await core.nodes('[ test:guid=({"name": "ival-match", "seen.min": "2019"}) ]')
+            self.len(1, nodes_v11)
+            self.ne(nodes_v08[0].ndef, nodes_v11[0].ndef)
+            self.propeq(nodes_v11[0], 'seen', (1546300800000000, ityp.unksize, ityp.duratype.unkdura))
+
+            # the node at the gutor's own guid still matches after its other bound is set,
+            # ahead of an older node the fallback lift would return first
+            older = await core.nodes('[ test:guid=* :name=ival-exact :seen=(2019, 2023) ]')
+            nodes_v12 = await core.nodes('[ test:guid=({"name": "ival-exact", "seen.min": "2020"}) :seen=(2020, 2022) ]')
+            self.ne(older[0].ndef, nodes_v12[0].ndef)
+            await core.nodes('test:guid:name=ival-exact +:seen.min=2019 [ :seen=(2020, 2023) ]')
+            nodes_v13 = await core.nodes('[ test:guid=({"name": "ival-exact", "seen.min": "2020"}) ]')
+            self.len(1, nodes_v13)
+            self.eq(nodes_v12[0].ndef, nodes_v13[0].ndef)
+
+            # the base value given alongside a virt key still matches the whole value
+            nodes_v14 = await core.nodes('[ test:guid=({"name": "ival-match", "seen": ["2020", "?"], "seen.max": "2021"}) ]')
+            self.len(1, nodes_v14)
+            self.eq(nodes_v08[0].ndef, nodes_v14[0].ndef)
+            nodes_v15 = await core.nodes('[ test:guid=({"name": "ival-match", "seen": ["2020", "?"], "seen.max": "2022"}) ]')
+            self.len(1, nodes_v15)
+            self.ne(nodes_v08[0].ndef, nodes_v15[0].ndef)
+
+            # with only virt keys, the gutor lifts by the virt
+            nodes_v16 = await core.nodes('[ test:guid=* :seen=(2010, 2011) ]')
+            self.len(1, nodes_v16)
+            nodes_v17 = await core.nodes('[ test:guid=({"seen.min": "2010"}) ]')
+            self.len(1, nodes_v17)
+            self.eq(nodes_v16[0].ndef, nodes_v17[0].ndef)
+
+            # a renamed ival virt on a poly prop
+            nodes_v18 = await core.nodes('[ inet:flow=* :server=tcp://1.2.3.4:22 :period=(2024-01-01, 2024-01-02) ]')
+            self.len(1, nodes_v18)
+            nodes_v19 = await core.nodes('[ inet:flow=({"server": "tcp://1.2.3.4:22", "period.began": "2024-01-01"}) ]')
+            self.len(1, nodes_v19)
+            self.eq(nodes_v18[0].ndef, nodes_v19[0].ndef)
+            nodes_v20 = await core.nodes('[ inet:flow=({"server": "tcp://1.2.3.4:22", "period.ended": "2024-01-02"}) ]')
+            self.len(1, nodes_v20)
+            self.eq(nodes_v18[0].ndef, nodes_v20[0].ndef)
+            nodes_v21 = await core.nodes('[ inet:flow=({"server": "tcp://1.2.3.4:22", "period.began": "2024-01-03"}) ]')
+            self.len(1, nodes_v21)
+            self.ne(nodes_v18[0].ndef, nodes_v21[0].ndef)
+
+            # an unindexed virt is checked after the lift
+            nodes_v22 = await core.nodes('[ test:guid=* :name=ival-prec :seen=(2020, 2021) ]')
+            nodes_v23 = await core.nodes('[ test:guid=({"name": "ival-prec", "seen.min": "2020", "seen.precision": "microsecond"}) ]')
+            self.len(1, nodes_v23)
+            self.eq(nodes_v22[0].ndef, nodes_v23[0].ndef)
+            nodes_v24 = await core.nodes('[ test:guid=({"name": "ival-prec", "seen.min": "2020", "seen.precision": "day"}) ]')
+            self.len(1, nodes_v24)
+            self.ne(nodes_v22[0].ndef, nodes_v24[0].ndef)
+
     async def test_guid_text_case(self):
 
         # guid deconfliction on a case insensitive (text) prop must not depend on

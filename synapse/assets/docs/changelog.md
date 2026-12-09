@@ -1,5 +1,99 @@
 # Synapse Changelog
 
+## v3.9.0 - 2026-12-08
+
+<a id="v3-9-0-automatic-migrations"></a>
+
+### Automatic Migrations
+
+- Added a Cortex storage migration which sets `offline` to `false` on an
+  existing Vertex Hub deployment registration.
+
+<a id="v3-9-0-model-changes"></a>
+
+### Model Changes
+
+- Added the `:id` property to `plan:procedure:step`.
+- Changed `$lib.infosec.mitre.attack.flow.ingest()` to model attack flows as
+  `plan:procedure` nodes with `plan:procedure:step` and `plan:procedure:link`
+  nodes, replacing `it:mitre:attack:flow`.
+- Added default display columns to the RSA key, X.509 certificate, X.509 signed
+  file, email message, hyperlink, Windows registry entry, and note forms.
+- Added the `entity:removable`, `inet:service:creatable`, and
+  `inet:service:removable` interfaces and the `entity:removed`,
+  `inet:service:created`, and `inet:service:removed` forms. Updated
+  `inet:service:emote` to implement the `inet:service:object` interface.
+- Added default display columns to file mime metadata forms for images,
+  documents, LNK files, and executables.
+- Added default display columns to file exemplar, subfile, stored, system, and
+  archive entry forms, and updated the `file:attachment` default display
+  columns.
+- Added the `risk:leak -(leaked)> meta:aggregate` edge.
+- Added the `:created` property to the `inet:asn` and `inet:asnet` forms.
+
+<a id="v3-9-0-features-and-enhancements"></a>
+
+### Features and Enhancements
+
+- Added the `synapse.tools.storm.pkg.load` tool, which loads a power-up zip
+  file saved by `synapse.tools.storm.pkg.pull` into a Cortex.
+- Added the `synapse.tools.storm.pkg.pull` tool, which saves a Vertex Hub
+  power-up for a deployment as a zip file for transfer to an air-gapped Cortex.
+- Added the `vertex.status` command and the `offline` key to the dictionary
+  returned by `$lib.vertex.deployment`.
+- Added the `--offline` option to `vertex.register` and the `offline` argument
+  to `$lib.vertex.register()`, which store a key without contacting the Vertex
+  Hub. The `$lib.vertex.packages` functions raise a `BadState` error on an
+  offline Cortex.
+- Updated guid dictionary constructors so a property given only by virtual
+  property keys, such as `period.began`, matches existing nodes on those
+  virtual properties rather than the whole value.
+- Added `pushs` and `pulls` properties to `layer` objects to view and enable or
+  disable Layer push and pull configurations, an `enabled` column to the
+  `layer.push.list` and `layer.pull.list` commands, and an `enabled` key to the
+  push and pull configs returned by `$layer.get()`.
+- Improved performance of normalizing ASCII `inet:fqdn` values (including
+  `inet:url` hosts and `inet:email` domains) and of generating their repr
+  values.
+- Added the `sort` Storm command to order up to 20,000 nodes by a property or
+  expression.
+
+<a id="v3-9-0-bugfixes"></a>
+
+### Bugfixes
+
+- Fixed `totalmem` in `getSystemInfo()` reporting available memory instead of
+  total memory on Linux hosts without a cgroup memory limit.
+- Fixed lifting, filtering, and dereferencing virtual properties, such as
+  `:interfaces.size`, on runtime nodes like `syn:interface` and `syn:form`.
+- Fixed first boot of a service under AHA only querying the first `aha:servers`
+  URL when looking for a leader to clone from.
+- Fixed the `min` and `max` commands raising a Python `TypeError` on values of
+  different types.
+- Fixed triggers owned by a deleted user raising errors on matching writes.
+  They are now skipped and the skip is counted in the trigger errors.
+- Fixed cloning a layer copying its push and pull configurations. Cloned layers
+  no longer inherit the source layer's push or pull configurations.
+- Fixed a bug where `$lib.inet.http` requests specifying a field with a SHA256
+  hash required only `axon.wput`. They now also require `axon.get`, matching
+  `$lib.axon.wput()`.
+- Fixed tags beneath a `syn:tag` with `:isnow` set not being redirected when
+  the child `syn:tag` already existed or the redirect target was itself
+  redirected.
+
+<a id="v3-9-0-improved-documentation"></a>
+
+### Improved documentation
+
+- Removed the mirrored layer section from the admin guide.
+
+<a id="v3-9-0-deprecations"></a>
+
+### Deprecations
+
+- Deprecated the `inet:service:emote` properties provided only by the
+  `inet:service:action` interface.
+
 ## v3.8.0 - 2026-11-20
 
 <a id="v3-8-0-automatic-migrations"></a>

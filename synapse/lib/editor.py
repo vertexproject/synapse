@@ -427,32 +427,29 @@ class ProtoNode(s_node.NodeBase):
     async def _getRealTag(self, tag):
 
         norm, info = await self.editor.view.core.getTagNorm(tag)
+
+        real = self.editor.realtags.get(norm)
+        if real is not None:
+            return real
+
+        name = norm
+
+        # a resolved parent carries every :isnow redirect above it
+        toks = info.get('toks')
+        if len(toks) > 1:
+            parent = '.'.join(toks[:-1])
+            ptag = await self._getRealTag(parent)
+            if ptag.valu != parent:
+                norm, info = await self.editor.view.core.getTagNorm(f'{ptag.valu}.{toks[-1]}')
+
         tagnode = await self.editor.getTagNode(norm)
         if tagnode is not s_common.novalu:
-            return self.editor.loadNode(tagnode)
+            real = self.editor.loadNode(tagnode)
+        else:
+            real = await self.editor.addNode('syn:tag', norm, norminfo=info)
 
-        # check for an :isnow tag redirection in our hierarchy...
-        toks = info.get('toks')
-        for i in range(len(toks)):
-
-            toktag = '.'.join(toks[:i + 1])
-            toknode = await self.editor.getTagNode(toktag)
-            if toknode is s_common.novalu:
-                continue
-
-            tokvalu = toknode.ndef[1]
-            if tokvalu == toktag:
-                continue
-
-            realnow = tokvalu + norm[len(toktag):]
-            tagnode = await self.editor.getTagNode(realnow)
-            if tagnode is not s_common.novalu:
-                return self.editor.loadNode(tagnode)
-
-            norm, info = await self.editor.view.core.getTagNorm(realnow)
-            break
-
-        return await self.editor.addNode('syn:tag', norm, norminfo=info)
+        self.editor.realtags[name] = real
+        return real
 
     def getTag(self, tag, defval=None):
 
@@ -976,6 +973,7 @@ class NodeEditor:
         self.tagcache = tagcache
 
         self.protonodes = {}
+        self.realtags = {}
         self.maxnodes = view.core.maxnodes
 
     async def getTagNode(self, name):
@@ -1033,6 +1031,7 @@ class NodeEditor:
         Discard any unsaved edits and the protonodes, which reference this editor.
         '''
         self.protonodes.clear()
+        self.realtags.clear()
 
     async def _addNode(self, form, valu, norminfo=None):
 

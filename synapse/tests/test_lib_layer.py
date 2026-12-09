@@ -2537,6 +2537,48 @@ class LayerTest(s_t_utils.SynTest):
 
             self.none(await core._cloneLayer(readlayrinfo['iden'], readlayrinfo, None))
 
+            # push/pull configs are not copied to a clone
+            await core.auth.rootuser.setPasswd('secret')
+            host, port = await core.dmon.listen('tcp://127.0.0.1:0/')
+            tgt = await core.addLayer()
+
+            url = f'tcp://root:secret@127.0.0.1:{port}/*/layer/{tgt["iden"]}'
+            query = '$l = $lib.layer.get($iden) $l.addPush($url) $l.addPull($url)'
+            msgs = await core.stormlist(query, opts={'vars': {'iden': layr.iden, 'url': url}})
+            self.stormHasNoWarnErr(msgs)
+
+            self.len(1, layr.layrinfo['pushs'])
+            self.len(1, layr.layrinfo['pulls'])
+
+            coros = len(core.activecoros)
+
+            feedinfo = await core.cloneLayer(layr.iden)
+            self.eq({}, feedinfo['pushs'])
+            self.eq({}, feedinfo['pulls'])
+            self.eq({}, core.getLayer(feedinfo['iden']).layrinfo['pushs'])
+            self.eq({}, core.getLayer(feedinfo['iden']).layrinfo['pulls'])
+            self.len(coros, core.activecoros)
+
+            ldef = {'pushs': {'newp': {}}, 'pulls': {'newp': {}}}
+            feedinfo = await core.cloneLayer(layr.iden, ldef)
+            self.eq({}, feedinfo['pushs'])
+            self.eq({}, feedinfo['pulls'])
+            self.len(coros, core.activecoros)
+
+            # the feed decision is carried by the nexus event itself
+            clones = [item[2][1] async for _, item in core.getNexusChanges(0, wait=False) if item[1] == 'layer:clone']
+            self.len(4, clones)
+            for cdef in clones:
+                self.eq({}, cdef['pushs'])
+                self.eq({}, cdef['pulls'])
+
+            # the source layer's feed tasks are still tracked after a clone
+            pushiden = list(layr.layrinfo['pushs'])[0]
+            await core.delLayrPush(layr.iden, pushiden)
+            self.len(coros - 1, core.activecoros)
+            self.len(0, layr.layrinfo['pushs'])
+            self.len(1, layr.layrinfo['pulls'])
+
     async def test_layer_ro(self):
         with self.getTestDir() as dirn:
             async with self.getTestCore(dirn=dirn) as core:
@@ -3466,6 +3508,86 @@ class LayerTest(s_t_utils.SynTest):
 
             self.eq(0, await view.getPropCount('test:str:poly', type='inet:fqdn'))
             self.eq(0, await view.getPropCount('test:str:poly', type='test:str'))
+
+    async def test_layer_virt_counts(self):
+
+        async with self.getTestCore() as core:
+
+            view = core.getView()
+
+            # the virtual prop value a gutor counts, from the base value
+            async def getVirtValu(prop, virt, valu):
+                norm, info = await prop.type.norm(valu)
+                return prop.type.getVirtGetr(virt)((norm, None, info.get('virts')))
+
+            period = core.model.prop('inet:flow:period')
+            price = core.model.prop('biz:listing:price')
+
+            # nothing has been indexed yet
+            vval = await getVirtValu(period, 'began', ('2024-01-01', '2024-01-02'))
+            self.eq(0, await view.getPropVirtCount(period, vval, 'began'))
+            vval = await getVirtValu(price, 'currency', '10usd')
+            self.eq(0, await view.getPropVirtCount(price, vval, 'currency'))
+
+            for q in (
+                '[ inet:flow=* :server=tcp://1.2.3.4:22 :period=(2024-01-01, 2024-01-02) ]',
+                '[ inet:flow=* :server=tcp://1.2.3.4:22 :period=(2024-01-01, 2024-01-03) ]',
+                '[ inet:flow=* :server=tcp://1.2.3.4:80 :period=(2024-01-01, ?) ]',
+                '[ inet:flow=* :server=tcp://5.6.7.8:22 :period=(2024-01-05, *) ]',
+                '[ inet:flow=* :server=tcp://5.6.7.8:22 :period=(?, 2024-01-02) ]',
+                '[ econ:security:ochlv=* :range=(10, 20) ]',
+                '[ econ:security:ochlv=* :range=(10, 30) ]',
+                '[ biz:listing=* :price=10usd ]',
+                '[ biz:listing=* :price=12usd ]',
+                '[ biz:listing=* :price=12eur ]',
+            ):
+                await core.nodes(q)
+
+            cases = (
+                ('inet:flow:period', 'began', ('2024-01-01', '2024-01-02'), 3),
+                ('inet:flow:period', 'ended', ('2024-01-01', '2024-01-02'), 2),
+                ('inet:flow:period', 'ended', ('2024-01-01', '?'), 1),
+                ('inet:flow:period', 'began', ('?', '2024-01-02'), 1),
+                ('inet:flow:period', 'ended', ('2024-01-01', '*'), 1),
+                ('inet:flow:period', 'began', ('2023-01-01', '2023-01-02'), 0),
+                ('biz:listing:price', 'currency', '10usd', 2),
+                ('biz:listing:price', 'currency', '12eur', 1),
+                ('econ:security:ochlv:range', 'min', (10, 20), 2),
+                ('econ:security:ochlv:range', 'max', (10, 30), 1),
+            )
+
+            # each count matches what a lift by the same virtual prop yields
+            for (full, virt, valu, expt) in cases:
+                prop = core.model.prop(full)
+                vval = await getVirtValu(prop, virt, valu)
+                self.eq(expt, await view.getPropVirtCount(prop, vval, virt))
+                self.len(expt, await alist(view.nodesByPropValu(full, '=', vval, virt=virt)))
+
+            # counts sum across the layers of a forked view
+            fork = await core.getView().fork()
+            forkview = core.getView(fork['iden'])
+            await core.nodes('[ inet:flow=* :period=(2024-01-01, 2024-01-04) ]', opts={'view': fork['iden']})
+
+            vval = await getVirtValu(period, 'began', ('2024-01-01', '2024-01-02'))
+            self.eq(4, await forkview.getPropVirtCount(period, vval, 'began'))
+            self.eq(3, await view.getPropVirtCount(period, vval, 'began'))
+
+            # a count may stop once it reaches maxsize, even across layers
+            self.eq(1, await view.getPropVirtCount(period, vval, 'began', maxsize=1))
+            self.eq(2, await view.getPropVirtCount(period, vval, 'began', maxsize=2))
+            self.eq(3, await view.getPropVirtCount(period, vval, 'began', maxsize=10))
+            self.eq(1, await forkview.getPropVirtCount(period, vval, 'began', maxsize=1))
+            self.eq(2, await forkview.getPropVirtCount(period, vval, 'began', maxsize=2))
+
+            # a duration count also checks the ongoing interval key, skipped once maxsize is reached
+            vval = await getVirtValu(period, 'duration', ('2024-01-01', '2024-01-02'))
+            self.eq(1, await view.getPropVirtCount(period, vval, 'duration'))
+            self.eq(1, await view.getPropVirtCount(period, vval, 'duration', maxsize=1))
+
+            # a range comparison has no cheap count
+            cmprvals = await period.type.getStorCmprs('>', vval, virt='began')
+            with self.raises(s_exc.BadArg):
+                await view.layers[0].countByPropVirt('inet:flow', 'period', cmprvals, 'began', ('activity',))
 
     async def test_layer_poly_index_movenodes(self):
         '''

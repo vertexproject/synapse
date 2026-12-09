@@ -22,20 +22,51 @@ stormcmds = (
         'name': 'vertex.register',
         'desc': 'Register this deployment with the Vertex Hub.',
         'cmdargs': (
-            ('email', {'help': 'The email address to register the deployment under.'}),
+            ('email', {'help': 'The email address to register the deployment under. Required unless '
+                               '--offline is used.',
+                       'nargs': '?', 'default': None}),
             ('--name', {'help': 'An optional name for the deployment.', 'default': None}),
             ('--reset', {'help': 'Re-register even if already registered. This creates a NEW '
                                  'deployment which may have different available power-ups.',
                          'default': False, 'action': 'store_true'}),
+            ('--offline', {'help': 'Generate and store a key without contacting the Vertex Hub, for an '
+                                   'air-gapped Cortex. Prints the public key to send to Vertex support.',
+                           'default': False, 'action': 'store_true'}),
         ),
         'storm': '''
-            $deploy = $lib.vertex.register($cmdopts.email, name=$cmdopts.name, reset=$cmdopts.reset)
-            if ($deploy = (null)) {
-                $lib.print(`No Vertex Hub account was found for {$cmdopts.email}.`)
-                $lib.print(`Create an account at https://hub.vertex.link/hub using this email address, then run vertex.register again.`)
+            if $cmdopts.offline {
+                $pubkey = $lib.vertex.register($cmdopts.email, name=$cmdopts.name, reset=$cmdopts.reset, offline=(true))
+                $lib.print('Registered this Cortex for offline use. It will not contact the Vertex Hub.')
+                $lib.print('Send this public key to Vertex support to register it:')
+                $lib.print($pubkey)
             } else {
-                $lib.print(`Registered deployment {$deploy} for {$cmdopts.email}.`)
-                $lib.print(`Manage this deployment at https://hub.vertex.link/hub/support/deployments/{$deploy}`)
+                $deploy = $lib.vertex.register($cmdopts.email, name=$cmdopts.name, reset=$cmdopts.reset)
+                if ($deploy = null) {
+                    $lib.print(`No Vertex Hub account was found for {$cmdopts.email}.`)
+                    $lib.print(`Create an account at https://hub.vertex.link/hub using this email address, then run vertex.register again.`)
+                } else {
+                    $lib.print(`Registered deployment {$deploy} for {$cmdopts.email}.`)
+                    $lib.print(`Manage this deployment at https://hub.vertex.link/hub/support/deployments/{$deploy}`)
+                }
+            }
+        ''',
+    },
+    {
+        'name': 'vertex.status',
+        'desc': "Show this Cortex's Vertex Hub registration.",
+        'cmdargs': (),
+        'storm': '''
+            $depl = $lib.vertex.deployment
+            if ($depl = null) {
+                $lib.print('This Cortex is not registered with the Vertex Hub.')
+            } else {
+                if $depl.offline {
+                    $lib.print('This Cortex is registered for offline use and does not contact the Vertex Hub.')
+                } else {
+                    $lib.print(`This Cortex is registered with the Vertex Hub as deployment {$depl.iden}.`)
+                }
+                $lib.print('Public key:')
+                $lib.print($depl.pubkey)
             }
         ''',
     },
@@ -66,7 +97,7 @@ stormcmds = (
                         }
                     }
                     $desc = $pkg.description
-                    if ($desc = (null)) { $desc = '' }
+                    if ($desc = null) { $desc = '' }
                     $lib.print($printer.row(($pkg.name, $pkg.latest, $published, $desc)))
                 }
             }
@@ -168,27 +199,40 @@ class LibVertex(s_stormtypes.Lib):
             used to authenticate subsequent Vertex Hub requests. The email address
             must belong to an existing Vertex Hub account.
 
+            Passing `offline` generates and stores the keypair without contacting
+            the Vertex Hub, for a Cortex which cannot reach it, and returns the PEM
+            encoded public key to send to Vertex support. The `$lib.vertex.packages`
+            functions raise a `BadState` error on a Cortex registered for offline use.
+
             If this deployment is already registered, this raises unless `reset`
             is set. Passing `reset` creates a NEW deployment which may have
-            different available power-ups.''',
+            different available power-ups.
+
+            Registering, including with `offline` or `reset`, requires the
+            `vertex.register` permission.''',
          'type': {'type': 'function', '_funcname': '_register',
                   'args': (
-                      {'name': 'email', 'type': 'str',
-                       'desc': 'The email address of the Vertex Hub account to register under.'},
+                      {'name': 'email', 'type': 'str', 'default': None,
+                       'desc': 'The email address of the Vertex Hub account to register under. '
+                               'Required unless `offline` is set.'},
                       {'name': 'name', 'type': 'str', 'default': None,
                        'desc': 'An optional name for the deployment. The Vertex Hub generates a default if not provided.'},
                       {'name': 'reset', 'type': 'boolean', 'default': False,
                        'desc': 'Re-register even if already registered, creating a new deployment.'},
+                      {'name': 'offline', 'type': 'boolean', 'default': False,
+                       'desc': 'Generate and store a keypair without contacting the Vertex Hub.'},
                   ),
                   'returns': {'type': 'str',
-                              'desc': 'The new deployment iden, or null if no Vertex Hub account exists for the email.'}}},
+                              'desc': 'The new deployment iden, null if no Vertex Hub account exists for the '
+                                      'email, or with `offline` the PEM encoded public key to send to Vertex support.'}}},
         {'name': 'deployment', 'desc': '''
             This deployment's Vertex Hub registration info.
 
             Requires admin privileges.''',
          'type': {'type': 'gtor', '_gtorfunc': '_deployment',
                   'returns': {'type': 'dict',
-                              'desc': 'A dict with the deployment `iden` and `pubkey`, or null if not registered.'}}},
+                              'desc': 'A dict with the deployment `iden` (null when registered for offline use), '
+                                      'its PEM encoded `pubkey` and an `offline` boolean, or null if not registered.'}}},
     )
     _storm_lib_path = ('vertex',)
     _storm_lib_perms = (
@@ -215,14 +259,24 @@ class LibVertex(s_stormtypes.Lib):
             return None
 
         pubkey = await s_coro.executor(_rsaPubPem, depl.get('rsakey'))
-        return {'iden': depl.get('iden'), 'pubkey': pubkey}
+        return {'iden': depl.get('iden'), 'pubkey': pubkey, 'offline': depl['offline']}
 
-    async def _register(self, email, name=None, reset=False):
+    async def _register(self, email=None, name=None, reset=False, offline=False):
         self.runt.confirm(('vertex', 'register'))
 
-        email = await s_stormtypes.tostr(email)
+        email = await s_stormtypes.tostr(email, noneok=True)
         name = await s_stormtypes.tostr(name, noneok=True)
         reset = await s_stormtypes.tobool(reset)
+        offline = await s_stormtypes.tobool(offline)
+
+        if offline:
+            if email is not None or name is not None:
+                mesg = 'An email address or name may not be given when registering for offline use.'
+                raise s_exc.BadArg(mesg=mesg)
+
+        elif email is None:
+            mesg = 'An email address is required to register with the Vertex Hub.'
+            raise s_exc.BadArg(mesg=mesg)
 
         core = self.runt.view.core
 
@@ -235,6 +289,11 @@ class LibVertex(s_stormtypes.Lib):
         # cryptographic identity. RSA key generation is CPU bound, so run it in the
         # executor pool to keep the ioloop responsive.
         prikey = await s_coro.executor(s_rsa.PriKey.generate, DEPLOY_KEY_BITS)
+
+        # an offline registration stores the key with no iden and returns its public key
+        if offline:
+            await core.setMeta('vertex:deployment', {'iden': None, 'rsakey': prikey.dump(), 'offline': True})
+            return prikey.public().dump(fmt='pem').decode()
 
         body = {
             'email': email,
@@ -255,7 +314,7 @@ class LibVertex(s_stormtypes.Lib):
         # store the deployment iden + keypair as one nexus-replicated value (the
         # public key is derived from the private key on demand). The vertex:deployment
         # meta hook re-keys any per-deployment Storm packages when the key rotates.
-        await core.setMeta('vertex:deployment', {'iden': iden, 'rsakey': prikey.dump()})
+        await core.setMeta('vertex:deployment', {'iden': iden, 'rsakey': prikey.dump(), 'offline': False})
 
         return iden
 
@@ -321,6 +380,12 @@ class LibVertexPackages(s_stormtypes.Lib):
         depl = self.runt.view.core.getMeta('vertex:deployment')
         if depl is None:
             mesg = 'Deployment not registered; run vertex.register first.'
+            raise s_exc.BadState(mesg=mesg)
+
+        if depl['offline']:
+            mesg = ('This Cortex is registered for offline use and does not contact the Vertex Hub. '
+                    'Load power-ups with the CLI tool synapse.tools.storm.pkg.load, or run '
+                    'vertex.register --reset <email> to register it online.')
             raise s_exc.BadState(mesg=mesg)
 
         return depl.get('iden')

@@ -3539,6 +3539,13 @@ class ViewTest(s_t_utils.SynTest):
                 await core.getLayer().getPolyPropPrefCount('test:str', 'poly',
                                                            s_layer.STOR_TYPE_GUID, ('test:str',), 'p')
 
+            # a count across member types stops once it reaches maxsize
+            layr = core.getLayer()
+            tnames = ('test:str', 'test:lowstr')
+            self.eq(2, await layr.getPolyPropPrefCount('test:str', 'poly', s_layer.STOR_TYPE_UTF8, tnames, 'p'))
+            self.eq(1, await layr.getPolyPropPrefCount('test:str', 'poly', s_layer.STOR_TYPE_UTF8, tnames, 'p',
+                                                       maxsize=1))
+
             # a poly prop with no index yet counts as zero (no such abrv)
             self.eq(0, await core.getLayer().getPolyPropPrefCount('test:str', 'newp',
                                                                   s_layer.STOR_TYPE_UTF8, ('test:str',), 'p'))

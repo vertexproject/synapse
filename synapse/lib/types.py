@@ -1315,6 +1315,15 @@ class Guid(Type):
 
             opts = opts | {'view': view}
 
+        virtkeys = {}
+        for name in valu:
+            base, virt = self._splitVirt(form, name)
+            if virt is not None and base not in valu:
+                if (virts := virtkeys.get(base)) is None:
+                    virts = virtkeys[base] = []
+
+                virts.append(virt)
+
         norms = await self._normProps(form, valu, opts)
         if props:
             tryprops = props.get('$try', trycast)
@@ -1324,7 +1333,7 @@ class Guid(Type):
             # is not itself present in $props.
             props = await self._normProps(form, props, opts, trycast=tryprops, context=norms)
 
-        guid, exists = await self._getGuidByNorms(form, norms, view, salt=salt, unsets=unsets)
+        guid, exists = await self._getGuidByNorms(form, norms, view, salt=salt, unsets=unsets, virtkeys=virtkeys)
 
         subinfo = {}
         addinfo = []
@@ -1470,7 +1479,13 @@ class Guid(Type):
 
         return norms
 
-    async def _getGuidByNorms(self, form, norms, view, salt=s_common.novalu, unsets=()):
+    def _hasDeconfValu(self, node, prop, norm, virt, vval):
+        if virt is None:
+            return node.hasPropAltsValu(prop, norm)
+
+        return node.get(f'{prop.name}.{virt}') == vval
+
+    async def _getGuidByNorms(self, form, norms, view, salt=s_common.novalu, unsets=(), virtkeys=None):
 
         proplist = []
         for name, info in norms.items():
@@ -1487,12 +1502,26 @@ class Guid(Type):
         if not view:
             return guid, False
 
+        # (prop, norm, virt, vval) checks. a base prop given only by virt keys
+        # (e.g. "period.began") is checked on each of those virts alone, so a
+        # node whose other virts differ (e.g. an ended time) still matches.
+        checks = []
+        for name, (prop, norm, info) in norms.items():
+
+            if virtkeys is None or (virts := virtkeys.get(name)) is None:
+                checks.append((prop, norm, None, None))
+                continue
+
+            valt = (norm, None, info.get('virts'))
+            for virt in virts:
+                checks.append((prop, norm, virt, prop.type.getVirtGetr(virt)(valt)))
+
         node = await view.getNodeByNdef((form.full, guid))
         if node is not None:
 
             # ensure we still match the property deconf criteria
-            for (prop, norm, info) in norms.values():
-                if not node.hasPropAltsValu(prop, norm):
+            for check in checks:
+                if not self._hasDeconfValu(node, *check):
                     guid = s_common.guid()
                     break
             else:
@@ -1509,28 +1538,59 @@ class Guid(Type):
         # if we lookup a node and it no longer passes the
         # filter...
 
-        # no exact match. lets do some counting.
+        # no exact match. lift starting with the lowest count. plain prop counts are
+        # cheap, so their lowest bounds the virt counts, which may walk many keys. an
+        # unindexed virt (precision) needs its base value, so it is never the only check.
         counts = []
+        idxchecks = []
+        virtchecks = []
 
-        for (prop, norm, info) in norms.values():
-            count = await view.getPropAltCount(prop, norm)
-            counts.append((count, prop, norm))
+        for check in checks:
+            prop, norm, virt, vval = check
+            if virt is None:
+                counts.append((await view.getPropAltCount(prop, norm), check))
+                continue
 
+            try:
+                prop.type.getVirtIndx(virt)
+            except s_exc.NoSuchVirt:
+                virtchecks.append(check)
+                continue
+
+            idxchecks.append(check)
+
+        maxsize = None
+        if counts:
+            maxsize = min(count for (count, check) in counts)
+
+        for check in idxchecks:
+            prop, norm, virt, vval = check
+            count = await view.getPropVirtCount(prop, vval, virt, maxsize=maxsize)
+            counts.append((count, check))
+            if maxsize is None or count < maxsize:
+                maxsize = count
+
+        # stable, so a virt count stopped at maxsize sorts after the check which set it
         counts.sort(key=lambda x: x[0])
+        checks = [check for (count, check) in counts] + virtchecks
 
-        # lift starting with the lowest count
-        count, prop, norm = counts[0]
+        prop, norm, virt, vval = checks[0]
 
-        cmpr = '='
-        if prop.type.ispoly:
-            cmpr = 'ndef='
+        if virt is not None:
+            genr = view.nodesByPropValu(prop.full, '=', vval, virt=virt)
+        else:
+            cmpr = '='
+            if prop.type.ispoly:
+                cmpr = 'ndef='
 
-        async for node in view.nodesByPropAlts(prop, cmpr, norm, norm=False):
+            genr = view.nodesByPropAlts(prop, cmpr, norm, norm=False)
+
+        async for node in genr:
             await asyncio.sleep(0)
 
             # filter on the remaining props/alts
-            for count, prop, norm in counts[1:]:
-                if not node.hasPropAltsValu(prop, norm):
+            for check in checks[1:]:
+                if not self._hasDeconfValu(node, *check):
                     break
             else:
                 for name in unsets:

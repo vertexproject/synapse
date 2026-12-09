@@ -62,6 +62,14 @@ class HubPkgdef(s_httpapi.Handler):
 
     async def get(self, iden, name, version):
         self.cell._vtxtest['pkgdef:version'] = version
+        self.cell._vtxtest['pkgdef:headers'] = dict(self.request.headers)
+
+        # an error sent in place of the pkgdef, as (status, code, mesg)
+        if (errinfo := self.cell._vtxtest.get('pkgdef:err')) is not None:
+            status, code, mesg = errinfo
+            self.set_status(status)
+            return self.sendRestErr(code, mesg)
+
         return self.sendRestRetn(self.cell._vtxtest['pkgdef'])
 
 class HubError(s_httpapi.Handler):
@@ -91,6 +99,7 @@ class HubFile(s_httpapi.Handler):
     async def get(self, iden, name, version, sha256):
         self.cell._vtxtest.setdefault('fileurls', []).append(sha256)
         self.cell._vtxtest['file:version'] = version
+        self.cell._vtxtest['file:headers'] = dict(self.request.headers)
 
         byts = self.cell._vtxtest['filebytes'].get(sha256)
         if byts is None:
@@ -118,7 +127,7 @@ class VertexStormTest(s_t_utils.SynTest):
         core.addHttpApi(r'/api/v3/hub/deployments/([0-9a-f]{32})/packages/([^/]+)', HubVersions, {'cell': core})
         core.addHttpApi(r'/api/v3/hub/deployments/([0-9a-f]{32})/packages/([^/]+)/([^/]+)', HubPkgdef, {'cell': core})
 
-    async def test_stormlib_vertex(self):
+    async def test_stormlib_vertex_base(self):
 
         async with self.getTestCore() as core:
 
@@ -138,6 +147,17 @@ class VertexStormTest(s_t_utils.SynTest):
             msgs = await core.stormlist('vertex.packages.list')
             self.stormIsInErr('not registered', msgs)
             self.none(await core.callStorm('return($lib.vertex.deployment)'))
+
+            # registering with the hub requires an email
+            with self.raises(s_exc.BadArg) as exc:
+                await core.callStorm('return($lib.vertex.register())')
+
+            self.eq('An email address is required to register with the Vertex Hub.', exc.exception.get('mesg'))
+
+            msgs = await core.stormlist('vertex.register')
+            self.stormIsInErr('An email address is required to register with the Vertex Hub.', msgs)
+            self.none(core.getMeta('vertex:deployment'))
+            self.notin('register', core._vtxtest)
 
             # register the deployment; the hub returns just the new deployment iden,
             # which is persisted in cell metadata
@@ -167,6 +187,8 @@ class VertexStormTest(s_t_utils.SynTest):
             self.eq(deploy, info.get('iden'))
             self.isin('-----BEGIN PUBLIC KEY-----', info.get('pubkey'))
             self.eq(prikey.public().dump(fmt='pem').decode(), info.get('pubkey'))
+            self.false(info.get('offline'))
+            self.false(depl['offline'])
 
             luser = await core.auth.addUser('lowuser')
             with self.raises(s_exc.AuthDeny):
@@ -351,6 +373,191 @@ class VertexStormTest(s_t_utils.SynTest):
             self.eq('1.1.0', pkgdef.get('version'))
             self.eq('1.1.0', (await core.getStormPkg('testpkg')).get('version'))
 
+    async def test_stormlib_vertex_offline(self):
+
+        async with self.getTestCore() as core:
+
+            core._vtxtest = {'pkgdef': self.signTestPkgDef(dict(TESTPKG))}
+            self.addTestCodeCa(core)
+
+            addr, port = await core.addHttpsPort(0)
+            await self._addHubApis(core)
+
+            # the mock hub records every request which reaches it
+            core._vertex_hub_url = f'https://127.0.0.1:{port}'
+            core._vertex_hub_ssl_verify = False
+
+            # registering is gated on vertex.register alone, offline included
+            reguser = await core.auth.addUser('reguser')
+            await reguser.addRule((True, ('vertex', 'register')))
+            regopts = {'user': reguser.iden}
+
+            lowuser = await core.auth.addUser('lowuser')
+            lowopts = {'user': lowuser.iden}
+
+            msgs = await core.stormlist('vertex.status')
+            self.stormHasNoWarnErr(msgs)
+            self.stormIsInPrint('This Cortex is not registered with the Vertex Hub.', msgs)
+
+            # an email or a name has no meaning offline
+            argmesg = 'An email address or name may not be given when registering for offline use.'
+            for text in ('return($lib.vertex.register(visi@vertex.link, offline=(true)))',
+                         'return($lib.vertex.register(name=mydeploy, offline=(true)))'):
+                with self.raises(s_exc.BadArg) as exc:
+                    await core.callStorm(text)
+
+                self.eq(argmesg, exc.exception.get('mesg'))
+
+            for text in ('vertex.register visi@vertex.link --offline', 'vertex.register --offline --name mydeploy'):
+                msgs = await core.stormlist(text)
+                self.stormIsInErr(argmesg, msgs)
+
+            self.none(core.getMeta('vertex:deployment'))
+
+            with self.raises(s_exc.AuthDeny):
+                await core.callStorm('vertex.register --offline', opts=lowopts)
+
+            self.none(core.getMeta('vertex:deployment'))
+
+            # an offline registration stores a key and prints its public key and the guidance
+            msgs = await core.stormlist('vertex.register --offline', opts=regopts)
+            self.stormHasNoWarnErr(msgs)
+            self.stormIsInPrint('Registered this Cortex for offline use. It will not contact the Vertex Hub.', msgs)
+            self.stormIsInPrint('Send this public key to Vertex support to register it:', msgs)
+
+            depl = core.getMeta('vertex:deployment')
+            self.none(depl.get('iden'))
+            self.true(depl.get('offline'))
+
+            prikey = s_rsa.PriKey.load(depl.get('rsakey'))
+            self.eq(3072, prikey.priv.key_size)
+
+            pem = prikey.public().dump(fmt='pem').decode()
+            self.stormIsInPrint(pem, msgs)
+
+            info = await core.callStorm('return($lib.vertex.deployment)')
+            self.none(info.get('iden'))
+            self.true(info.get('offline'))
+            self.eq(pem, info.get('pubkey'))
+
+            msgs = await core.stormlist('vertex.status')
+            self.stormHasNoWarnErr(msgs)
+            self.stormIsInPrint('This Cortex is registered for offline use and does not contact the Vertex Hub.', msgs)
+            self.stormIsInPrint('Public key:', msgs)
+            self.stormIsInPrint(pem, msgs)
+
+            # vertex.status reads $lib.vertex.deployment, which requires admin
+            with self.raises(s_exc.AuthDeny):
+                await core.callStorm('vertex.status', opts=regopts)
+
+            # a second registration of either kind still requires reset
+            for text in ('return($lib.vertex.register(offline=(true)))',
+                         'return($lib.vertex.register(visi@vertex.link))'):
+                with self.raises(s_exc.BadState) as exc:
+                    await core.callStorm(text, opts=regopts)
+
+                self.isin('already registered', exc.exception.get('mesg'))
+
+            msgs = await core.stormlist('vertex.register --offline', opts=regopts)
+            self.stormIsInErr('already registered', msgs)
+            self.eq(depl, core.getMeta('vertex:deployment'))
+
+            # resetting an offline registration replaces its key and stays offline
+            newpem = await core.callStorm('return($lib.vertex.register(offline=(true), reset=(true)))',
+                                          opts=regopts)
+            self.true(newpem.startswith('-----BEGIN PUBLIC KEY-----'))
+            self.ne(pem, newpem)
+
+            newdepl = core.getMeta('vertex:deployment')
+            self.ne(depl.get('rsakey'), newdepl.get('rsakey'))
+            self.none(newdepl.get('iden'))
+            self.true(newdepl.get('offline'))
+            self.eq(newpem, s_rsa.PriKey.load(newdepl.get('rsakey')).public().dump(fmt='pem').decode())
+
+            info = await core.callStorm('return($lib.vertex.deployment)')
+            self.eq(newpem, info.get('pubkey'))
+            self.true(info.get('offline'))
+
+            msgs = await core.stormlist('vertex.register --offline --reset', opts=regopts)
+            self.stormHasNoWarnErr(msgs)
+            self.stormIsInPrint('Registered this Cortex for offline use. It will not contact the Vertex Hub.', msgs)
+            self.stormIsInPrint('Send this public key to Vertex support to register it:', msgs)
+
+            depl = core.getMeta('vertex:deployment')
+            self.ne(newdepl.get('rsakey'), depl.get('rsakey'))
+            self.none(depl.get('iden'))
+            self.true(depl.get('offline'))
+
+            pem = s_rsa.PriKey.load(depl.get('rsakey')).public().dump(fmt='pem').decode()
+            self.ne(newpem, pem)
+            self.stormIsInPrint(pem, msgs)
+
+            # the package APIs fail fast offline rather than reaching for the hub
+            offmesg = ('This Cortex is registered for offline use and does not contact the Vertex Hub. '
+                       'Load power-ups with the CLI tool synapse.tools.storm.pkg.load, or run '
+                       'vertex.register --reset <email> to register it online.')
+
+            for text in ('return($lib.vertex.packages.list())',
+                         'return($lib.vertex.packages.versions(testpkg))',
+                         'return($lib.vertex.packages.get(testpkg))',
+                         'return($lib.vertex.packages.install(testpkg))'):
+                with self.raises(s_exc.BadState) as exc:
+                    await core.callStorm(text)
+
+                self.eq(offmesg, exc.exception.get('mesg'))
+
+            for text in ('vertex.packages.list', 'vertex.packages.versions testpkg', 'vertex.packages.install testpkg'):
+                msgs = await core.stormlist(text)
+                self.stormIsInErr(offmesg, msgs)
+
+            self.none(await core.getStormPkg('testpkg'))
+
+            # nothing so far has reached the mock hub
+            self.eq({'pkgdef'}, set(core._vtxtest))
+
+            # moving online stores the hub iden and a fresh key, and clears the offline flag
+            msgs = await core.stormlist('vertex.register visi@vertex.link --reset', opts=regopts)
+            self.stormHasNoWarnErr(msgs)
+            self.stormIsInPrint('Registered deployment', msgs)
+            self.eq('visi@vertex.link', core._vtxtest['register'].get('email'))
+
+            newdepl = core.getMeta('vertex:deployment')
+            self.len(32, newdepl.get('iden'))
+            self.false(newdepl['offline'])
+            self.ne(depl.get('rsakey'), newdepl.get('rsakey'))
+
+            info = await core.callStorm('return($lib.vertex.deployment)')
+            self.eq(newdepl.get('iden'), info.get('iden'))
+            self.false(info.get('offline'))
+
+            msgs = await core.stormlist('vertex.status')
+            self.stormHasNoWarnErr(msgs)
+            self.stormIsInPrint(f'This Cortex is registered with the Vertex Hub as deployment {info.get("iden")}.', msgs)
+            self.stormIsInPrint('Public key:', msgs)
+            self.stormIsInPrint(info.get('pubkey'), msgs)
+            self.stormNotInPrint('registered for offline use', msgs)
+
+            # the package APIs reach the hub again
+            await core.callStorm('return($lib.vertex.packages.list())')
+            self.eq(newdepl.get('iden'), core._vtxtest.get('pkglist:iden'))
+
+            # an online registration may be reset to offline use
+            pem = await core.callStorm('return($lib.vertex.register(offline=(true), reset=(true)))')
+
+            depl = core.getMeta('vertex:deployment')
+            self.none(depl.get('iden'))
+            self.true(depl.get('offline'))
+            self.ne(newdepl.get('rsakey'), depl.get('rsakey'))
+
+            info = await core.callStorm('return($lib.vertex.deployment)')
+            self.true(info.get('offline'))
+            self.eq(pem, info.get('pubkey'))
+
+            with self.raises(s_exc.BadState) as exc:
+                await core.callStorm('return($lib.vertex.packages.list())')
+
+            self.eq(offmesg, exc.exception.get('mesg'))
+
     async def test_stormlib_vertex_pkg_files(self):
 
         # a real axon is required to store the downloaded package files
@@ -500,9 +707,10 @@ class VertexStormTest(s_t_utils.SynTest):
             with self.raises(s_exc.BadState):
                 await core.addStormPkg(buildpkg('deploypkg', seed))
 
-            # store the deployment the way registration would
+            # store the deployment the way registration would, but without the offline flag
             prikey = s_rsa.PriKey.generate()
             await core.setMeta('vertex:deployment', {'iden': s_common.guid(), 'rsakey': prikey.dump()})
+            self.false(core.getMeta('vertex:deployment')['offline'])
 
             # encrypt the seed to our public key, exactly as the hub does on serve
             encseed = s_common.ehex(prikey.public().encrypt(seed.encode()))
@@ -602,6 +810,57 @@ class VertexStormTest(s_t_utils.SynTest):
             self.eq('https://hub.vertex.link', core._vertex_hub_url)
             self.true(core._vertex_hub_ssl_verify)
 
+    async def test_stormlib_vertex_deployment_migration(self):
+
+        prikey = s_rsa.PriKey.generate()
+        iden = s_common.guid()
+
+        with self.getTestDir() as dirn:
+
+            async with self.getTestCore(dirn=dirn) as core:
+
+                self.eq(1, core.cellvers.get('cortex:storage'))
+
+                # a deployment registered before the offline flag existed
+                core.cellmeta.set('vertex:deployment', {'iden': iden, 'rsakey': prikey.dump()})
+                await core._setCellVers('cortex:storage', 0)
+
+            async with self.getTestCore(dirn=dirn) as core:
+
+                self.eq(1, core.cellvers.get('cortex:storage'))
+                self.eq({'iden': iden, 'rsakey': prikey.dump(), 'offline': False}, core.getMeta('vertex:deployment'))
+
+                info = await core.callStorm('return($lib.vertex.deployment)')
+                self.eq(iden, info.get('iden'))
+                self.false(info.get('offline'))
+
+                # an offline deployment keeps its flag
+                offdepl = {'iden': None, 'rsakey': prikey.dump(), 'offline': True}
+                core.cellmeta.set('vertex:deployment', offdepl)
+                await core._setCellVers('cortex:storage', 0)
+
+            async with self.getTestCore(dirn=dirn) as core:
+
+                self.eq(1, core.cellvers.get('cortex:storage'))
+                self.eq(offdepl, core.getMeta('vertex:deployment'))
+
+                # the last nexus log entry, replayed at boot, sets a deployment without the flag
+                await core.setMeta('vertex:deployment', {'iden': iden, 'rsakey': prikey.dump()})
+
+            async with self.getTestCore(dirn=dirn) as core:
+                self.eq({'iden': iden, 'rsakey': prikey.dump(), 'offline': False}, core.getMeta('vertex:deployment'))
+
+        # a Cortex which never registered stays unregistered
+        with self.getTestDir() as dirn:
+
+            async with self.getTestCore(dirn=dirn) as core:
+                await core._setCellVers('cortex:storage', 0)
+
+            async with self.getTestCore(dirn=dirn) as core:
+                self.eq(1, core.cellvers.get('cortex:storage'))
+                self.none(core.getMeta('vertex:deployment'))
+                self.none(await core.callStorm('return($lib.vertex.deployment)'))
+
     async def test_stormlib_vertex_reset_mirror(self):
 
         async with self.getTestCluster({'cortex': {'mirrors': 1}}) as clus:
@@ -609,22 +868,39 @@ class VertexStormTest(s_t_utils.SynTest):
             core00 = clus.cortex
             core01 = clus.svcs['001.cortex']
 
-            # point $lib.vertex at a mock hub served by the leader
+            # point $lib.vertex on both nodes at a mock hub served by the leader
             core00._vtxtest = {}
             addr, port = await core00.addHttpsPort(0)
             core00.addHttpApi('/api/v3/hub/deployments/register', HubRegister, {'cell': core00})
-            core00._vertex_hub_url = f'https://127.0.0.1:{port}'
-            core00._vertex_hub_ssl_verify = False
+            core00.addHttpApi(r'/api/v3/hub/deployments/([0-9a-f]{32})/packages', HubPackages, {'cell': core00})
 
-            # register the deployment (mints the first RSA key)
-            deploy = await core00.callStorm('return($lib.vertex.register(visi@vertex.link))')
-            self.len(32, deploy)
+            for core in (core00, core01):
+                core._vertex_hub_url = f'https://127.0.0.1:{port}'
+                core._vertex_hub_ssl_verify = False
+
+            offmesg = 'This Cortex is registered for offline use and does not contact the Vertex Hub.'
+
+            # offline: the deployment replicates to the mirror and both report it
+            msgs = await core00.stormlist('vertex.register --offline')
+            self.stormHasNoWarnErr(msgs)
+
+            await core01.sync()
+
+            offdepl = core00.getMeta('vertex:deployment')
+            self.none(offdepl.get('iden'))
+            self.true(offdepl.get('offline'))
+            self.eq(offdepl, core01.getMeta('vertex:deployment'))
+
+            for core in (core00, core01):
+                info = await core.callStorm('return($lib.vertex.deployment)')
+                self.none(info.get('iden'))
+                self.true(info.get('offline'))
 
             # install a per-deployment package encrypted to the current deployment key
             seed = s_common.ehex(os.urandom(32))
             salt = s_common.ehex(os.urandom(32))
             encmod = s_tinfoil.encStorm(seed, salt, 'sha256', 1000, 'function foo() { return((42)) }')
-            pubkey = s_rsa.PriKey.load(core00.getMeta('vertex:deployment').get('rsakey')).public()
+            pubkey = s_rsa.PriKey.load(offdepl.get('rsakey')).public()
             pkgdef = {
                 'name': 'deploypkg',
                 'version': '0.0.1',
@@ -635,14 +911,97 @@ class VertexStormTest(s_t_utils.SynTest):
             }
             await core00.addStormPkg(pkgdef)
 
-            # the package runs on the leader and (after replication) on the mirror
             await core01.sync()
-            self.eq(42, await core00.callStorm('return($lib.import(deploypkg.mod).foo())'))
-            self.eq(42, await core01.callStorm('return($lib.import(deploypkg.mod).foo())'))
 
-            # both nodes store the same first-key ciphertext (replicated via pkg:add)
-            firstseed = core00._getStormPkgEncryption('deploypkg').get('seed')
-            self.eq(firstseed, core01._getStormPkgEncryption('deploypkg').get('seed'))
+            # both nodes store the same ciphertext (replicated via pkg:add)
+            offseed = core00._getStormPkgEncryption('deploypkg').get('seed')
+            self.eq(offseed, core01._getStormPkgEncryption('deploypkg').get('seed'))
+
+            # the package runs on both nodes, and the package APIs fail fast on both
+            for core in (core00, core01):
+                self.eq(42, await core.callStorm('return($lib.import(deploypkg.mod).foo())'))
+
+                with self.raises(s_exc.BadState) as exc:
+                    await core.callStorm('return($lib.vertex.packages.list())')
+
+                self.isin(offmesg, exc.exception.get('mesg'))
+
+            self.eq({}, core00._vtxtest)
+
+            # a failed move online (no hub account) leaves the offline deployment untouched
+            self.none(await core00.callStorm('return($lib.vertex.register(nobody@vertex.link, reset=(true)))'))
+            self.eq('nobody@vertex.link', core00._vtxtest['register'].get('email'))
+
+            await core01.sync()
+
+            for core in (core00, core01):
+                self.eq(offdepl, core.getMeta('vertex:deployment'))
+                self.eq(offseed, core._getStormPkgEncryption('deploypkg').get('seed'))
+                self.eq(42, await core.callStorm('return($lib.import(deploypkg.mod).foo())'))
+
+            # offline to offline: a new key, and each node re-keys its package seed
+            msgs = await core00.stormlist('vertex.register --offline --reset')
+            self.stormHasNoWarnErr(msgs)
+
+            await core01.sync()
+
+            newdepl = core00.getMeta('vertex:deployment')
+            self.ne(offdepl.get('rsakey'), newdepl.get('rsakey'))
+            self.none(newdepl.get('iden'))
+            self.true(newdepl.get('offline'))
+            self.eq(newdepl, core01.getMeta('vertex:deployment'))
+
+            offseeds = []
+            for core in (core00, core01):
+                encseed = core._getStormPkgEncryption('deploypkg').get('seed')
+                self.ne(offseed, encseed)
+                self.ne(seed, encseed)
+                offseeds.append(encseed)
+
+                info = await core.callStorm('return($lib.vertex.deployment)')
+                self.true(info.get('offline'))
+                self.eq(42, await core.callStorm('return($lib.import(deploypkg.mod).foo())'))
+
+            # offline to online: a hub iden and a fresh key, with the offline flag cleared
+            deploy = await core00.callStorm('return($lib.vertex.register(visi@vertex.link, reset=(true)))')
+            self.len(32, deploy)
+
+            await core01.sync()
+
+            for (core, encseed) in zip((core00, core01), offseeds):
+                depl = core.getMeta('vertex:deployment')
+                self.eq(deploy, depl.get('iden'))
+                self.false(depl['offline'])
+                self.ne(newdepl.get('rsakey'), depl.get('rsakey'))
+
+                info = await core.callStorm('return($lib.vertex.deployment)')
+                self.eq(deploy, info.get('iden'))
+                self.false(info.get('offline'))
+
+                self.ne(encseed, core._getStormPkgEncryption('deploypkg').get('seed'))
+                self.ne(seed, core._getStormPkgEncryption('deploypkg').get('seed'))
+                self.eq(42, await core.callStorm('return($lib.import(deploypkg.mod).foo())'))
+
+                # the package APIs reach the hub again
+                core00._vtxtest.pop('pkglist:iden', None)
+                await core.callStorm('return($lib.vertex.packages.list())')
+                self.eq(deploy, core00._vtxtest.get('pkglist:iden'))
+
+            # the re-keyed seed was stored: the package still runs after a restart
+            core00 = await clus.restart('000.cortex')
+            self.eq(deploy, core00.getMeta('vertex:deployment').get('iden'))
+            self.eq(42, await core00.callStorm('return($lib.import(deploypkg.mod).foo())'))
+
+            # point the restarted leader at a new mock hub
+            core00._vtxtest = {}
+            addr, port = await core00.addHttpsPort(0)
+            core00.addHttpApi('/api/v3/hub/deployments/register', HubRegister, {'cell': core00})
+            core00._vertex_hub_url = f'https://127.0.0.1:{port}'
+            core00._vertex_hub_ssl_verify = False
+
+            await core01.sync()
+
+            firstseeds = [core._getStormPkgEncryption('deploypkg').get('seed') for core in (core00, core01)]
 
             # reset the registration: a new deployment iden + a fresh RSA key. The
             # vertex:deployment rotation re-keys the deploy package on the leader and,
@@ -653,8 +1012,8 @@ class VertexStormTest(s_t_utils.SynTest):
             await core01.sync()
 
             # each node re-encrypted its package seed to the new key (still not plaintext)
-            self.ne(firstseed, core00._getStormPkgEncryption('deploypkg').get('seed'))
-            self.ne(firstseed, core01._getStormPkgEncryption('deploypkg').get('seed'))
+            self.ne(firstseeds[0], core00._getStormPkgEncryption('deploypkg').get('seed'))
+            self.ne(firstseeds[1], core01._getStormPkgEncryption('deploypkg').get('seed'))
             self.ne(seed, core00._getStormPkgEncryption('deploypkg').get('seed'))
 
             # and the package still functions on the leader AND the mirror

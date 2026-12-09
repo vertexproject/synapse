@@ -66,6 +66,9 @@ modeldefs = (
             ('entity:destroyable', {
                 'doc': 'An interface implemented by forms which represent things which can be destroyed.'}),
 
+            ('entity:removable', {
+                'doc': 'An interface implemented by forms which represent things which can be removed.'}),
+
             ('entity:contactable', {
 
                 'template': {'title': 'entity'},
@@ -706,6 +709,17 @@ modeldefs = (
                         'doc': 'The item destroyed by the actor.'}),
                 ),
                 'doc': 'An event where an actor destroyed an item.'}),
+
+            ('entity:removed', ('guid', {}), {
+                'template': {'title': 'removal'},
+                'interfaces': (
+                    ('entity:event', {}),
+                ),
+                'props': (
+                    ('item', ('entity:removable', {}), {
+                        'doc': 'The item removed by the actor.'}),
+                ),
+                'doc': 'An event where an actor removed an item.'}),
 
             ('entity:revoked', ('guid', {}), {
                 'template': {'title': 'revocation'},

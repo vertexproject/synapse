@@ -3772,6 +3772,65 @@ class StormTest(s_t_utils.SynTest):
             nodes = await core.nodes('[ ou:org=* +#hehe.qwer ]')
             self.len(1, nodes)
 
+            # a redirect applies to a child whose syn:tag already exists
+            await core.nodes('[ syn:tag=foo.child ]')
+            await core.nodes('[ syn:tag=foo :isnow=bar ]')
+            nodes = await core.nodes('[ ou:org=* +#foo.child ]')
+            self.len(1, nodes)
+            self.nn(nodes[0].getTag('bar.child'))
+            self.none(nodes[0].getTag('foo.child'))
+
+            # ...including one created after a movetag
+            await core.nodes('[ test:str=moved +#mv ]')
+            await core.nodes('movetag mv moved')
+            await core.nodes('[ syn:tag=mv.late :doc=late ]')
+            nodes = await core.nodes('[ ou:org=* +#mv.late ]')
+            self.len(1, nodes)
+            self.nn(nodes[0].getTag('moved.late'))
+            self.none(nodes[0].getTag('mv.late'))
+
+            # redirects chain across levels of the hierarchy
+            await core.nodes('[ syn:tag=c1 :isnow=c2 ]')
+            await core.nodes('[ syn:tag=c2.x :isnow=c3 ]')
+            nodes = await core.nodes('[ ou:org=* +#c1.x.y ]')
+            self.len(1, nodes)
+            self.nn(nodes[0].getTag('c3.y'))
+            self.none(nodes[0].getTag('c1.x.y'))
+            self.none(nodes[0].getTag('c2.x.y'))
+
+        # a redirect cycle on a tag is rejected
+        async with self.getTestCore() as core:
+            await core.nodes('[ syn:tag=a :isnow=b ]')
+            await core.nodes('[ syn:tag=b :isnow=a ]')
+            with self.raises(s_exc.BadTag):
+                await core.nodes('[ ou:org=* +#a ]')
+
+        # adding an existing tag costs one tag lookup per level
+        async with self.getTestCore() as core:
+            await core.nodes('[ ou:org=* +#lk.a.b.c ]')
+
+            names = []
+            orig = s_editor.NodeEditor.getTagNode
+
+            async def counted(editor, name):
+                names.append(name)
+                return await orig(editor, name)
+
+            with mock.patch.object(s_editor.NodeEditor, 'getTagNode', counted):
+                self.len(1, await core.nodes('[ ou:org=* +#lk.a.b.c ]'))
+
+            self.eq(['lk', 'lk.a', 'lk.a.b', 'lk.a.b.c'], names)
+
+            # an editor resolves a tag once for every node it edits
+            names.clear()
+            with mock.patch.object(s_editor.NodeEditor, 'getTagNode', counted):
+                async with core.getView().getEditor() as editor:
+                    for i in range(3):
+                        node = await editor.addNode('ou:org', s_common.guid())
+                        await node.addTag('lk.a.b.c')
+
+            self.eq(['lk', 'lk.a', 'lk.a.b', 'lk.a.b.c'], names)
+
         # Sad path
         async with self.getTestCore() as core:
             # Test moving a tag to itself
@@ -4198,6 +4257,328 @@ class StormTest(s_t_utils.SynTest):
 
             with self.raises(s_exc.BadArg):
                 await core.nodes('test:guid | min :tick --size -1')
+
+            # sort orders every inbound node
+            await core.nodes('''[
+                (test:guid=(s1,) :tick=2016 :seen=(2010, 2020) +#sort)
+                (test:guid=(s2,) :tick=2015 :seen=(2012, 2013) +#sort)
+                (test:guid=(s3,) :tick=2017 :seen=(2011, 2030) +#sort)
+                (test:guid=(s4,) +#sort)
+                (test:guid=(s5,) :tick=2016 +#sort)
+                (test:guid=(s6,) +#sort)
+            ]''')
+
+            def idens(nodes):
+                return [n.ndef[1] for n in nodes]
+
+            s1, s2, s3, s4, s5, s6 = [s_common.guid((f's{i}',)) for i in range(1, 7)]
+
+            # ties keep inbound order and unset values trail in inbound order
+            nodes = await core.nodes('test:guid#sort | sort :tick')
+            self.eq(idens(nodes), [s2, s1, s5, s3, s4, s6])
+
+            nodes = await core.nodes('test:guid#sort | sort --reverse :tick')
+            self.eq(idens(nodes), [s3, s1, s5, s2, s4, s6])
+
+            nodes = await core.nodes('test:guid=(s5,) test:guid=(s1,) test:guid=(s4,) test:guid=(s2,) | sort :tick')
+            self.eq(idens(nodes), [s2, s5, s1, s4])
+
+            nodes = await core.nodes('test:guid=(s5,) test:guid=(s1,) test:guid=(s4,) test:guid=(s2,) | sort --reverse :tick')
+            self.eq(idens(nodes), [s5, s1, s2, s4])
+
+            # an ival orders by its min ascending and its max with --reverse, matching min and max
+            nodes = await core.nodes('test:guid#sort +:seen | sort :seen')
+            self.eq(idens(nodes), [s1, s3, s2])
+            self.eq(idens(nodes), idens(await core.nodes('test:guid#sort | min :seen --size 3')))
+
+            nodes = await core.nodes('test:guid#sort +:seen | sort --reverse :seen')
+            self.eq(idens(nodes), [s3, s1, s2])
+            self.eq(idens(nodes), idens(await core.nodes('test:guid#sort | max :seen --size 3')))
+
+            nodes = await core.nodes('test:guid#sort +:seen | sort :seen.duration')
+            self.eq(idens(nodes), [s2, s1, s3])
+
+            nodes = await core.nodes('test:guid#sort +:seen | sort --reverse :seen.duration')
+            self.eq(idens(nodes), [s3, s1, s2])
+
+            # strings order case insensitively
+            titles = ['0.1.0', '0.10.0', '0.2.0', '1!2.0.0', '1.0.0', '1.0.0-alpha',
+                      'apple', 'mango', 'not-a-version', 'Zebra']
+
+            nodes = await core.nodes('meta:story +:title | sort :title')
+            self.eq(titles, [n.get('title')[1] for n in nodes])
+
+            nodes = await core.nodes('meta:story +:title | sort --reverse :title')
+            self.eq(titles[::-1], [n.get('title')[1] for n in nodes])
+
+            # typed list elements order by their type
+            nodes = await core.nodes('meta:story +:title | sort (:title, 1)')
+            self.eq(titles, [n.get('title')[1] for n in nodes])
+
+            nodes = await core.nodes('meta:story +:title | sort --reverse (:title, 1)')
+            self.eq(titles[::-1], [n.get('title')[1] for n in nodes])
+
+            # versions order version-aware and versions their type cannot order trail
+            vers = ['0.1.0', '0.2.0', '0.10.0', '1.0.0-alpha', '1.0.0', '1!2.0.0']
+            novers = {'not-a-version', '2.0-BETA-weird~thing'}
+
+            nodes = await core.nodes('meta:story +:version | sort :version')
+            self.eq(vers, [n.get('version')[1] for n in nodes[:6]])
+            self.eq(novers, {n.get('version')[1] for n in nodes[6:]})
+
+            nodes = await core.nodes('meta:story +:version | sort --reverse :version')
+            self.eq(vers[::-1], [n.get('version')[1] for n in nodes[:6]])
+            self.eq(novers, {n.get('version')[1] for n in nodes[6:]})
+
+            nodes = await core.nodes('meta:story +:version | sort (:version, 1)')
+            self.eq(vers, [n.get('version')[1] for n in nodes[:6]])
+            self.eq(novers, {n.get('version')[1] for n in nodes[6:]})
+
+            nodes = await core.nodes('meta:story +:version | sort --reverse (:version, 1)')
+            self.eq(vers[::-1], [n.get('version')[1] for n in nodes[:6]])
+            self.eq(novers, {n.get('version')[1] for n in nodes[6:]})
+
+            # variable expressions and mixed types
+            nodes = await core.nodes('test:int=10 test:str=zebra $v=$node.value | sort $v')
+            self.eq([('test:int', 10), ('test:str', 'zebra')], [n.ndef for n in nodes])
+
+            nodes = await core.nodes('test:str=zebra test:int=10 $v=$node.value | sort --reverse $v')
+            self.eq([('test:str', 'zebra'), ('test:int', 10)], [n.ndef for n in nodes])
+
+            nodes = await core.nodes('test:guid#sort $t=:tick | sort $t')
+            self.eq(idens(nodes), [s2, s1, s5, s3, s4, s6])
+
+            # path variables survive the sort
+            msgs = await core.stormlist('test:guid#sort +:tick $foo=:tick | sort --reverse :tick | $lib.print($foo)')
+            self.stormHasNoWarnErr(msgs)
+            self.eq(['2017-01-01T00:00:00Z', '2016-01-01T00:00:00Z', '2016-01-01T00:00:00Z', '2015-01-01T00:00:00Z'],
+                    [m[1]['mesg'] for m in msgs if m[0] == 'print'])
+
+            # untyped lists order element by element and values which cannot be ordered trail
+            await core.nodes('[ inet:dns:a=(b.com, 1.2.3.4) inet:dns:a=(a.com, 5.6.7.8) inet:dns:a=(a.com, 1.2.3.4) ]')
+            dnsa = [('a.com', '1.2.3.4'), ('a.com', '5.6.7.8'), ('b.com', '1.2.3.4')]
+
+            def fqdnips(nodes):
+                return [(n.get('fqdn')[1], n.repr('ip')) for n in nodes]
+
+            nodes = await core.nodes('inet:dns:a | sort $node.value')
+            self.eq(dnsa, fqdnips(nodes))
+
+            nodes = await core.nodes('inet:dns:a | sort (:fqdn, :ip)')
+            self.eq(dnsa, fqdnips(nodes))
+
+            nodes = await core.nodes('inet:dns:a | sort --reverse (:fqdn, :ip)')
+            self.eq(dnsa[::-1], fqdnips(nodes))
+
+            # null list elements order after set values in both directions and typed
+            # ivals order by their min ascending and their max with --reverse
+            await core.nodes('''[
+                (inet:dns:a=(b.com, 1.2.3.4) :seen=(2020, 2021))
+                (inet:dns:a=(a.com, 5.6.7.8) :seen=(2019, 2023))
+                (inet:dns:a=(c.com, 1.2.3.4))
+            ]''')
+
+            nodes = await core.nodes('inet:dns:a | sort (:seen, :fqdn)')
+            self.eq([('a.com', '5.6.7.8'), ('b.com', '1.2.3.4'), ('a.com', '1.2.3.4'), ('c.com', '1.2.3.4')],
+                    fqdnips(nodes))
+
+            nodes = await core.nodes('inet:dns:a | sort --reverse (:seen, :fqdn)')
+            self.eq([('a.com', '5.6.7.8'), ('b.com', '1.2.3.4'), ('c.com', '1.2.3.4'), ('a.com', '1.2.3.4')],
+                    fqdnips(nodes))
+
+            # array props order their elements by type
+            await core.nodes('''[
+                (ou:org=(so1,) :names=(Charlie,))
+                (ou:org=(so2,) :names=(alpha, zulu))
+                (ou:org=(so3,) :names=(Bravo,))
+            ]''')
+
+            def names(nodes):
+                return [tuple(name[1] for name in n.get('names')) for n in nodes]
+
+            nodes = await core.nodes('ou:org=(so1,) ou:org=(so2,) ou:org=(so3,) | sort :names')
+            self.eq([('alpha', 'zulu'), ('Bravo',), ('Charlie',)], names(nodes))
+
+            nodes = await core.nodes('ou:org=(so1,) ou:org=(so2,) ou:org=(so3,) | sort --reverse :names')
+            self.eq([('Charlie',), ('Bravo',), ('alpha', 'zulu')], names(nodes))
+
+            lists = {
+                'l00': (2, 1),
+                'l01': (1, 2),
+                'l02': {'a': 1},
+                'l03': (1, 1),
+                'l04': (9, 10),
+                'l05': (9, 2),
+                'l06': (),
+                'l07': (5,),
+                'l08': (1, {'a': 1}),
+                'l09': (1, 'a'),
+                'l10': ('a', 1),
+                'l11': (1, None),
+                'l12': (None, 1),
+                'l13': (None, 2),
+            }
+            opts = {'vars': {'lists': lists}}
+            await core.nodes('for ($k, $v) in $lists { [ test:str=$k +#sortl ] }', opts=opts)
+
+            nodes = await core.nodes('test:str#sortl $k=$node.value $l=$lists.$k | sort $l', opts=opts)
+            self.eq(['l06', 'l03', 'l01', 'l09', 'l11', 'l00', 'l07', 'l05', 'l04', 'l10', 'l12', 'l13', 'l02', 'l08'],
+                    [n.ndef[1] for n in nodes])
+
+            nodes = await core.nodes('test:str#sortl $k=$node.value $l=$lists.$k | sort --reverse $l', opts=opts)
+            self.eq(['l10', 'l04', 'l05', 'l07', 'l00', 'l09', 'l01', 'l03', 'l11', 'l13', 'l12', 'l06', 'l02', 'l08'],
+                    [n.ndef[1] for n in nodes])
+
+            # min and max still read an untyped list as an interval
+            ivals = {'m0': (2010, 2020), 'm1': (2012, 2013), 'm2': (2011, 2030)}
+            opts = {'vars': {'ivals': ivals}}
+            await core.nodes('for ($k, $v) in $ivals { [ test:str=$k +#sortm ] }', opts=opts)
+
+            nodes = await core.nodes('test:str#sortm $k=$node.value $l=$ivals.$k | max $l', opts=opts)
+            self.eq(['m2'], [n.ndef[1] for n in nodes])
+
+            nodes = await core.nodes('test:str#sortm $k=$node.value $l=$ivals.$k | min $l', opts=opts)
+            self.eq(['m0'], [n.ndef[1] for n in nodes])
+
+            nodes = await core.nodes('test:str#sortm $k=$node.value $l=$ivals.$k | sort --reverse $l', opts=opts)
+            self.eq(['m1', 'm2', 'm0'], [n.ndef[1] for n in nodes])
+
+            # composite values of different model types are grouped by type name rather than compared
+            await core.nodes('''[
+                (inet:url="http://1.2.3.4/")
+                (inet:url="http://vertex.link/")
+                (inet:dns:answer=(sorta,) :record={[ inet:dns:a=(vertex.link, 1.2.3.4) ]})
+                (inet:dns:answer=(sortmx,) :record={[ inet:dns:mx=(woot.com, mx.woot.com) ]})
+            ]''')
+
+            ansa, ansmx = s_common.guid(('sorta',)), s_common.guid(('sortmx',))
+            polys = [('inet:url', 'http://vertex.link/'), ('inet:dns:answer', ansa),
+                     ('inet:dns:answer', ansmx), ('inet:url', 'http://1.2.3.4/')]
+
+            polyq = 'inet:url inet:dns:answer | if ($node.form = "inet:url") { $v = :host } else { $v = :record } | '
+
+            nodes = await core.nodes(polyq + 'sort $v')
+            self.eq(polys, [n.ndef for n in nodes])
+
+            nodes = await core.nodes(polyq + 'sort --reverse $v')
+            self.eq(polys[::-1], [n.ndef for n in nodes])
+
+            nodes = await core.nodes(polyq + 'min $v --size 4')
+            self.eq(polys, [n.ndef for n in nodes])
+
+            nodes = await core.nodes(polyq + 'max $v --size 4')
+            self.eq(polys[::-1], [n.ndef for n in nodes])
+
+            nodes = await core.nodes(polyq + 'max $v')
+            self.eq(polys[-1:], [n.ndef for n in nodes])
+
+            # scalar values order by value regardless of their type
+            await core.nodes('''[
+                (test:guid=(raw1,) :raw=5 +#sortraw)
+                (test:guid=(raw2,) :raw=foo +#sortraw)
+                (test:guid=(raw3,) :raw=(1) +#sortraw)
+            ]''')
+            raws = [s_common.guid((f'raw{i}',)) for i in (3, 1, 2)]
+
+            nodes = await core.nodes('test:guid#sortraw | sort :raw')
+            self.eq(raws, idens(nodes))
+
+            nodes = await core.nodes('test:guid#sortraw | sort --reverse :raw')
+            self.eq(raws[::-1], idens(nodes))
+
+            nodes = await core.nodes('test:guid#sortraw | sort $node.props.raw')
+            self.eq(raws, idens(nodes))
+
+            nodes = await core.nodes('test:guid#sortraw | min :raw')
+            self.eq(raws[:1], idens(nodes))
+
+            nodes = await core.nodes('test:guid#sortraw | max :raw')
+            self.eq(raws[-1:], idens(nodes))
+
+            nodes = await core.nodes('test:guid#sortraw | max :raw --size 3')
+            self.eq(raws[::-1], idens(nodes))
+
+            # typed and untyped numbers order against each other
+            await core.nodes('[ (inet:dns:a=(seen.com, 1.2.3.4) :seen=(2024, 2025)) (inet:dns:request=(sortreq,)) ]')
+            seens = ['inet:dns:request', 'inet:dns:a']
+
+            for othr in ('$lib.time.parse("2023", "%Y")', '(0)'):
+                seenq = ('inet:dns:a=(seen.com, 1.2.3.4) inet:dns:request=(sortreq,) | '
+                         f'if ($node.form = "inet:dns:a") {{ $v = :seen.min }} else {{ $v = {othr} }} | ')
+
+                nodes = await core.nodes(seenq + 'max $v')
+                self.eq(seens[-1:], [n.form.name for n in nodes])
+
+                nodes = await core.nodes(seenq + 'min $v')
+                self.eq(seens[:1], [n.form.name for n in nodes])
+
+                nodes = await core.nodes(seenq + 'sort $v')
+                self.eq(seens, [n.form.name for n in nodes])
+
+                nodes = await core.nodes(seenq + 'sort --reverse $v')
+                self.eq(seens[::-1], [n.form.name for n in nodes])
+
+            # values which still cannot be compared raise a StormRuntimeError
+            class NoCmp:
+
+                def __init__(self, name):
+                    self.name = name
+
+                def __lt__(self, othr):
+                    if {self.name, othr.name} == {'b', 'c'}:
+                        raise TypeError('newp')
+
+                    return self.name < othr.name
+
+                def __gt__(self, othr):
+                    return othr < self
+
+            nocmpq = 'test:guid=(s1,) test:guid=(s2,) test:guid=(s3,) | '
+
+            # the heap root is compared on insert, so it is never one of the incomparable values
+            for cmd, root in (('min', 'd'), ('max', 'a')):
+
+                # incomparable values met while filling the heap
+                keys = [NoCmp('b'), NoCmp('c'), NoCmp('a')]
+                with mock.patch('synapse.lib.storm._getMinMaxKey', side_effect=keys):
+                    with self.raises(s_exc.StormRuntimeError) as cm:
+                        await core.nodes(nocmpq + f'{cmd} :tick')
+                    self.eq(f'The {cmd} command received values which cannot be compared.', cm.exception.get('mesg'))
+
+                # incomparable values met only while ordering the heap
+                keys = [NoCmp(root), NoCmp('b'), NoCmp('c')]
+                with mock.patch('synapse.lib.storm._getMinMaxKey', side_effect=keys):
+                    with self.raises(s_exc.StormRuntimeError) as cm:
+                        await core.nodes(nocmpq + f'{cmd} :tick --size 3')
+                    self.eq(f'The {cmd} command received values which cannot be compared.', cm.exception.get('mesg'))
+
+            keys = [NoCmp('b'), NoCmp('c'), NoCmp('a')]
+            with mock.patch('synapse.lib.storm._getSortKey', side_effect=keys):
+                with self.raises(s_exc.StormRuntimeError) as cm:
+                    await core.nodes(nocmpq + 'sort :tick')
+                self.eq('The sort command received values which cannot be compared.', cm.exception.get('mesg'))
+
+            self.len(0, await core.nodes('test:guid#newp | sort :tick'))
+
+            with self.raises(s_exc.NoSuchProp):
+                await core.nodes('test:guid#sort | sort :newp')
+
+            # strict limit on inbound nodes, including nodes without a value
+            with mock.patch('synapse.lib.storm.SORT_SIZE_MAX', 6):
+                self.len(6, await core.nodes('test:guid#sort | sort :tick'))
+
+            with mock.patch('synapse.lib.storm.SORT_SIZE_MAX', 5):
+                msgs = await core.stormlist('test:guid#sort | sort :tick')
+                self.len(0, [m for m in msgs if m[0] == 'node'])
+                errs = [m[1] for m in msgs if m[0] == 'err']
+                self.eq('HitLimit', errs[0][0])
+                self.eq(5, errs[0][1]['limit'])
+                self.isin('limited to 5 nodes', errs[0][1]['mesg'])
+                self.isin('limit, max, or min', errs[0][1]['mesg'])
+
+            msgs = await core.stormlist('sort --help')
+            self.stormIsInPrint('Usage: sort [options] <valu>', msgs)
+            self.stormIsInPrint('Yield nodes in descending order.', msgs)
 
     async def test_scrape(self):
 
@@ -5843,13 +6224,14 @@ class StormTest(s_t_utils.SynTest):
 
                 # Pull from layr0 using a custom offset (skip first node)
                 strt = offs + 2
-                q = f'$lib.layer.get($layr0).addPush("tcp://root:secret@127.0.0.1:{port}/*/layer/{layr4}", offs={strt})'
-                await core.callStorm(q, opts=opts)
+                q = f'return($lib.layer.get($layr0).addPush("tcp://root:secret@127.0.0.1:{port}/*/layer/{layr4}", offs={strt}).iden)'
+                push4 = await core.callStorm(q, opts=opts)
                 await core.waitNexsOffs(offs + 19, timeout=3)
                 self.len(2, await core.nodes('entity:contact', opts={'view': view4}))
 
                 # Clean up
-                self.none(await core.callStorm('$lib.layer.get($layr0).delPush($layr4)', opts=opts))
+                self.none(await core.callStorm(f'$lib.layer.get($layr0).delPush({push4})', opts=opts))
+                self.len(1, core.getLayer(layr0).layrinfo['pushs'])
 
                 q = '$layer=$lib.layer.get($layr2) return ($layer)'
                 layrinfo = await core.callStorm(q, opts=opts)
@@ -5857,6 +6239,356 @@ class StormTest(s_t_utils.SynTest):
                 self.len(1, pulls)
                 pdef = list(pulls.values())[0]
                 self.lt(10, pdef.get('offs', 0))
+
+                async def waitPushOffs(iden, offs):
+                    '''Wait for a push/pull config to sync through the given offset.'''
+                    while core.layeroffs.get(iden, -1) < offs:
+                        await asyncio.sleep(0)
+
+                # disable the push and pull configs
+                pushs = core.getLayer(layr0).layrinfo['pushs']
+                pushiden = [p['iden'] for p in pushs.values() if p['url'].endswith(layr1)][0]
+                pulliden = list(core.getLayer(layr2).layrinfo['pulls'].keys())[0]
+
+                pushoffs = core.layeroffs.get(pushiden)
+                pulloffs = core.layeroffs.get(pulliden)
+                self.nn(pushoffs)
+                self.nn(pulloffs)
+
+                pushtask = core.activecoros[pushiden].get('task')
+                pulltask = core.activecoros[pulliden].get('task')
+
+                self.none(await core.modLayrPush(layr0, pushiden, {'enabled': False}))
+                self.none(await core.modLayrPull(layr2, pulliden, {'enabled': False}))
+
+                self.true(pushtask.done())
+                self.true(pulltask.done())
+                self.notin(pushiden, core.activecoros)
+                self.notin(pulliden, core.activecoros)
+
+                async def waitNoTask(name):
+                    '''Wait for the boss to drop the named task.'''
+                    while [t for t in core.boss.ps() if t.name == name]:
+                        await asyncio.sleep(0)
+
+                pushname = f'layer push: {layr0} {pushiden}'
+                pullname = f'layer pull: {layr2} {pulliden}'
+                await asyncio.wait_for(waitNoTask(pushname), timeout=5)
+                await asyncio.wait_for(waitNoTask(pullname), timeout=5)
+
+                tasks = await core.callStorm('$tasks = () for $t in $lib.task.list() { $tasks.append($t) } return($tasks)')
+                names = [t.get('name') for t in tasks]
+                self.notin(pushname, names)
+                self.notin(pullname, names)
+
+                ldef = await core.getLayerDef(layr0)
+                self.false(ldef['pushs'][pushiden]['enabled'])
+                self.false(core.layerdefs.get(layr0)['pushs'][pushiden]['enabled'])
+
+                ldef = await core.getLayerDef(layr2)
+                self.false(ldef['pulls'][pulliden]['enabled'])
+                self.false(core.layerdefs.get(layr2)['pulls'][pulliden]['enabled'])
+
+                # setting the unchanged value is a no-op
+                actv = len(core.activecoros)
+                self.none(await core.modLayrPush(layr0, pushiden, {'enabled': False}))
+                self.none(await core.modLayrPull(layr2, pulliden, {'enabled': False}))
+                self.eq(actv, len(core.activecoros))
+                self.notin(pushiden, core.activecoros)
+                self.notin(pulliden, core.activecoros)
+
+                # edits made while disabled are not synced and the offsets are retained
+                await core.nodes('[ entity:contact=* ]', opts={'view': view0})
+                editoffs = core.getLayer(layr0).getEditIndx()
+
+                await asyncio.sleep(0)
+                self.len(3, await core.nodes('entity:contact', opts={'view': view1}))
+                self.len(3, await core.nodes('entity:contact', opts={'view': view2}))
+                self.eq(pushoffs, core.layeroffs.get(pushiden))
+                self.eq(pulloffs, core.layeroffs.get(pulliden))
+
+                # re-enabling resumes from the retained offsets
+                self.none(await core.modLayrPush(layr0, pushiden, {'enabled': True}))
+                self.isin(pushiden, core.activecoros)
+                self.true(core.getLayer(layr0).layrinfo['pushs'][pushiden]['enabled'])
+
+                await asyncio.wait_for(waitPushOffs(pushiden, editoffs), timeout=5)
+                self.len(4, await core.nodes('entity:contact', opts={'view': view1}))
+                self.len(3, await core.nodes('entity:contact', opts={'view': view2}))
+
+                self.none(await core.modLayrPull(layr2, pulliden, {'enabled': True}))
+                self.isin(pulliden, core.activecoros)
+                self.true(core.getLayer(layr2).layrinfo['pulls'][pulliden]['enabled'])
+
+                await asyncio.wait_for(waitPushOffs(pulliden, core.getLayer(layr1).getEditIndx()), timeout=5)
+                self.len(4, await core.nodes('entity:contact', opts={'view': view2}))
+
+                tasks = await core.callStorm('$tasks = () for $t in $lib.task.list() { $tasks.append($t) } return($tasks)')
+                names = [t.get('name') for t in tasks]
+                self.isin(pushname, names)
+                self.isin(pullname, names)
+
+                with self.raises(s_exc.NoSuchLayer):
+                    await core.modLayrPush(s_common.guid(), pushiden, {'enabled': False})
+
+                with self.raises(s_exc.NoSuchLayer):
+                    await core.modLayrPull(s_common.guid(), pulliden, {'enabled': False})
+
+                with self.raises(s_exc.NoSuchIden):
+                    await core.modLayrPush(layr0, s_common.guid(), {'enabled': False})
+
+                with self.raises(s_exc.NoSuchIden):
+                    await core.modLayrPull(layr2, pushiden, {'enabled': False})
+
+                # the main layer has no pushs/pulls
+                with self.raises(s_exc.NoSuchIden):
+                    await core.modLayrPush(core.getView().layers[0].iden, pushiden, {'enabled': False})
+
+                with self.raises(s_exc.SchemaViolation):
+                    await core.modLayrPush(layr0, pushiden, {})
+
+                with self.raises(s_exc.SchemaViolation):
+                    await core.modLayrPull(layr2, pulliden, {'enabled': False, 'url': 'tcp://newp'})
+
+                with self.raises(s_exc.SchemaViolation):
+                    await core.modLayrPush(layr0, pushiden, {'enabled': 'false'})
+
+                with self.raises(s_exc.SchemaViolation):
+                    await core.modLayrPull(layr2, pulliden, {'enabled': 0})
+
+                self.true(core.getLayer(layr2).layrinfo['pulls'][pulliden]['enabled'])
+
+                # nexus handlers ignore missing layers and configs
+                self.none(await core._modLayrPush(s_common.guid(), pushiden, {'enabled': False}))
+                self.none(await core._modLayrPull(layr2, s_common.guid(), {'enabled': False}))
+                self.none(await core._modLayrPush(core.getView().layers[0].iden, pushiden, {'enabled': False}))
+                self.isin(pushiden, core.activecoros)
+                self.isin(pulliden, core.activecoros)
+
+                # Storm layer push and pull objects
+                opts['vars']['pushiden'] = pushiden
+                opts['vars']['pulliden'] = pulliden
+                pushdef = core.getLayer(layr0).layrinfo['pushs'][pushiden]
+
+                q = '''
+                    $retn = ({})
+                    for ($iden, $push) in $lib.layer.get($layr0).pushs {
+                        $retn.$iden = ({
+                            "iden": $push.iden,
+                            "url": $push.url,
+                            "soffs": $push.soffs,
+                            "offs": $push.offs,
+                            "enabled": $push.enabled,
+                            "creator": $push.creator,
+                            "created": $push.created,
+                        })
+                    }
+                    return($retn)
+                '''
+                retn = await core.callStorm(q, opts=opts)
+                self.eq(retn, {pushiden: {
+                    'iden': pushiden,
+                    'url': f'tcp://root:****@127.0.0.1:{port}/*/layer/{layr1}',
+                    'soffs': 0,
+                    'offs': core.layeroffs.get(pushiden),
+                    'enabled': True,
+                    'creator': core.auth.rootuser.iden,
+                    'created': pushdef['time'],
+                }})
+
+                self.eq(1, await core.callStorm('return($lib.len($lib.layer.get($layr0).pushs))', opts=opts))
+                self.eq(1, await core.callStorm('return($lib.len($lib.layer.get($layr2).pulls))', opts=opts))
+                self.eq(0, await core.callStorm('return($lib.len($lib.layer.get($layr1).pulls))', opts=opts))
+                self.true(await core.callStorm('if $lib.layer.get($layr2).pulls { return((true)) } return((false))', opts=opts))
+                self.false(await core.callStorm('if $lib.layer.get($layr1).pushs { return((true)) } return((false))', opts=opts))
+
+                url = await core.callStorm('return($lib.layer.get($layr2).pulls.$pulliden.url)', opts=opts)
+                self.eq(url, f'tcp://root:****@127.0.0.1:{port}/*/layer/{layr1}')
+
+                pdef = await core.callStorm('return($lib.layer.get($layr2).pulls.$pulliden)', opts=opts)
+                self.eq(pdef['iden'], pulliden)
+                self.eq(pdef['url'], url)
+                self.true(pdef['enabled'])
+                self.eq(pdef['offs'], core.layeroffs.get(pulliden))
+
+                pulls = await core.callStorm('return($lib.layer.get($layr2).pulls)', opts=opts)
+                self.eq(pulls, {pulliden: pdef})
+
+                msgs = await core.stormlist('$lib.print($lib.layer.get($layr2).pulls.$pulliden)', opts=opts)
+                self.stormIsInPrint(f'layer:pull: {pulliden} (tcp://root:****@127.0.0.1', msgs)
+
+                msgs = await core.stormlist('$lib.print($lib.layer.get($layr0).pushs)', opts=opts)
+                self.stormIsInPrint(f"layer:pushs: {{'{pushiden}': {{", msgs)
+                self.stormNotInPrint('secret', msgs)
+
+                q = '''
+                    $layer = $lib.layer.get($layr0)
+                    $set = $lib.set()
+                    $set.add($layer.pushs, $layer.pushs, $layer.pushs.$pushiden, $layer.pushs.$pushiden)
+                    return($lib.len($set))
+                '''
+                self.eq(2, await core.callStorm(q, opts=opts))
+
+                with self.raises(s_exc.NoSuchIden):
+                    await core.callStorm('$newp = $lib.guid() return($lib.layer.get($layr0).pushs.$newp)', opts=opts)
+
+                with self.raises(s_exc.NoSuchIden):
+                    await core.callStorm('return($lib.layer.get($layr2).pulls.$pushiden)', opts=opts)
+
+                # a layer with no pull configs
+                with self.raises(s_exc.NoSuchIden):
+                    await core.callStorm('$newp = $lib.guid() return($lib.layer.get($layr0).pulls.$newp)', opts=opts)
+
+                # the enabled column defaults to true
+                msgs = await core.stormlist('layer.push.list $layr0', opts=opts)
+                self.stormIsInPrint('enabled', msgs)
+                line = [m[1]['mesg'] for m in msgs if m[0] == 'print' and m[1]['mesg'].strip().startswith(pushiden)][0]
+                self.isin(' true ', line)
+
+                # disable and enable from Storm
+                await core.callStorm('$lib.layer.get($layr2).pulls.$pulliden.enabled = (false)', opts=opts)
+                self.notin(pulliden, core.activecoros)
+                self.false(core.getLayer(layr2).layrinfo['pulls'][pulliden]['enabled'])
+                self.false(await core.callStorm('return($lib.layer.get($layr2).pulls.$pulliden.enabled)', opts=opts))
+
+                msgs = await core.stormlist('layer.pull.list $layr2', opts=opts)
+                line = [m[1]['mesg'] for m in msgs if m[0] == 'print' and m[1]['mesg'].strip().startswith(pulliden)][0]
+                self.isin(' false ', line)
+
+                await core.callStorm('$lib.layer.get($layr2).pulls.$pulliden.enabled = (true)', opts=opts)
+                self.isin(pulliden, core.activecoros)
+                self.true(core.getLayer(layr2).layrinfo['pulls'][pulliden]['enabled'])
+
+                msgs = await core.stormlist('layer.pull.list $layr2', opts=opts)
+                line = [m[1]['mesg'] for m in msgs if m[0] == 'print' and m[1]['mesg'].strip().startswith(pulliden)][0]
+                self.isin(' true ', line)
+
+                q = '''
+                    $push = $lib.layer.get($layr0).pushs.$pushiden
+                    $push.enabled = (false)
+                    $retn = ($push.enabled,)
+                    $push.enabled = (true)
+                    $retn.append($push.enabled)
+                    return($retn)
+                '''
+                self.eq((False, True), await core.callStorm(q, opts=opts))
+                self.isin(pushiden, core.activecoros)
+
+                # readonly runtimes may read but not set enabled
+                roopts = {'readonly': True, 'vars': opts['vars']}
+                self.true(await core.callStorm('return($lib.layer.get($layr0).pushs.$pushiden.enabled)', opts=roopts))
+                with self.raises(s_exc.IsReadOnly):
+                    await core.callStorm('$lib.layer.get($layr0).pushs.$pushiden.enabled = (false)', opts=roopts)
+
+                self.isin(pushiden, core.activecoros)
+
+                # non-admin users may read but not set enabled
+                vopts = {'vars': opts['vars']}
+                async with core.getLocalProxy(user='visi') as asvisi:
+                    self.true(await asvisi.callStorm('return($lib.layer.get($layr2).pulls.$pulliden.enabled)', opts=vopts))
+                    with self.raises(s_exc.AuthDeny):
+                        await asvisi.callStorm('$lib.layer.get($layr2).pulls.$pulliden.enabled = (false)', opts=vopts)
+
+                    with self.raises(s_exc.AuthDeny):
+                        await asvisi.callStorm('$lib.layer.get($layr0).pushs.$pushiden.enabled = (false)', opts=vopts)
+
+                self.isin(pushiden, core.activecoros)
+                self.isin(pulliden, core.activecoros)
+
+                # layer admins need telepath.open to enable but not to disable
+                lowuser = await core.auth.addUser('lowuser')
+                await lowuser.addRule((True, ('view', 'read')), gateiden=view2)
+                await lowuser.setAdmin(True, gateiden=layr2)
+
+                async with core.getLocalProxy(user='lowuser') as aslow:
+                    await aslow.callStorm('$lib.layer.get($layr2).pulls.$pulliden.enabled = (false)', opts=vopts)
+                    self.notin(pulliden, core.activecoros)
+
+                    with self.raises(s_exc.AuthDeny):
+                        await aslow.callStorm('$lib.layer.get($layr2).pulls.$pulliden.enabled = (true)', opts=vopts)
+
+                    self.notin(pulliden, core.activecoros)
+                    self.false(core.getLayer(layr2).layrinfo['pulls'][pulliden]['enabled'])
+
+                    await lowuser.addRule((True, ('telepath', 'open')))
+                    await aslow.callStorm('$lib.layer.get($layr2).pulls.$pulliden.enabled = (true)', opts=vopts)
+                    self.isin(pulliden, core.activecoros)
+                    self.true(core.getLayer(layr2).layrinfo['pulls'][pulliden]['enabled'])
+
+                # configs added disabled are registered but not started
+                url = f'tcp://root:secret@127.0.0.1:{port}/*/layer/{layr0}'
+                dpush = s_common.guid()
+                dpull = s_common.guid()
+                dispush = {'iden': dpush, 'url': url, 'user': core.auth.rootuser.iden,
+                           'time': s_common.now(), 'offs': 0, 'soffs': 0, 'enabled': False}
+                dispull = {'iden': dpull, 'url': url, 'user': core.auth.rootuser.iden,
+                           'time': s_common.now(), 'offs': 7, 'enabled': False}
+
+                actv = len(core.activecoros)
+                self.none(await core.addLayrPush(layr4, dispush))
+                self.none(await core.addLayrPull(layr4, dispull))
+                self.eq(actv, len(core.activecoros))
+                self.notin(dpush, core.activecoros)
+                self.notin(dpull, core.activecoros)
+
+                ldef = await core.getLayerDef(layr4)
+                self.false(ldef['pushs'][dpush]['enabled'])
+                self.false(ldef['pulls'][dpull]['enabled'])
+
+                # soffs falls back to the configured offs when the config lacks one
+                pdef = await core.callStorm('return($lib.layer.get($layr4).pulls.$dpull)',
+                                            opts={'vars': {'layr4': layr4, 'dpull': dpull}})
+                self.eq(7, pdef['soffs'])
+                self.eq(-1, pdef['offs'])
+                self.false(pdef['enabled'])
+
+                # an unsynced config reports offset 0 from get() and -1 elsewhere
+                q = '''
+                    $layr = $lib.layer.get($layr4)
+                    $pull = $layr.pulls.$dpull
+                    return(($layr.get(pulls).$dpull.offs, $pull.offs, $pull.soffs))
+                '''
+                self.eq((0, -1, 7), await core.callStorm(q, opts={'vars': {'layr4': layr4, 'dpull': dpull}}))
+
+                ldef = await core.callStorm('return($lib.layer.get($layr4))', opts={'vars': {'layr4': layr4}})
+                self.eq(-1, ldef['pulls'][dpull]['offs'])
+                self.eq(-1, ldef['pushs'][dpush]['offs'])
+                self.eq(7, ldef['pulls'][dpull]['soffs'])
+                self.eq(0, ldef['pushs'][dpush]['soffs'])
+                self.false(ldef['pulls'][dpull]['enabled'])
+
+                # configs stored without offs report a soffs of 0
+                npush = s_common.guid()
+                npull = s_common.guid()
+                nooffs = {'url': url, 'user': core.auth.rootuser.iden, 'time': s_common.now(), 'enabled': False}
+                self.none(await core.addLayrPush(layr4, {**nooffs, 'iden': npush}))
+                self.none(await core.addLayrPull(layr4, {**nooffs, 'iden': npull}))
+
+                nopts = {'vars': {'layr4': layr4, 'npush': npush, 'npull': npull}}
+                q = '$layr = $lib.layer.get($layr4) return(($layr.pushs.$npush.soffs, $layr.pulls.$npull.soffs))'
+                self.eq((0, 0), await core.callStorm(q, opts=nopts))
+
+                pdef = await core.callStorm('return($lib.layer.get($layr4).pushs.$npush)', opts=nopts)
+                self.eq(0, pdef['soffs'])
+
+                msgs = await core.stormlist('layer.push.list $layr4', opts={'vars': {'layr4': layr4}})
+                self.stormHasNoWarnErr(msgs)
+                self.stormIsInPrint(npush, msgs)
+
+                msgs = await core.stormlist('layer.pull.list $layr4', opts={'vars': {'layr4': layr4}})
+                self.stormHasNoWarnErr(msgs)
+                self.stormIsInPrint(npull, msgs)
+                self.stormIsInPrint(' 7 0 false tcp://', msgs, whitespace=False)
+                self.stormIsInPrint(' 0 0 false tcp://', msgs, whitespace=False)
+
+                with self.raises(s_exc.SchemaViolation):
+                    await core.addLayrPush(layr4, {**nooffs, 'iden': s_common.guid(), 'soffs': 1.5})
+
+                with self.raises(s_exc.SchemaViolation):
+                    await core.addLayrPush(layr4, {**nooffs, 'iden': s_common.guid(), 'time': 1.5})
+
+                with self.raises(s_exc.SchemaViolation):
+                    await core.addLayrPush(layr4, {**nooffs, 'iden': s_common.guid(), 'offs': 1.5})
 
                 # remove and ensure no replay on restart
                 await core.nodes('entity:contact | delnode', opts={'view': view2})
@@ -5876,6 +6608,28 @@ class StormTest(s_t_utils.SynTest):
                 # confirm we dont replay and get the old one back...
                 self.len(3, await core.nodes('entity:contact', opts={'view': view2}))
 
+                # disabled configs stay registered but do not start after a restart
+                self.notin(dpush, core.activecoros)
+                self.notin(dpull, core.activecoros)
+
+                ldef = await core.getLayerDef(layr4)
+                self.false(ldef['pushs'][dpush]['enabled'])
+                self.false(ldef['pulls'][dpull]['enabled'])
+
+                names = [t.name for t in core.boss.ps()]
+                self.notin(f'layer push: {layr4} {dpush}', names)
+                self.notin(f'layer pull: {layr4} {dpull}', names)
+
+                # an item for a deleted config raises NoSuchIden
+                q = '''
+                    $layer = $lib.layer.get($layr4)
+                    $push = $layer.pushs.$dpush
+                    $layer.delPush($dpush)
+                    return($push.enabled)
+                '''
+                with self.raises(s_exc.NoSuchIden):
+                    await core.callStorm(q, opts={'vars': {'layr4': layr4, 'dpush': dpush}})
+
                 actv = len(core.activecoros)
                 # remove all pushes / pulls
                 await core.callStorm('''
@@ -5890,7 +6644,7 @@ class StormTest(s_t_utils.SynTest):
                         }
                     }
                 ''')
-                self.eq(actv - 3, len(core.activecoros))
+                self.eq(actv - 2, len(core.activecoros))
                 tasks = await core.callStorm('$tasks = () for $t in $lib.task.list() { $tasks.append($t) } return($tasks)')
                 self.len(0, [t for t in tasks if t.get('name').startswith('layer pull:')])
                 self.len(0, [t for t in tasks if t.get('name').startswith('layer push:')])
@@ -5919,6 +6673,46 @@ class StormTest(s_t_utils.SynTest):
 
                 msgs = await core.stormlist('layer.pull.list $layr2', opts=opts)
                 self.stormIsInPrint('tcp://root:****@127.0.0.1', msgs)
+
+                # never toggled configs report enabled and soffs in their values
+                pushiden = await core.callStorm('for ($iden, $pdef) in $lib.layer.get($layr0).get(pushs) { return($iden) }', opts=opts)
+                pulliden = await core.callStorm('for ($iden, $pdef) in $lib.layer.get($layr2).get(pulls) { return($iden) }', opts=opts)
+                opts['vars']['pushiden'] = pushiden
+                opts['vars']['pulliden'] = pulliden
+                self.notin('enabled', core.getLayer(layr0).layrinfo['pushs'][pushiden])
+                self.notin('enabled', core.getLayer(layr2).layrinfo['pulls'][pulliden])
+
+                pdef = await core.callStorm('return($lib.layer.get($layr0).pushs.$pushiden)', opts=opts)
+                self.true(pdef['enabled'])
+                self.eq(0, pdef['soffs'])
+
+                pdef = await core.callStorm('return($lib.layer.get($layr2).pulls.$pulliden)', opts=opts)
+                self.true(pdef['enabled'])
+                self.eq(0, pdef['soffs'])
+
+                pushs = await core.callStorm('$layer = $lib.layer.get($layr0) return($layer.pushs)', opts=opts)
+                self.true(pushs[pushiden]['enabled'])
+                self.eq(0, pushs[pushiden]['soffs'])
+
+                pulls = await core.callStorm('$layer = $lib.layer.get($layr2) return($layer.pulls)', opts=opts)
+                self.true(pulls[pulliden]['enabled'])
+                self.eq(0, pulls[pulliden]['soffs'])
+
+                pushs = await core.callStorm('return($lib.layer.get($layr0).get(pushs))', opts=opts)
+                self.true(pushs[pushiden]['enabled'])
+                self.eq(0, pushs[pushiden]['soffs'])
+
+                pulls = await core.callStorm('return($lib.layer.get($layr2).get(pulls))', opts=opts)
+                self.true(pulls[pulliden]['enabled'])
+                self.eq(0, pulls[pulliden]['soffs'])
+
+                ldef = await core.callStorm('return($lib.layer.get($layr0))', opts=opts)
+                self.true(ldef['pushs'][pushiden]['enabled'])
+                self.eq(0, ldef['pushs'][pushiden]['soffs'])
+
+                ldef = await core.callStorm('return($lib.layer.get($layr2))', opts=opts)
+                self.true(ldef['pulls'][pulliden]['enabled'])
+                self.eq(0, ldef['pulls'][pulliden]['soffs'])
 
                 pidn = await core.callStorm('for ($iden, $pdef) in $lib.layer.get($layr0).get(pushs) { return($iden) }', opts=opts)
                 msgs = await core.stormlist(f'layer.push.del $layr0 {pidn}', opts=opts)
@@ -5964,7 +6758,7 @@ class StormTest(s_t_utils.SynTest):
                 tasks = await core.callStorm('$tasks = () for $t in $lib.task.list() { $tasks.append($t) } return($tasks)')
                 self.len(1, [t for t in tasks if t.get('name').startswith('layer pull:')])
                 self.len(1, [t for t in tasks if t.get('name').startswith('layer push:')])
-                self.eq(actv - 1, len(core.activecoros))
+                self.eq(actv, len(core.activecoros))
 
                 pushpulls = set()
                 for ldef in await core.getLayerDefs():
@@ -5977,7 +6771,11 @@ class StormTest(s_t_utils.SynTest):
                 await core.callStorm('$lib.view.del($view1)', opts=opts)
                 await core.callStorm('$lib.view.del($view2)', opts=opts)
                 await core.callStorm('$lib.view.del($view3)', opts=opts)
-                await core.callStorm('$lib.layer.del($layr0)', opts=opts)
+                # a container for a deleted layer raises NoSuchLayer
+                with self.raises(s_exc.NoSuchLayer):
+                    await core.callStorm('$pushs = $lib.layer.get($layr0).pushs $lib.layer.del($layr0) for $push in $pushs {}', opts=opts)
+
+                self.none(core.getLayer(layr0))
                 await core.callStorm('$lib.layer.del($layr1)', opts=opts)
                 await core.callStorm('$lib.layer.del($layr2)', opts=opts)
                 await core.callStorm('$lib.layer.del($layr3)', opts=opts)
@@ -5989,7 +6787,7 @@ class StormTest(s_t_utils.SynTest):
                 tasks = await core.callStorm('$tasks = () for $t in $lib.task.list() { $tasks.append($t) } return($tasks)')
                 self.len(0, [t for t in tasks if t.get('name').startswith('layer pull:')])
                 self.len(0, [t for t in tasks if t.get('name').startswith('layer push:')])
-                self.eq(actv - 3, len(core.activecoros))
+                self.eq(actv - 2, len(core.activecoros))
 
                 with self.raises(s_exc.SchemaViolation):
                     await core.addLayrPush('newp', {})

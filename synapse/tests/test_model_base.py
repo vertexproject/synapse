@@ -47,6 +47,10 @@ class BaseTest(s_t_utils.SynTest):
     async def test_model_base_note(self):
 
         async with self.getTestCore() as core:
+            display = core.model.type('meta:note').info.get('display')
+            self.eq(['created', 'creator:name', 'text', 'type'],
+                    [col['opts']['name'] for col in display['columns']])
+
             nodes = await core.nodes('[ inet:fqdn=vertex.link inet:fqdn=woot.com ] | note.add --type hehe.haha "foo bar baz"')
             self.len(2, nodes)
             self.len(1, await core.nodes('meta:note'))

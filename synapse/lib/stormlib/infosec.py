@@ -386,16 +386,67 @@ class MitreAttackFlowLib(s_stormtypes.Lib):
                   'args': (
                       {'name': 'flow', 'type': 'any', 'desc': 'The JSON data to ingest.'},
                   ),
-                  'returns': {'type': ['node', 'null'], 'desc': 'The it:mitre:attack:flow node representing the ingested attack flow diagram.'}}},
+                  'returns': {'type': ['node', 'null'], 'desc': 'The plan:procedure node representing the ingested attack flow diagram.'}}},
 
     )
     _storm_query = '''
+        function _genStep(proc, obj) {
+            $title = $obj.name
+            $desc = $obj.description
+
+            if ($obj.type = "attack-condition") {
+                $title = $obj.description
+                $desc = (null)
+            } elif ($obj.type = "attack-operator") {
+                $title = $obj.operator
+            }
+
+            [ plan:procedure:step ?= ({
+                "procedure": $proc,
+                "id": $obj.id,
+                "$try": true,
+                "$props": {"title": $title, "desc": $desc},
+            }) ]
+
+            if $obj.technique_id {
+                [ +(uses)> { yield $lib.lift.byPropAlts(meta:technique:id, $obj.technique_id) } ]
+            }
+
+            return()
+        }
+
+        function _linkSteps(proc, obj) {
+            $step = {plan:procedure:step=({"procedure": $proc, "id": $obj.id})}
+
+            $refs = ([
+                [$obj.effect_refs, null],
+                [$obj.on_true_refs, true],
+                [$obj.on_false_refs, false],
+            ])
+
+            for ($ids, $cond) in $refs {
+                if (not $ids) { continue }
+
+                for $id in $ids {
+                    $next = {plan:procedure:step=({"procedure": $proc, "id": $id})}
+                    if (not $next) { continue }
+
+                    $ctor = ({"procedure": $proc, "next": $next})
+                    if ($cond != null) {
+                        $ctor.condition = $cond
+                    }
+
+                    $link = {[ plan:procedure:link = $ctor ]}
+                    yield $step [ :links += $link ]
+                }
+            }
+
+            fini { return() }
+        }
+
         function ingest(flow) {
             // norm (validate, flatten, and sort)
             $flow = $lib.infosec.mitre.attack.flow.norm($flow)
-
-            // Use the normed flow to generate the guid
-            $guid = $lib.guid($flow)
 
             $objs_byid = ({})
             $objs_bytype = ({})
@@ -412,33 +463,59 @@ class MitreAttackFlowLib(s_stormtypes.Lib):
             }
 
             $attack_flow = $objs_bytype."attack-flow".0
+            $contact = (null)
             $created_by = $objs_byid.($attack_flow.created_by_ref)
-
-            ($ok, $name) = $lib.trycast(base:name, $created_by.name)
-            if (not $ok) {
-                $lib.warn(`Error casting contact name to base:name: {$created_by.name}`)
-                return()
+            if $created_by {
+                $contact = {[ entity:contact ?= ({
+                    "id": $created_by.id,
+                    "type": "mitre.attackflow",
+                    "$try": true,
+                    "$props": {
+                        "name": $created_by.name,
+                        "email": $created_by.contact_information,
+                    },
+                }) ]}
             }
 
-            ($ok, $contact_information) = $lib.trycast(inet:email, $created_by.contact_information)
-            if (not $ok) {
-                $lib.warn(`Error casting contact information to inet:email: {$created_by.contact_information}`)
-                return()
+            $system = {[ plan:system = ({
+                "name": "mitre att&ck flow",
+                "$props": {"url": "https://center-for-threat-informed-defense.github.io/attack-flow/"},
+            }) ]}
+
+            $proc = {[ plan:procedure = ({
+                "system": $system,
+                "id": $attack_flow.id,
+                "$try": true,
+                "$props": {
+                    "title": $attack_flow.name,
+                    "desc": $attack_flow.description,
+                    "created": $attack_flow.created,
+                    "creator": $contact,
+                },
+            })
+                :updated*max ?= $attack_flow.modified
+            ]}
+
+            $proc.data.set("mitre:attack:flow", $flow)
+
+            $steptypes = (["attack-action", "attack-condition", "attack-operator"])
+
+            for $obj in $flow.objects {
+                if ($obj.type in $steptypes) {
+                    $_genStep($proc, $obj)
+                }
             }
 
-            [ it:mitre:attack:flow = $guid
-                :name ?= $attack_flow.name
-                :data = $flow
-                :created ?= $attack_flow.created
-                :updated ?= $attack_flow.modified
-                :author:user ?= $lib.auth.users.get().iden
-                :author:contact = {[ entity:contact = (attack-flow, $name, $contact_information)
-                                        :name = $name
-                                        :email = $contact_information
-                                    ]}
-            ]
+            for $obj in $flow.objects {
+                if ($obj.type in $steptypes) {
+                    $_linkSteps($proc, $obj)
+                }
+            }
 
-            return($node)
+            $first = {plan:procedure:step=({"procedure": $proc, "id": $attack_flow.start_refs.0})}
+            yield $proc [ :firststep ?= $first ]
+
+            return($proc)
         }
     '''
     _validator = None

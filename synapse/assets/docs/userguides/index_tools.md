@@ -28,6 +28,8 @@
 - [service.snapshot](syn_tools_service_snapshot.md)
 - [storm](syn_tools_storm.md)
 - [storm.pkg.gen](syn_tools_storm_pkg_gen.md)
+- [storm.pkg.pull](syn_tools_storm_pkg_pull.md)
+- [storm.pkg.load](syn_tools_storm_pkg_load.md)
 - [storm.pkg.doc](syn_tools_storm_pkg_docs.md)
 - [storm.lint](syn_tools_storm_lint.md)
 - [utils.easycert](syn_tools_utils_easycert.md)

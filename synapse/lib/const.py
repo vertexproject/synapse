@@ -84,3 +84,6 @@ BOOT_PHASE_STORAGE = 2
 BOOT_PHASE_NEXUS = 3
 BOOT_PHASE_RUNTIME = 4
 BOOT_PHASE_NETWORK = 5
+
+# The base URL of the Vertex Hub.
+VERTEX_HUB_URL = 'https://hub.vertex.link'

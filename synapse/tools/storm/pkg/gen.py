@@ -24,6 +24,8 @@ import synapse.lib.version as s_version
 import synapse.lib.crypto.rsa as s_rsa
 import synapse.lib.crypto.tinfoil as s_tinfoil
 
+import synapse.tools.storm.pkg._utils as s_utils
+
 logger = logging.getLogger(__name__)
 
 wflownamere = regex.compile(r'^([\w-]+)\.yaml$')
@@ -438,26 +440,8 @@ async def pushPkgFiles(outp, core, pkgdef, protopath):
             outp.printf(f'WARNING: No local file for {path}; not uploaded.')
             continue
 
-        # the files are content addressed, so an existing upload needs no repeat
-        if await core.callStorm('return($lib.axon.has($sha256))', opts={'vars': {'sha256': sha256}}):
-            outp.printf(f'Skipping existing file: {fullpath} ({sha256})')
-            continue
-
-        outp.printf(f'Uploading file: {fullpath} ({sha256})')
-
-        async with await core.getAxonUpload() as upfd:
-
-            with open(fullpath, 'rb') as fd:
-                while (byts := fd.read(s_const.mebibyte)):
-                    await upfd.write(byts)
-
-            size, gotbyts = await upfd.save()
-
-        # the file changed between being hashed and being uploaded, so the package
-        # definition we are about to push does not match what the Axon now holds
-        if (gotsha256 := s_common.ehex(gotbyts)) != sha256:
-            mesg = f'Package file {fullpath} uploaded as {gotsha256}, expected {sha256}.'
-            raise s_exc.BadPkgDef(mesg=mesg, sha256=sha256, gotsha256=gotsha256)
+        # a file which changed since it was hashed fails the upload sha256 check
+        await s_utils.uploadPkgFile(outp, core, fullpath, sha256, lambda: open(fullpath, 'rb'))
 
 async def pushStormPkg(outp, core, pkgdef, protopath, verify=False):
     '''

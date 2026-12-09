@@ -1418,14 +1418,17 @@ class SynTest(unittest.IsolatedAsyncioTestCase):
             for _ in range(_SYNDEV_TASK_BG_ITER):
                 await asyncio.sleep(0)
         all_tasks = asyncio.all_tasks()
+        # the call graphs show where a stuck task is waiting
         for task in s_coro.bgtasks:
-            logger.warning(f'Unfinished Synapse background task, this may indicate unclosed resources: {task}')
+            graph = asyncio.format_call_graph(task)
+            logger.warning(f'Unfinished Synapse background task, this may indicate unclosed resources: {task}\n{graph}')
             if task in all_tasks:
                 all_tasks.remove(task)
         for task in all_tasks:
             if getattr(task.get_coro(), '__name__', '') == '_syn_task_check':
                 continue
-            logger.warning(f'Unfinished asyncio task, this may indicate unclosed resources: {task}')
+            graph = asyncio.format_call_graph(task)
+            logger.warning(f'Unfinished asyncio task, this may indicate unclosed resources: {task}\n{graph}')
 
     def setUp(self):
         '''

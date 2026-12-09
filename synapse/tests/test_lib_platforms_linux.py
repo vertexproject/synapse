@@ -1,9 +1,14 @@
+import io
+import os
 import pathlib
+
+from unittest import mock
 
 import synapse.exc as s_exc
 
 import synapse.tests.utils as s_t_utils
 import synapse.lib.thisplat as s_thisplat
+import synapse.lib.platforms.linux as s_linux
 
 class LinuxTest(s_t_utils.SynTest):
     def test_mlocking(self):
@@ -53,6 +58,43 @@ class LinuxTest(s_t_utils.SynTest):
             s_thisplat.munlock(0xFF, 16)
         # Cannot allocate memory to unlock
         self.eq(cm.exception.errno, 12)
+
+    def test_totalmem(self):
+
+        v1fp = '/sys/fs/cgroup/memory/memory.limit_in_bytes'
+        v2fp = '/sys/fs/cgroup/memory.max'
+        infofp = '/proc/meminfo'
+
+        pagesize = os.sysconf('SC_PAGESIZE')
+        nolimit = ((2 ** 63 - 1) // pagesize) * pagesize
+
+        meminfo = 'MemTotal:       16000000 kB\nMemFree:         1000000 kB\nMemAvailable:    8000000 kB\n'
+
+        def getTotal(files):
+
+            def isfile(fp):
+                return fp in files
+
+            def fopen(fp, *args, **kwargs):
+                return io.StringIO(files[fp])
+
+            with mock.patch('os.path.isfile', isfile), mock.patch('builtins.open', fopen):
+                return s_linux.getTotalMemory()
+
+        # cgroup v1 limit
+        self.eq(1073741824, getTotal({v1fp: '1073741824\n', v2fp: 'max\n', infofp: meminfo}))
+
+        # cgroup v1 "no limit" value falls through to the cgroup v2 limit
+        self.eq(2147483648, getTotal({v1fp: f'{nolimit}\n', v2fp: '2147483648\n', infofp: meminfo}))
+
+        with mock.patch.object(s_linux, 'meminfo_total_fallback_log', False):
+
+            # no cgroup limit reports MemTotal, not MemAvailable
+            self.eq(16000000 * 1024, getTotal({v1fp: f'{nolimit}\n', v2fp: 'max\n', infofp: meminfo}))
+            self.true(s_linux.meminfo_total_fallback_log)
+
+            # fallback log has already fired
+            self.eq(16000000 * 1024, getTotal({infofp: meminfo}))
 
     def test_sysctls(self):
         self.thisHostMust(hassysctls=True)

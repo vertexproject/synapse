@@ -11,6 +11,7 @@ import synapse.common as s_common
 
 import synapse.lib.base as s_base
 import synapse.lib.cell as s_cell
+import synapse.lib.coro as s_coro
 import synapse.lib.output as s_output
 import synapse.lib.certdir as s_certdir
 import synapse.lib.stormsvc as s_stormsvc
@@ -280,6 +281,34 @@ class TestUtils(s_t_utils.SynTest):
         msgs = stream.jsonlines()
         self.len(1, msgs)
         self.eq(msgs[0]['message'], 'Test Message')
+
+    async def test_syntest_task_check(self):
+
+        async def stuck():
+            await asyncio.Event().wait()
+
+        async def stuckbg():
+            await asyncio.Event().wait()
+
+        task = asyncio.create_task(stuck())
+        bgtask = s_coro.create_task(stuckbg())
+        await asyncio.sleep(0)
+
+        try:
+            # stream.expect() would log to this same logger and loop on a miss
+            with self.getLoggerStream('synapse.tests.utils') as stream:
+                await self._syn_task_check()
+
+            text = stream.getvalue()
+            self.isin('Unfinished asyncio task', text)
+            self.isin('Unfinished Synapse background task', text)
+            self.isin('in async Event.wait()', text)
+            self.isin('in async TestUtils.test_syntest_task_check.<locals>.stuck()', text)
+            self.isin('in async TestUtils.test_syntest_task_check.<locals>.stuckbg()', text)
+
+        finally:
+            task.cancel()
+            bgtask.cancel()
 
     def test_syntest_envars(self):
         os.environ['foo'] = '1'

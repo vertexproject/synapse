@@ -26,6 +26,38 @@ class CmdTest(s_test.SynTest):
         self.eq(2, cm.exception.get('exitcode'))
         outp.expect("invalid int value: 'haha'")
 
+    def test_lib_cmd_wrapsynerr(self):
+
+        synerr = s_exc.BadArg(mesg='newp')
+
+        with self.raises(s_exc.BadArg) as cm:
+            with s_cmd.wrapSynErr():
+                raise synerr
+
+        self.true(cm.exception is synerr)
+
+        # any other Exception is raised as a SynErr named by its type and text
+        for (exc, mesg) in ((ValueError('newp'), 'ValueError: newp'), (EOFError(), 'EOFError')):
+
+            with self.raises(s_exc.SynErr) as cm:
+                with s_cmd.wrapSynErr():
+                    raise exc
+
+            self.eq(s_exc.SynErr, type(cm.exception))
+            self.eq(mesg, cm.exception.get('mesg'))
+            self.true(cm.exception.__cause__ is exc)
+
+        # ...but not a BaseException which is not an Exception
+        with self.raises(asyncio.CancelledError):
+            with s_cmd.wrapSynErr():
+                raise asyncio.CancelledError()
+
+        # a block which raises nothing is untouched
+        with s_cmd.wrapSynErr():
+            valu = 10
+
+        self.eq(10, valu)
+
     async def runTool(self, *argv):
         # exitmain is only reachable from a real process entry point, so drive the
         # tool as a subprocess to observe the exit code a shell would see.

@@ -38,6 +38,10 @@ class CryptoModelTest(s_t_utils.SynTest):
     async def test_model_crypto_keys(self):
 
         async with self.getTestCore() as core:
+            display = core.model.type('crypto:key:rsa').info.get('display')
+            self.eq(['bits', 'public:exponent', 'public:modulus'],
+                    [col['opts']['name'] for col in display['columns']])
+
             opts = {
                 'vars': {
                     'sha1': TEST_SHA1,
@@ -774,6 +778,14 @@ class CryptoModelTest(s_t_utils.SynTest):
     async def test_model_x509(self):
 
         async with self.getTestCore() as core:
+
+            cols = {
+                'crypto:x509:cert': ['sha1', 'issuer', 'subject', 'validity:notbefore', 'validity:notafter'],
+                'crypto:x509:signedfile': ['cert::sha1', 'cert::subject', 'file::sha256'],
+            }
+            for form, names in cols.items():
+                display = core.model.type(form).info.get('display')
+                self.eq(names, [col['opts']['name'] for col in display['columns']])
 
             crl = s_common.guid()
             cert = s_common.guid()

@@ -6,6 +6,8 @@ import types
 import logging
 import pathlib
 import argparse
+import threading
+import concurrent.futures
 
 import regex
 import coverage
@@ -1074,6 +1076,65 @@ class TestUtilsStormcov(s_utils.SynTest):
 
             stormcov.combineEmbedData()
             self.isin(pypath, getfiles(embeddata))
+
+            # A process which is not a worker adds its hits to the main data file
+            maindata = os.path.join(dirn, '.coverage')
+            stormcov = getplugin()
+            stormcov.cov = coverage.Coverage(data_file=maindata)
+            stormcov.isworker = False
+
+            data = stormcov.getHitData()
+            stormcov.saveHits(data, {stormfile: {1}}, False)
+            data.close()
+
+            self.true(os.path.exists(maindata))
+            self.eq(glob.glob(f'{maindata}.*'), [])
+
+            # Nothing to combine
+            stormcov.combineMainData()
+            self.isin(stormfile, getfiles(maindata))
+
+            # Workers finishing together each get their own fragment instead of racing for the main file
+            os.unlink(maindata)
+
+            count = 8
+            barrier = threading.Barrier(count)
+
+            def work(lines):
+                worker = getplugin()
+                worker.isworker = True
+                worker.cov = coverage.Coverage(data_file=maindata)
+
+                barrier.wait(timeout=60)
+
+                data = worker.getHitData()
+                worker.saveHits(data, {stormfile: lines}, False)
+                data.close()
+
+            # result() raises anything which went wrong in a worker
+            with concurrent.futures.ThreadPoolExecutor(max_workers=count) as pool:
+                futs = [pool.submit(work, {i + 1}) for i in range(count)]
+                for fut in futs:
+                    fut.result()
+
+            self.false(os.path.exists(maindata))
+            self.len(count, glob.glob(f'{maindata}.*'))
+
+            # The main file may already hold data which pytest-cov combined
+            data = coverage.CoverageData(basename=maindata)
+            data.add_lines({pypath: {9}})
+            data.write()
+            data.close()
+
+            stormcov.combineMainData()
+            self.eq(glob.glob(f'{maindata}.*'), [])
+
+            data = coverage.CoverageData(basename=maindata)
+            data.read()
+            self.eq(sorted(data.lines(stormfile)), list(range(1, count + 1)))
+            self.eq(data.file_tracer(stormfile), s_stormcov.PLUGIN_NAME)
+            self.eq(sorted(data.lines(pypath)), [9])
+            data.close()
 
     async def test_stormcov_sysmon_toolid(self):
         # Use a tool id of our own so the tool is free even when stormcov is already loaded for the test session

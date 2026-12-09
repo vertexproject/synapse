@@ -422,6 +422,76 @@ class SynModelTest(s_t_utils.SynTest):
             nodes = await core.nodes('syn:interface:interfaces*[=meta:causal]')
             self.eq({'base:activity', 'base:event'}, {n.ndef[1] for n in nodes})
 
+            # Virtual props of runt props can be lifted, filtered and dereferenced
+            allnodes = await core.nodes('syn:interface')
+            haveif = {n.ndef[1] for n in allnodes if n.get('interfaces')}
+            oneif = {n.ndef[1] for n in allnodes if len(n.get('interfaces') or ()) == 1}
+            self.gt(len(haveif), 1)
+
+            nodes = await core.nodes('syn:interface:interfaces.size')
+            self.eq(haveif, {n.ndef[1] for n in nodes})
+
+            nodes = await core.nodes('syn:interface:interfaces.size>0')
+            self.eq(haveif, {n.ndef[1] for n in nodes})
+
+            nodes = await core.nodes('syn:interface:interfaces.size=1')
+            self.eq(oneif, {n.ndef[1] for n in nodes})
+
+            self.len(0, await core.nodes('syn:interface:interfaces.size<1'))
+            self.len(0, await core.nodes('syn:interface:interfaces.size>100'))
+
+            nodes = await core.nodes('syn:form:interfaces.size>1')
+            self.isin('inet:flow', {n.ndef[1] for n in nodes})
+
+            nodes = await core.nodes('syn:interface +:interfaces.size>0')
+            self.eq(haveif, {n.ndef[1] for n in nodes})
+
+            self.eq(1, await core.callStorm('syn:interface=base:event return(:interfaces.size)'))
+            self.eq('1', await core.callStorm('syn:interface=base:event return($node.repr(interfaces.size))'))
+
+            with self.raises(s_exc.NoSuchCmpr):
+                await core.nodes('syn:interface:interfaces.size~=foo')
+
+            prop = core.model.prop('syn:interface:interfaces')
+            with self.raises(s_exc.BadTypeValu) as cm:
+                [n async for n in core.view.getRuntNodes(prop, cmprvalu=('newp', 1), virt='size')]
+            self.eq('Bad comparison (newp) for type int.', cm.exception.get('mesg'))
+
+            # Virtual props of polymorphic runt props and of array elements
+            nodes = await core.nodes('syn:prop:form.type=syn:form')
+            self.len(len(await core.nodes('syn:prop:form')), nodes)
+
+            nodes = await core.nodes('syn:prop +:form.type=syn:form')
+            self.len(len(await core.nodes('syn:prop:form')), nodes)
+
+            nodes = await core.nodes('syn:form:interfaces*[.type=syn:interface]')
+            self.len(len(await core.nodes('syn:form:interfaces')), nodes)
+
+            with self.raises(s_exc.BadTypeValu):
+                await core.nodes('syn:form:interfaces*[.type=inet:fqdn]')
+
+            with self.raises(s_exc.BadTypeValu):
+                await core.nodes('syn:prop:form.type=newp')
+
+            # Runt nodes resolve virtual props the same way real nodes do
+            node = (await core.nodes('syn:interface=base:event'))[0]
+            ptyp = node.form.props['interfaces'].type
+            self.eq(1, node.get('interfaces.size'))
+            self.eq('syn:interface', node.get('interfaces', getr=ptyp.arraytype.getVirtGetr('type'))[0])
+            self.eq('foo', node.get('newp', 'foo'))
+            self.eq('foo', node.get('#newp', 'foo'))
+
+            self.true(node.has('interfaces'))
+            self.false(node.has('newp'))
+            self.true(node.has('interfaces', getr=ptyp.getVirtGetr('size')))
+            self.false(node.has('interfaces', getr=lambda valu: None))
+
+            with self.raises(s_exc.NoSuchProp):
+                node.get('newp.size')
+
+            with self.raises(s_exc.NoSuchVirt):
+                node.get('.newp')
+
             # A cmpr that isn't '='
             nodes = await core.nodes('syn:interface~="^meta:"')
             self.gt(len(nodes), 1)

@@ -57,7 +57,7 @@ def getTotalMemory():
         back to `/proc/meminfo` data.
 
     Returns:
-        int: The number of bytes of memory available in the system.
+        int: The total number of bytes of memory in the system, or the cgroup memory limit if one is set.
     '''
     # cgroup based checks should be reliable when running inside of memory
     # limited containers. This cgroupv1 based check is generally safe on
@@ -87,10 +87,7 @@ def getTotalMemory():
             valu = f.read()
             if valu.strip() != 'max':
                 return int(valu)
-    # /proc/meminfo is a fallback we can try to use in the event that
-    # we find ourselves in a situation where there is not a memory cap.
-    # if this happens inside of a container which does not have a maximum
-    # memory cap, we could mis-represent the available memory.
+    # With no cgroup memory cap, the host MemTotal from /proc/meminfo is the total.
     # Reference
     # https://www.kernel.org/doc/Documentation/filesystems/proc.txt
     fp = '/proc/meminfo'
@@ -100,7 +97,11 @@ def getTotalMemory():
             # Only warn about this fallback one per process.
             logger.debug('Unable to use cgroup information to determine total memory, using /proc/meminfo')
             meminfo_total_fallback_log = True
-        return getAvailableMemory()
+
+        with open(fp) as f:
+            for line in f:
+                if line.startswith('MemTotal:'):
+                    return int(line.split()[1]) * s_const.kibibyte
 
     logger.warning('Unable to find max memory limit')  # pragma: no cover
     return 0  # pragma: no cover

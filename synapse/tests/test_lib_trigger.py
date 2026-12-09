@@ -504,24 +504,125 @@ class TrigTest(s_t_utils.SynTest):
             self.eq(0, await core.callStorm('return ($lib.queue.byname(foo).size())'))
 
     async def test_trigger_running_perms(self):
-        async with self.getTestCore() as core:
-            visi = await core.auth.addUser('visi')
 
-            # Verify that triggers are run as user
-            tdef = {'cond': 'node:add', 'form': 'test:str', 'storm': '[ test:guid="*" +#nodeadd]', 'user': visi.iden}
-            await core.view.addTrigger(tdef)
-            await core.nodes('[ test:str=foo ]')
-            self.len(0, await core.nodes('test:guid#nodeadd'))
+        with self.getTestDir() as dirn:
 
-            await visi.addRule((True, ('node', 'tag', 'add')))
-            await visi.addRule((True, ('node', 'add')))
-            await core.nodes('[ test:str=foo2 ]')
-            self.len(1, await core.nodes('test:guid#nodeadd'))
+            async with self.getTestCore(dirn=dirn) as core:
+                visi = await core.auth.addUser('visi')
+                visiiden = visi.iden
 
-            # If the user is locked, the trigger doesn't run
-            await visi.setLocked(True)
-            await core.nodes('[ test:str=foo3 ]')
-            self.len(1, await core.nodes('test:guid#nodeadd'))
+                # Verify that triggers are run as user
+                tdef = {'cond': 'node:add', 'form': 'test:str', 'storm': '[ test:guid="*" +#nodeadd]', 'user': visi.iden}
+                await core.view.addTrigger(tdef)
+                await core.nodes('[ test:str=foo ]')
+                self.len(0, await core.nodes('test:guid#nodeadd'))
+
+                await visi.addRule((True, ('node', 'tag', 'add')))
+                await visi.addRule((True, ('node', 'add')))
+                await core.nodes('[ test:str=foo2 ]')
+                self.len(1, await core.nodes('test:guid#nodeadd'))
+
+                # If the user is locked, the trigger doesn't run
+                await visi.setLocked(True)
+                await core.nodes('[ test:str=foo3 ]')
+                self.len(1, await core.nodes('test:guid#nodeadd'))
+
+                # A form agnostic tag:add trigger owned by visi, followed by one owned by root
+                orphan = s_common.guid()
+                tdef = {'cond': 'tag:add', 'tag': 'orphan', 'storm': '[ +#visifired ]', 'user': visiiden, 'iden': orphan}
+                await core.view.addTrigger(tdef)
+
+                tdef = {'cond': 'tag:add', 'tag': 'orphan', 'storm': '[ +#rootfired ]', 'user': core.auth.rootuser.iden}
+                await core.view.addTrigger(tdef)
+
+                # Queued after the orphan, so draining it shows the orphan was processed
+                tdef = {'cond': 'tag:add', 'tag': 'orphan', 'async': True, 'user': core.auth.rootuser.iden,
+                        'storm': '$lib.queue.gen(orphans).put($node.repr())'}
+                await core.view.addTrigger(tdef)
+
+                await visi.setLocked(False)
+                nodes = await core.nodes('[ test:str=pre +#orphan ]')
+                self.nn(nodes[0].getTag('visifired'))
+                self.nn(nodes[0].getTag('rootfired'))
+                self.nn(await core.callStorm('return($lib.queue.gen(orphans).pop(wait=(true)))'))
+
+                newb = await core.auth.addUser('newb')
+                await newb.addRule((True, ('node', 'add')))
+                await newb.addRule((True, ('node', 'tag', 'add')))
+
+                # Deleting a user leaves its triggers behind
+                await core.auth.delUser(visiiden)
+                self.none(core.auth.user(visiiden))
+
+            async with self.getTestCore(dirn=dirn) as core:
+
+                # The trigger is loaded after its user was deleted
+                self.none(core.auth.user(visiiden))
+                newbopts = {'user': (await core.auth.getUserByName('newb')).iden}
+
+                with self.getLoggerStream('synapse.lib.trigger') as stream:
+
+                    # Writes never raise, and every node in the query is written
+                    nodes = await core.nodes('[ test:str=a test:str=b +#orphan ]', opts=newbopts)
+                    self.len(2, nodes)
+                    for node in nodes:
+                        self.none(node.getTag('visifired'))
+                        self.nn(node.getTag('rootfired'))
+
+                    # The trigger owned by root after the orphan still fires
+                    nodes = await core.nodes('[ test:str=c test:str=d +#orphan ]')
+                    self.len(2, nodes)
+                    for node in nodes:
+                        self.nn(node.getTag('rootfired'))
+
+                    stream.seek(0)
+                    data = stream.read()
+
+                # The warning is logged once per trigger (the tag:add and node:add ones), without a traceback
+                self.eq(1, data.count(f'(trigger {orphan})'))
+                self.eq(2, data.count('does not exist'))
+                self.notin('Traceback', data)
+
+                # The skip is visible in the trigger info
+                pack = core.view.triggers.get(orphan).pack()
+                self.eq(visiiden, pack['user'])
+                self.none(pack.get('username'))
+                self.eq(4, pack['errcount'])
+                self.isin('does not exist', pack['lasterrs'][-1])
+
+                # The node:add trigger of the deleted user was skipped for every node written
+                nodeadd = [t for _, t in core.view.triggers.list() if t.get('cond') == 'node:add'][0]
+                self.eq(4, nodeadd.errcount)
+                await core.nodes('test:str=a | delnode')
+                self.len(0, await core.nodes('test:str=a'))
+
+                # An async trigger of a deleted user does not break writes
+                await core.view.setTriggerInfo(orphan, {'async': True})
+                nodes = await core.nodes('[ test:str=e +#orphan ]', opts=newbopts)
+                self.nn(nodes[0].getTag('rootfired'))
+
+                # The root trigger is queued after the orphan, so the orphan has been processed once it puts
+                for _ in range(5):
+                    item = await core.callStorm('return($lib.queue.gen(orphans).pop(wait=(true)))')
+                    if item[1] == 'e':
+                        break
+
+                self.eq('e', item[1])
+                self.eq(5, core.view.triggers.get(orphan).errcount)
+
+                # A view merge is not stalled by the orphaned trigger
+                viewiden = await core.callStorm('return($lib.view.get().fork().iden)')
+                opts = {'view': viewiden}
+                await core.nodes('[ test:str=merged +#orphan ]', opts=opts)
+
+                view = core.getView(viewiden)
+                await core.nodes('$lib.view.get().merge()', opts=opts)
+                self.true(await view.waitfini(timeout=10))
+                self.none(core.getView(viewiden))
+
+                nodes = await core.nodes('test:str=merged')
+                self.len(1, nodes)
+                self.nn(nodes[0].getTag('rootfired'))
 
     async def test_trigger_perms(self):
 

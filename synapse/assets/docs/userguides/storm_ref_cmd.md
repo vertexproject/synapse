@@ -53,7 +53,7 @@ The full list of Storm commands (built-in and custom) available in a given insta
 Help for a specific Storm command can be displayed with `<command> --help`.
 
 > [!TIP]
-> This section details the usage and syntax for **built-in** Storm commands. Many of the commands below - such as `count`, `intersect`, `limit`, `max` / `min`, `uniq`, or the various `gen` (generate) commands - directly support analysis tasks.
+> This section details the usage and syntax for **built-in** Storm commands. Many of the commands below - such as `count`, `intersect`, `limit`, `max` / `min`, `sort`, `uniq`, or the various `gen` (generate) commands - directly support analysis tasks.
 >
 > Other commands, such as those used to manage daemons, queues, packages, or services, are likely of greater interest to Synapse administrators or developers.
 
@@ -97,6 +97,7 @@ Help for a specific Storm command can be displayed with `<command> --help`.
 - [scrape](storm_ref_cmd.md#storm-scrape)
 - [service](storm_ref_cmd.md#storm-service)
 - [sleep](storm_ref_cmd.md#storm-sleep)
+- [sort](storm_ref_cmd.md#storm-sort)
 - [spin](storm_ref_cmd.md#storm-spin)
 - [stats](storm_ref_cmd.md#storm-stats)
 - [storm.exec](storm_ref_cmd.md#storm-storm-exec)
@@ -1176,32 +1177,32 @@ storm> inet:ip#rep.trend.earth_preta | count --yield
 inet:ip=66.129.222.1
         :type = unicast
         :version = 4
-        .created = 2026-11-16T20:21:11.001472Z
-        .updated = 2026-11-16T20:21:11.003099Z
+        .created = 2026-12-05T01:48:40.96267Z
+        .updated = 2026-12-05T01:48:40.964601Z
         #rep.trend.earth_preta
 inet:ip=184.82.164.104
         :type = unicast
         :version = 4
-        .created = 2026-11-16T20:21:11.004792Z
-        .updated = 2026-11-16T20:21:11.005479Z
+        .created = 2026-12-05T01:48:40.96644Z
+        .updated = 2026-12-05T01:48:40.967137Z
         #rep.trend.earth_preta
 inet:ip=209.161.249.125
         :type = unicast
         :version = 4
-        .created = 2026-11-16T20:21:11.006354Z
-        .updated = 2026-11-16T20:21:11.006966Z
+        .created = 2026-12-05T01:48:40.967936Z
+        .updated = 2026-12-05T01:48:40.968481Z
         #rep.trend.earth_preta
 inet:ip=69.90.65.240
         :type = unicast
         :version = 4
-        .created = 2026-11-16T20:21:11.007721Z
-        .updated = 2026-11-16T20:21:11.008236Z
+        .created = 2026-12-05T01:48:40.969192Z
+        .updated = 2026-12-05T01:48:40.969682Z
         #rep.trend.earth_preta
 inet:ip=70.62.232.98
         :type = unicast
         :version = 4
-        .created = 2026-11-16T20:21:11.008931Z
-        .updated = 2026-11-16T20:21:11.009438Z
+        .created = 2026-12-05T01:48:40.970412Z
+        .updated = 2026-12-05T01:48:40.970987Z
         #rep.trend.earth_preta
 Counted 5 nodes.
 ```
@@ -2566,8 +2567,8 @@ storm> inet:ip#rep.paloalto.stately_taurus | limit 1
 inet:ip=67.53.148.77
         :type = unicast
         :version = 4
-        .created = 2026-11-16T20:21:11.15399Z
-        .updated = 2026-11-16T20:21:11.155128Z
+        .created = 2026-12-05T01:48:41.107643Z
+        .updated = 2026-12-05T01:48:41.108872Z
         #rep.paloalto.stately_taurus
 ```
 
@@ -2734,6 +2735,8 @@ The `max` command returns the node(s) from a given set that contain the highest 
 
 If `max` is used on a property whose type is an interval (`ival`) and you only specify the property name (e.g., `max :seen`), `max` will return the highest value of the interval's `.max` virtual property (`:seen.max`) by default.
 
+Values of different types are grouped by type rather than compared to each other; values of the same type are ordered by that type.
+
 **Syntax:**
 
 ```stormdoc
@@ -2743,12 +2746,14 @@ Consume nodes and yield the nodes with the highest values for an expression.
 
 Notes:
 
-    Values are ordered using the ordering defined by their type. Strings order
-    lexically and case insensitively. Intervals order by the end being sought.
+    Values are ordered using the ordering defined by their type. Intervals
+    order by the end being sought.
     it:version values order by epoch, major, minor, patch, and pre-release tier
     only, so versions which differ only within a pre-release tier (such as
     1.0.0-alpha.1 and 1.0.0-alpha.2) or only by build metadata compare equal.
-    Values which their type cannot order are skipped.
+    Values of different types are grouped by type rather than compared to each
+    other; values of the same type are ordered by that type. Values which their
+    type cannot order are skipped.
 
 Examples:
 
@@ -2794,8 +2799,8 @@ inet:dns:a=('woot.com', '246.21.93.214')
         :seen.max = 2014-10-19T06:15:04Z
         :seen.duration = 287D 03:40:08
         :seen.precision = microsecond
-        .created = 2026-11-16T20:21:11.191264Z
-        .updated = 2026-11-16T20:21:11.192142Z
+        .created = 2026-12-05T01:48:41.142983Z
+        .updated = 2026-12-05T01:48:41.143685Z
 ```
 
 Return the two most recent DNS A records for `woot.com`, in descending order by `:seen`
@@ -2810,8 +2815,8 @@ inet:dns:a=('woot.com', '246.21.93.214')
         :seen.max = 2014-10-19T06:15:04Z
         :seen.duration = 287D 03:40:08
         :seen.precision = microsecond
-        .created = 2026-11-16T20:21:11.191264Z
-        .updated = 2026-11-16T20:21:11.192142Z
+        .created = 2026-12-05T01:48:41.142983Z
+        .updated = 2026-12-05T01:48:41.143685Z
 inet:dns:a=('woot.com', '107.21.53.159')
         :fqdn = woot.com
         :ip = 107.21.53.159
@@ -2820,8 +2825,8 @@ inet:dns:a=('woot.com', '107.21.53.159')
         :seen.max = 2014-08-14T00:00:00Z
         :seen.duration = 1D 00:00:00
         :seen.precision = microsecond
-        .created = 2026-11-16T20:21:11.184761Z
-        .updated = 2026-11-16T20:21:11.187398Z
+        .created = 2026-12-05T01:48:41.137605Z
+        .updated = 2026-12-05T01:48:41.139837Z
 ```
 
 Return the DNS A record for `woot.com` with the longest duration:
@@ -2836,8 +2841,8 @@ inet:dns:a=('woot.com', '246.21.93.214')
         :seen.max = 2014-10-19T06:15:04Z
         :seen.duration = 287D 03:40:08
         :seen.precision = microsecond
-        .created = 2026-11-16T20:21:11.191264Z
-        .updated = 2026-11-16T20:21:11.192142Z
+        .created = 2026-12-05T01:48:41.142983Z
+        .updated = 2026-12-05T01:48:41.143685Z
 ```
 
 Return a WHOIS record for the most recently registered (`:created`) FQDN associated with the threat cluster Sparkling Unicorn (`#cno.threat.sparkling_unicorn`):
@@ -2847,8 +2852,8 @@ storm> inet:fqdn#cno.threat.sparkling_unicorn -> inet:whois:record | max :create
 inet:whois:record=5200d9b0914e2bfe8bac590aa3f517fc
         :created = 2026-03-26T13:00:00Z
         :fqdn = derp.net
-        .created = 2026-11-16T20:21:11.226301Z
-        .updated = 2026-11-16T20:21:11.226301Z
+        .created = 2026-12-05T01:48:41.172769Z
+        .updated = 2026-12-05T01:48:41.172769Z
 ```
 
 <a id="storm-merge"></a>
@@ -2932,6 +2937,8 @@ The `min` command returns the node(s) from a given set that contain the lowest v
 
 If `min` is used on a property whose type is an interval (`ival`) and you only specify the property name (e.g., `min :seen`), `min` will return the lowest value of the interval's `.min` virtual property (`:seen.min`) by default.
 
+Values of different types are grouped by type rather than compared to each other; values of the same type are ordered by that type.
+
 **Syntax:**
 
 ```stormdoc
@@ -2941,12 +2948,14 @@ Consume nodes and yield the nodes with the lowest values for an expression.
 
 Notes:
 
-    Values are ordered using the ordering defined by their type. Strings order
-    lexically and case insensitively. Intervals order by the end being sought.
+    Values are ordered using the ordering defined by their type. Intervals
+    order by the end being sought.
     it:version values order by epoch, major, minor, patch, and pre-release tier
     only, so versions which differ only within a pre-release tier (such as
     1.0.0-alpha.1 and 1.0.0-alpha.2) or only by build metadata compare equal.
-    Values which their type cannot order are skipped.
+    Values of different types are grouped by type rather than compared to each
+    other; values of the same type are ordered by that type. Values which their
+    type cannot order are skipped.
 
 Examples:
 
@@ -2992,8 +3001,8 @@ inet:dns:a=('woot.com', '75.101.146.4')
         :seen.max = 2013-09-22T00:00:00Z
         :seen.duration = 1D 00:00:00
         :seen.precision = microsecond
-        .created = 2026-11-16T20:21:11.188904Z
-        .updated = 2026-11-16T20:21:11.189897Z
+        .created = 2026-12-05T01:48:41.141223Z
+        .updated = 2026-12-05T01:48:41.141991Z
 ```
 
 Return the two oldest DNS A records for `woot.com`, in ascending order by `:seen`:
@@ -3008,8 +3017,8 @@ inet:dns:a=('woot.com', '75.101.146.4')
         :seen.max = 2013-09-22T00:00:00Z
         :seen.duration = 1D 00:00:00
         :seen.precision = microsecond
-        .created = 2026-11-16T20:21:11.188904Z
-        .updated = 2026-11-16T20:21:11.189897Z
+        .created = 2026-12-05T01:48:41.141223Z
+        .updated = 2026-12-05T01:48:41.141991Z
 inet:dns:a=('woot.com', '246.21.93.214')
         :fqdn = woot.com
         :ip = 246.21.93.214
@@ -3018,8 +3027,8 @@ inet:dns:a=('woot.com', '246.21.93.214')
         :seen.max = 2014-10-19T06:15:04Z
         :seen.duration = 287D 03:40:08
         :seen.precision = microsecond
-        .created = 2026-11-16T20:21:11.191264Z
-        .updated = 2026-11-16T20:21:11.192142Z
+        .created = 2026-12-05T01:48:41.142983Z
+        .updated = 2026-12-05T01:48:41.143685Z
 ```
 
 Return the DNS A record for `woot.com` with the shortest duration:
@@ -3034,8 +3043,8 @@ inet:dns:a=('woot.com', '53.25.18.25')
         :seen.max = 2014-08-13T18:09:22Z
         :seen.duration = 05:24:27
         :seen.precision = microsecond
-        .created = 2026-11-16T20:21:11.193379Z
-        .updated = 2026-11-16T20:21:11.194221Z
+        .created = 2026-12-05T01:48:41.144607Z
+        .updated = 2026-12-05T01:48:41.145251Z
 ```
 
 Return a WHOIS record for the earliest registered (`:created`) FQDN associated with the threat cluster Sparkling Unicorn (`#cno.threat.sparkling_unicorn`):
@@ -3045,8 +3054,8 @@ storm> inet:fqdn#cno.threat.sparkling_unicorn -> inet:whois:record | min :create
 inet:whois:record=b3f03e02c398aeeafe40b80c9fbed15c
         :created = 2025-10-23T09:00:00Z
         :fqdn = hurr.com
-        .created = 2026-11-16T20:21:11.224881Z
-        .updated = 2026-11-16T20:21:11.224881Z
+        .created = 2026-12-05T01:48:41.17161Z
+        .updated = 2026-12-05T01:48:41.17161Z
 ```
 
 <a id="storm-model"></a>
@@ -3218,7 +3227,7 @@ The `movetag` command moves a Synapse tag and its associated tag tree from one l
 - Deleting the old tag(s) from the nodes.
 - Setting the `:isnow` property of the old `syn:tag` node(s) to reference the new `syn:tag` node.
   - The old `syn:tag` nodes are **not** deleted.
-  - Once the `:isnow` property is set, attempts to apply the old tag will automatically result in the new tag being applied.
+  - Once the `:isnow` property is set, attempts to apply the old tag, or any tag beneath it, will automatically result in the corresponding new tag being applied.
 
 See also the [tag](storm_ref_cmd.md#storm-tag) command.
 
@@ -3807,8 +3816,8 @@ storm> inet:service:message | scrape :text
 inet:service:message=c7b00606bd374d4cd9d925d0696e325e
         :platform = 723636292813abbc9884384d3c0caa9f
         :text = IP address 8.8.8.8 and FQDN woot.com seen doing bad things
-        .created = 2026-11-16T20:21:11.37435Z
-        .updated = 2026-11-16T20:21:11.37435Z
+        .created = 2026-12-05T01:48:41.287203Z
+        .updated = 2026-12-05T01:48:41.287203Z
 ```
 
 Scrape the text of a social media post for FQDNs and IP addresses, link the nodes to the original post, and return (yield) the created nodes:
@@ -3818,8 +3827,8 @@ storm> inet:service:message | scrape :text --forms (inet:fqdn, inet:ip) --refs -
 inet:ip=8.8.8.8
         :type = unicast
         :version = 4
-        .created = 2026-11-16T20:21:11.381587Z
-        .updated = 2026-11-16T20:21:11.381587Z
+        .created = 2026-12-05T01:48:41.293902Z
+        .updated = 2026-12-05T01:48:41.293902Z
         <(*)- * = 1
          <(refs)- * = 1
           <(refs)- inet:service:message = 1
@@ -3829,8 +3838,8 @@ inet:fqdn=woot.com
         :issuffix = false
         :iszone = true
         :zone = woot.com
-        .created = 2026-11-16T20:21:11.184761Z
-        .updated = 2026-11-16T20:21:11.186105Z
+        .created = 2026-12-05T01:48:41.137605Z
+        .updated = 2026-12-05T01:48:41.13881Z
         <(*)- * = 1
          <(refs)- * = 1
           <(refs)- inet:service:message = 1
@@ -3972,19 +3981,226 @@ storm> inet:email sleep 1.0
 inet:email=bar@gmail.com
         :fqdn = gmail.com
         :username = bar
-        .created = 2026-11-16T20:21:11.406882Z
-        .updated = 2026-11-16T20:21:11.406882Z
+        .created = 2026-12-05T01:48:41.326345Z
+        .updated = 2026-12-05T01:48:41.326345Z
 inet:email=baz@gmail.com
         :fqdn = gmail.com
         :username = baz
-        .created = 2026-11-16T20:21:11.407871Z
-        .updated = 2026-11-16T20:21:11.407871Z
+        .created = 2026-12-05T01:48:41.327405Z
+        .updated = 2026-12-05T01:48:41.327405Z
 inet:email=foo@gmail.com
         :fqdn = gmail.com
         :username = foo
-        .created = 2026-11-16T20:21:11.404434Z
-        .updated = 2026-11-16T20:21:11.404434Z
+        .created = 2026-12-05T01:48:41.323696Z
+        .updated = 2026-12-05T01:48:41.323696Z
 ```
+
+<a id="storm-sort"></a>
+
+## sort
+
+The `sort` command consumes the nodes from a given set and yields them ordered by the value of a specified secondary property, tag interval, or variable. Results are yielded in **ascending** order by default. Use `--reverse` to yield them in **descending** order.
+
+> [!WARNING]
+> `sort` breaks the streaming of results. It must consume every inbound node before it yields any of them, so the first sorted result is only yielded after the last node has been consumed by `sort`.
+
+Values are ordered the same way as the [max](storm_ref_cmd.md#storm-max) and [min](storm_ref_cmd.md#storm-min) commands. If `sort` is used on a property whose type is an interval (`ival`) and you only specify the property name (e.g., `sort :seen`), nodes are ordered by the interval's `.min` virtual property (`:seen.min`), or by its `.max` virtual property (`:seen.max`) when `--reverse` is used.
+
+A list, such as `(:seen, :fqdn)` or an array property, is ordered element by element. Each typed element is ordered by its type, so an interval element is ordered by its minimum, or by its maximum when `--reverse` is used. A null element, such as an unset property, is ordered after the set values at that position in both directions, and the elements after it still order those nodes.
+
+**Syntax:**
+
+```stormdoc
+storm> sort --help
+
+Consume nodes and yield them ordered by the value of an expression.
+
+Notes:
+
+    Values are ordered using the ordering defined by their type, the same as
+    the min and max commands. Intervals order by their minimum, or by their
+    maximum with --reverse.
+    Values of different types are grouped by type rather than compared to each
+    other; values of the same type are ordered by that type.
+    Lists, including array properties, order element by element, with typed
+    elements ordered by their type and null elements ordered after the set
+    values at that position. Nodes with equal values keep their inbound order.
+    Nodes without a value, or with a value or list element that cannot be
+    ordered, are yielded after the ordered nodes in their inbound order.
+
+    All inbound nodes are held in memory to be ordered, so the command raises
+    a HitLimit error if it receives more than 20,000 nodes. Use the limit, max,
+    or min commands to reduce the number of nodes before sorting.
+
+Examples:
+
+    // Yield the phases of a plan in order of their :index
+    plan:phase | sort :index
+
+    // Yield the DNS A records for woot.com, most recently seen first
+    inet:dns:a:fqdn=woot.com | sort --reverse :seen
+
+    // Yield the it:dev:str nodes from shortest to longest
+    it:dev:str | sort $lib.len($node.value)
+
+Usage: sort [options] <valu>
+
+Options:
+
+  --help                      : Display the command usage.
+  --reverse                   : Yield nodes in descending order.
+
+Arguments:
+
+  <valu>                      : The property or variable to sort by.
+```
+
+**Examples:**
+
+Return the DNS A records for `woot.com`, ordered by when they were first seen:
+
+```stormdoc
+storm> inet:dns:a:fqdn=woot.com | sort :seen.min
+inet:dns:a=('woot.com', '75.101.146.4')
+        :fqdn = woot.com
+        :ip = 75.101.146.4
+        :seen = 2013-09-21T00:00:00Z - 2013-09-22T00:00:00Z
+        :seen.min = 2013-09-21T00:00:00Z
+        :seen.max = 2013-09-22T00:00:00Z
+        :seen.duration = 1D 00:00:00
+        :seen.precision = microsecond
+        .created = 2026-12-05T01:48:41.141223Z
+        .updated = 2026-12-05T01:48:41.141991Z
+inet:dns:a=('woot.com', '246.21.93.214')
+        :fqdn = woot.com
+        :ip = 246.21.93.214
+        :seen = 2014-01-05T02:34:56Z - 2014-10-19T06:15:04Z
+        :seen.min = 2014-01-05T02:34:56Z
+        :seen.max = 2014-10-19T06:15:04Z
+        :seen.duration = 287D 03:40:08
+        :seen.precision = microsecond
+        .created = 2026-12-05T01:48:41.142983Z
+        .updated = 2026-12-05T01:48:41.143685Z
+inet:dns:a=('woot.com', '107.21.53.159')
+        :fqdn = woot.com
+        :ip = 107.21.53.159
+        :seen = 2014-08-13T00:00:00Z - 2014-08-14T00:00:00Z
+        :seen.min = 2014-08-13T00:00:00Z
+        :seen.max = 2014-08-14T00:00:00Z
+        :seen.duration = 1D 00:00:00
+        :seen.precision = microsecond
+        .created = 2026-12-05T01:48:41.137605Z
+        .updated = 2026-12-05T01:48:41.139837Z
+inet:dns:a=('woot.com', '53.25.18.25')
+        :fqdn = woot.com
+        :ip = 53.25.18.25
+        :seen = 2014-08-13T12:44:55Z - 2014-08-13T18:09:22Z
+        :seen.min = 2014-08-13T12:44:55Z
+        :seen.max = 2014-08-13T18:09:22Z
+        :seen.duration = 05:24:27
+        :seen.precision = microsecond
+        .created = 2026-12-05T01:48:41.144607Z
+        .updated = 2026-12-05T01:48:41.145251Z
+```
+
+Return the DNS A records for `woot.com`, most recently seen first:
+
+```stormdoc
+storm> inet:dns:a:fqdn=woot.com | sort --reverse :seen.max
+inet:dns:a=('woot.com', '246.21.93.214')
+        :fqdn = woot.com
+        :ip = 246.21.93.214
+        :seen = 2014-01-05T02:34:56Z - 2014-10-19T06:15:04Z
+        :seen.min = 2014-01-05T02:34:56Z
+        :seen.max = 2014-10-19T06:15:04Z
+        :seen.duration = 287D 03:40:08
+        :seen.precision = microsecond
+        .created = 2026-12-05T01:48:41.142983Z
+        .updated = 2026-12-05T01:48:41.143685Z
+inet:dns:a=('woot.com', '107.21.53.159')
+        :fqdn = woot.com
+        :ip = 107.21.53.159
+        :seen = 2014-08-13T00:00:00Z - 2014-08-14T00:00:00Z
+        :seen.min = 2014-08-13T00:00:00Z
+        :seen.max = 2014-08-14T00:00:00Z
+        :seen.duration = 1D 00:00:00
+        :seen.precision = microsecond
+        .created = 2026-12-05T01:48:41.137605Z
+        .updated = 2026-12-05T01:48:41.139837Z
+inet:dns:a=('woot.com', '53.25.18.25')
+        :fqdn = woot.com
+        :ip = 53.25.18.25
+        :seen = 2014-08-13T12:44:55Z - 2014-08-13T18:09:22Z
+        :seen.min = 2014-08-13T12:44:55Z
+        :seen.max = 2014-08-13T18:09:22Z
+        :seen.duration = 05:24:27
+        :seen.precision = microsecond
+        .created = 2026-12-05T01:48:41.144607Z
+        .updated = 2026-12-05T01:48:41.145251Z
+inet:dns:a=('woot.com', '75.101.146.4')
+        :fqdn = woot.com
+        :ip = 75.101.146.4
+        :seen = 2013-09-21T00:00:00Z - 2013-09-22T00:00:00Z
+        :seen.min = 2013-09-21T00:00:00Z
+        :seen.max = 2013-09-22T00:00:00Z
+        :seen.duration = 1D 00:00:00
+        :seen.precision = microsecond
+        .created = 2026-12-05T01:48:41.141223Z
+        .updated = 2026-12-05T01:48:41.141991Z
+```
+
+Return the DNS A records for `woot.com` from the shortest to the longest duration:
+
+```stormdoc
+storm> inet:dns:a:fqdn=woot.com | sort :seen.duration
+inet:dns:a=('woot.com', '53.25.18.25')
+        :fqdn = woot.com
+        :ip = 53.25.18.25
+        :seen = 2014-08-13T12:44:55Z - 2014-08-13T18:09:22Z
+        :seen.min = 2014-08-13T12:44:55Z
+        :seen.max = 2014-08-13T18:09:22Z
+        :seen.duration = 05:24:27
+        :seen.precision = microsecond
+        .created = 2026-12-05T01:48:41.144607Z
+        .updated = 2026-12-05T01:48:41.145251Z
+inet:dns:a=('woot.com', '107.21.53.159')
+        :fqdn = woot.com
+        :ip = 107.21.53.159
+        :seen = 2014-08-13T00:00:00Z - 2014-08-14T00:00:00Z
+        :seen.min = 2014-08-13T00:00:00Z
+        :seen.max = 2014-08-14T00:00:00Z
+        :seen.duration = 1D 00:00:00
+        :seen.precision = microsecond
+        .created = 2026-12-05T01:48:41.137605Z
+        .updated = 2026-12-05T01:48:41.139837Z
+inet:dns:a=('woot.com', '75.101.146.4')
+        :fqdn = woot.com
+        :ip = 75.101.146.4
+        :seen = 2013-09-21T00:00:00Z - 2013-09-22T00:00:00Z
+        :seen.min = 2013-09-21T00:00:00Z
+        :seen.max = 2013-09-22T00:00:00Z
+        :seen.duration = 1D 00:00:00
+        :seen.precision = microsecond
+        .created = 2026-12-05T01:48:41.141223Z
+        .updated = 2026-12-05T01:48:41.141991Z
+inet:dns:a=('woot.com', '246.21.93.214')
+        :fqdn = woot.com
+        :ip = 246.21.93.214
+        :seen = 2014-01-05T02:34:56Z - 2014-10-19T06:15:04Z
+        :seen.min = 2014-01-05T02:34:56Z
+        :seen.max = 2014-10-19T06:15:04Z
+        :seen.duration = 287D 03:40:08
+        :seen.precision = microsecond
+        .created = 2026-12-05T01:48:41.142983Z
+        .updated = 2026-12-05T01:48:41.143685Z
+```
+
+**Usage Notes:**
+
+- The sort is stable; nodes with equal values are yielded in the order they were received.
+- Values of different types are grouped by type rather than compared to each other; values of the same type are ordered by that type.
+- Nodes without a value for the specified property or variable, or with a value or list element that cannot be ordered, are yielded after the ordered nodes, in the order they were received.
+- `sort` must hold every inbound node in memory before it can yield any of them, so it raises a `HitLimit` error if it receives more than 20,000 nodes. Use the [limit](storm_ref_cmd.md#storm-limit), [max](storm_ref_cmd.md#storm-max), or [min](storm_ref_cmd.md#storm-min) commands to reduce or select from a larger set of nodes.
 
 <a id="storm-spin"></a>
 
@@ -4353,13 +4569,13 @@ inet:fqdn=foo.mydomain.com
         :issuffix = false
         :iszone = false
         :zone = mydomain.com
-        .created = 2026-11-16T20:21:14.4673Z
-        .updated = 2026-11-16T20:21:14.470451Z
+        .created = 2026-12-05T01:48:44.398406Z
+        .updated = 2026-12-05T01:48:44.40207Z
 inet:ip=8.8.8.8
         :type = unicast
         :version = 4
-        .created = 2026-11-16T20:21:11.381587Z
-        .updated = 2026-11-16T20:21:11.381587Z
+        .created = 2026-12-05T01:48:41.293902Z
+        .updated = 2026-12-05T01:48:41.293902Z
         <(*)- * = 1
          <(refs)- * = 1
           <(refs)- inet:service:message = 1
@@ -4369,26 +4585,26 @@ inet:fqdn=bar.mydomain.com
         :issuffix = false
         :iszone = false
         :zone = mydomain.com
-        .created = 2026-11-16T20:21:14.471877Z
-        .updated = 2026-11-16T20:21:14.472735Z
+        .created = 2026-12-05T01:48:44.404142Z
+        .updated = 2026-12-05T01:48:44.405537Z
 inet:ip=34.56.78.90
         :type = unicast
         :version = 4
-        .created = 2026-11-16T20:21:14.471877Z
-        .updated = 2026-11-16T20:21:14.471877Z
+        .created = 2026-12-05T01:48:44.404142Z
+        .updated = 2026-12-05T01:48:44.404142Z
 inet:fqdn=baz.mydomain.com
         :domain = mydomain.com
         :host = baz
         :issuffix = false
         :iszone = false
         :zone = mydomain.com
-        .created = 2026-11-16T20:21:14.475395Z
-        .updated = 2026-11-16T20:21:14.476501Z
+        .created = 2026-12-05T01:48:44.407707Z
+        .updated = 2026-12-05T01:48:44.408619Z
 inet:ip=127.0.0.2
         :type = loopback
         :version = 4
-        .created = 2026-11-16T20:21:14.475395Z
-        .updated = 2026-11-16T20:21:14.475395Z
+        .created = 2026-12-05T01:48:44.407707Z
+        .updated = 2026-12-05T01:48:44.407707Z
 ```
 
 Return the set of FQDNs and IP addresses associated with a set of DNS A records along with the original DNS A records:
@@ -4401,57 +4617,57 @@ inet:fqdn=foo.mydomain.com
         :issuffix = false
         :iszone = false
         :zone = mydomain.com
-        .created = 2026-11-16T20:21:14.4673Z
-        .updated = 2026-11-16T20:21:14.470451Z
+        .created = 2026-12-05T01:48:44.398406Z
+        .updated = 2026-12-05T01:48:44.40207Z
 inet:ip=8.8.8.8
         :type = unicast
         :version = 4
-        .created = 2026-11-16T20:21:11.381587Z
-        .updated = 2026-11-16T20:21:11.381587Z
+        .created = 2026-12-05T01:48:41.293902Z
+        .updated = 2026-12-05T01:48:41.293902Z
         <(*)- * = 1
          <(refs)- * = 1
           <(refs)- inet:service:message = 1
 inet:dns:a=('foo.mydomain.com', '8.8.8.8')
         :fqdn = foo.mydomain.com
         :ip = 8.8.8.8
-        .created = 2026-11-16T20:21:14.4673Z
-        .updated = 2026-11-16T20:21:14.4673Z
+        .created = 2026-12-05T01:48:44.398406Z
+        .updated = 2026-12-05T01:48:44.398406Z
 inet:fqdn=bar.mydomain.com
         :domain = mydomain.com
         :host = bar
         :issuffix = false
         :iszone = false
         :zone = mydomain.com
-        .created = 2026-11-16T20:21:14.471877Z
-        .updated = 2026-11-16T20:21:14.472735Z
+        .created = 2026-12-05T01:48:44.404142Z
+        .updated = 2026-12-05T01:48:44.405537Z
 inet:ip=34.56.78.90
         :type = unicast
         :version = 4
-        .created = 2026-11-16T20:21:14.471877Z
-        .updated = 2026-11-16T20:21:14.471877Z
+        .created = 2026-12-05T01:48:44.404142Z
+        .updated = 2026-12-05T01:48:44.404142Z
 inet:dns:a=('bar.mydomain.com', '34.56.78.90')
         :fqdn = bar.mydomain.com
         :ip = 34.56.78.90
-        .created = 2026-11-16T20:21:14.471877Z
-        .updated = 2026-11-16T20:21:14.471877Z
+        .created = 2026-12-05T01:48:44.404142Z
+        .updated = 2026-12-05T01:48:44.404142Z
 inet:fqdn=baz.mydomain.com
         :domain = mydomain.com
         :host = baz
         :issuffix = false
         :iszone = false
         :zone = mydomain.com
-        .created = 2026-11-16T20:21:14.475395Z
-        .updated = 2026-11-16T20:21:14.476501Z
+        .created = 2026-12-05T01:48:44.407707Z
+        .updated = 2026-12-05T01:48:44.408619Z
 inet:ip=127.0.0.2
         :type = loopback
         :version = 4
-        .created = 2026-11-16T20:21:14.475395Z
-        .updated = 2026-11-16T20:21:14.475395Z
+        .created = 2026-12-05T01:48:44.407707Z
+        .updated = 2026-12-05T01:48:44.407707Z
 inet:dns:a=('baz.mydomain.com', '127.0.0.2')
         :fqdn = baz.mydomain.com
         :ip = 127.0.0.2
-        .created = 2026-11-16T20:21:14.475395Z
-        .updated = 2026-11-16T20:21:14.475395Z
+        .created = 2026-12-05T01:48:44.407707Z
+        .updated = 2026-12-05T01:48:44.407707Z
 ```
 
 **Usage Notes:**
@@ -4496,44 +4712,44 @@ storm> syn:tag=cno | tree { $node.value -> syn:tag:up }
 syn:tag=cno
         :base = cno
         :depth = 0
-        .created = 2026-11-16T20:21:11.21945Z
-        .updated = 2026-11-16T20:21:11.21945Z
+        .created = 2026-12-05T01:48:41.167177Z
+        .updated = 2026-12-05T01:48:41.167177Z
 syn:tag=cno.threat
         :base = threat
         :depth = 1
         :up = cno
-        .created = 2026-11-16T20:21:11.21945Z
-        .updated = 2026-11-16T20:21:11.21945Z
+        .created = 2026-12-05T01:48:41.167177Z
+        .updated = 2026-12-05T01:48:41.167177Z
 syn:tag=cno.threat.sparkling_unicorn
         :base = sparkling_unicorn
         :depth = 2
         :up = cno.threat
-        .created = 2026-11-16T20:21:11.21945Z
-        .updated = 2026-11-16T20:21:11.21945Z
+        .created = 2026-12-05T01:48:41.167177Z
+        .updated = 2026-12-05T01:48:41.167177Z
 syn:tag=cno.ttp
         :base = ttp
         :depth = 1
         :up = cno
-        .created = 2026-11-16T20:21:14.51133Z
-        .updated = 2026-11-16T20:21:14.51133Z
+        .created = 2026-12-05T01:48:44.431555Z
+        .updated = 2026-12-05T01:48:44.431555Z
 syn:tag=cno.ttp.phish
         :base = phish
         :depth = 2
         :up = cno.ttp
-        .created = 2026-11-16T20:21:14.51133Z
-        .updated = 2026-11-16T20:21:14.51133Z
+        .created = 2026-12-05T01:48:44.431555Z
+        .updated = 2026-12-05T01:48:44.431555Z
 syn:tag=cno.mal
         :base = mal
         :depth = 1
         :up = cno
-        .created = 2026-11-16T20:21:14.513636Z
-        .updated = 2026-11-16T20:21:14.513636Z
+        .created = 2026-12-05T01:48:44.433394Z
+        .updated = 2026-12-05T01:48:44.433394Z
 syn:tag=cno.mal.redtree
         :base = redtree
         :depth = 2
         :up = cno.mal
-        .created = 2026-11-16T20:21:14.513636Z
-        .updated = 2026-11-16T20:21:14.513636Z
+        .created = 2026-12-05T01:48:44.433394Z
+        .updated = 2026-12-05T01:48:44.433394Z
 ```
 
 **Usage Notes:**
@@ -5069,6 +5285,7 @@ Storm includes `vertex.*` commands that allow you to register a deployment with 
 - [vertex.packages.list](storm_ref_cmd.md#storm-vertex-packages-list)
 - [vertex.packages.versions](storm_ref_cmd.md#storm-vertex-packages-versions)
 - [vertex.register](storm_ref_cmd.md#storm-vertex-register)
+- [vertex.status](storm_ref_cmd.md#storm-vertex-status)
 
 Help for individual `vertex.*` commands can be displayed using:
 
@@ -5148,7 +5365,7 @@ Arguments:
 
 ### vertex.register
 
-The `vertex.register` command registers this deployment with the Vertex Hub.
+The `vertex.register` command registers this deployment with the Vertex Hub. For a Cortex which cannot reach the Vertex Hub, the `--offline` option generates and stores a key without contacting it and prints the public key to send to Vertex support.
 
 **Syntax:**
 
@@ -5165,10 +5382,32 @@ Options:
   --name <name>               : An optional name for the deployment. (default: None)
   --reset                     : Re-register even if already registered. This creates a NEW deployment which may have
                                 different available power-ups.
+  --offline                   : Generate and store a key without contacting the Vertex Hub, for an air-gapped Cortex.
+                                Prints the public key to send to Vertex support.
 
 Arguments:
 
-  <email>                     : The email address to register the deployment under.
+  [email]                     : The email address to register the deployment under. Required unless --offline is used.
+```
+
+<a id="storm-vertex-status"></a>
+
+### vertex.status
+
+The `vertex.status` command shows this Cortex's Vertex Hub registration.
+
+**Syntax:**
+
+```stormdoc
+storm> vertex.status --help
+
+Show this Cortex's Vertex Hub registration.
+
+Usage: vertex.status [options] 
+
+Options:
+
+  --help                      : Display the command usage.
 ```
 
 <a id="storm-view"></a>

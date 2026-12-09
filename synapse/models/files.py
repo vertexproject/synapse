@@ -348,6 +348,12 @@ modeldefs = (
                     ('file:entry', {}),
                     ('meta:observable', {}),
                 ),
+                'display': {
+                    'columns': (
+                        {'type': 'prop', 'opts': {'name': 'file::sha256'}},
+                        {'type': 'prop', 'opts': {'name': 'path'}},
+                    ),
+                },
                 'props': (),
                 'doc': 'An exemplar file entry used to model behavior.'}),
 
@@ -357,6 +363,13 @@ modeldefs = (
                     ('file:entry', {}),
                     ('meta:observable', {}),
                 ),
+                'display': {
+                    'columns': (
+                        {'type': 'prop', 'opts': {'name': 'file::sha256'}},
+                        {'type': 'prop', 'opts': {'name': 'path'}},
+                        {'type': 'prop', 'opts': {'name': 'created'}},
+                    ),
+                },
                 'props': (
                     ('added', ('time', {}), {
                         'doc': 'The time that the file entry was added.'}),
@@ -373,6 +386,14 @@ modeldefs = (
                 'doc': 'A stored file entry.'}),
 
             ('file:system:entry', ('file:stored:entry', {}), {
+                'display': {
+                    'columns': (
+                        {'type': 'prop', 'opts': {'name': 'host::name'}},
+                        {'type': 'prop', 'opts': {'name': 'file::sha256'}},
+                        {'type': 'prop', 'opts': {'name': 'path'}},
+                        {'type': 'prop', 'opts': {'name': 'created'}},
+                    ),
+                },
                 'props': (
 
                     ('host', ('it:host', {}), {
@@ -412,6 +433,13 @@ modeldefs = (
                     ('file:entry', {}),
                     ('file:subfile', {}),
                 ),
+                'display': {
+                    'columns': (
+                        {'type': 'prop', 'opts': {'name': 'parent::sha256'}},
+                        {'type': 'prop', 'opts': {'name': 'file::sha256'}},
+                        {'type': 'prop', 'opts': {'name': 'path'}},
+                    ),
+                },
                 'props': (),
                 'doc': 'A file entry contained by a parent file.'}),
 
@@ -420,6 +448,14 @@ modeldefs = (
                 'interfaces': (
                     ('file:subfile', {}),
                 ),
+                'display': {
+                    'columns': (
+                        {'type': 'prop', 'opts': {'name': 'parent::sha256'}},
+                        {'type': 'prop', 'opts': {'name': 'file::sha256'}},
+                        {'type': 'prop', 'opts': {'name': 'path'}},
+                        {'type': 'prop', 'opts': {'name': 'archived:size'}},
+                    ),
+                },
                 'props': (
                     ('archived:size', ('size', {}), {
                         'doc': 'The storage size of the file within the archive.'}),
@@ -458,9 +494,8 @@ modeldefs = (
                 ),
                 'display': {
                     'columns': (
+                        {'type': 'prop', 'opts': {'name': 'file::sha256'}},
                         {'type': 'prop', 'opts': {'name': 'path'}},
-                        {'type': 'prop', 'opts': {'name': 'file'}},
-                        {'type': 'prop', 'opts': {'name': 'text'}},
                     ),
                 },
                 'props': (
@@ -479,6 +514,16 @@ modeldefs = (
                 'interfaces': (
                     ('file:mime:meta', {}),
                 ),
+                'display': {
+                    'columns': (
+                        {'type': 'prop', 'opts': {'name': 'file::sha256'}},
+                        {'type': 'prop', 'opts': {'name': 'created'}},
+                        {'type': 'prop', 'opts': {'name': 'updated'}},
+                        {'type': 'prop', 'opts': {'name': 'title'}},
+                        {'type': 'prop', 'opts': {'name': 'author:name'}},
+                        {'type': 'prop', 'opts': {'name': 'tool:name'}},
+                    ),
+                },
                 'props': (
 
                     ('id', ('base:id', {}), {
@@ -518,6 +563,14 @@ modeldefs = (
                 'interfaces': (
                     ('file:mime:msoffice', {}),
                 ),
+                'display': {
+                    'columns': (
+                        {'type': 'prop', 'opts': {'name': 'file::sha256'}},
+                        {'type': 'prop', 'opts': {'name': 'created'}},
+                        {'type': 'prop', 'opts': {'name': 'lastsaved'}},
+                        {'type': 'prop', 'opts': {'name': 'author:name'}},
+                    ),
+                },
                 'props': (),
                 'doc': 'Metadata about a Microsoft Word file.'}),
 
@@ -525,6 +578,14 @@ modeldefs = (
                 'interfaces': (
                     ('file:mime:msoffice', {}),
                 ),
+                'display': {
+                    'columns': (
+                        {'type': 'prop', 'opts': {'name': 'file::sha256'}},
+                        {'type': 'prop', 'opts': {'name': 'created'}},
+                        {'type': 'prop', 'opts': {'name': 'lastsaved'}},
+                        {'type': 'prop', 'opts': {'name': 'author:name'}},
+                    ),
+                },
                 'props': (),
                 'doc': 'Metadata about a Microsoft Excel file.'}),
 
@@ -532,6 +593,14 @@ modeldefs = (
                 'interfaces': (
                     ('file:mime:msoffice', {}),
                 ),
+                'display': {
+                    'columns': (
+                        {'type': 'prop', 'opts': {'name': 'file::sha256'}},
+                        {'type': 'prop', 'opts': {'name': 'created'}},
+                        {'type': 'prop', 'opts': {'name': 'lastsaved'}},
+                        {'type': 'prop', 'opts': {'name': 'author:name'}},
+                    ),
+                },
                 'props': (),
                 'doc': 'Metadata about a Microsoft Powerpoint file.'}),
 
@@ -539,6 +608,15 @@ modeldefs = (
                 'interfaces': (
                     ('file:mime:exe', {'template': {'executable': 'PE executable'}}),
                 ),
+                'display': {
+                    'columns': (
+                        {'type': 'prop', 'opts': {'name': 'file::sha256'}},
+                        {'type': 'prop', 'opts': {'name': 'compiled'}},
+                        {'type': 'prop', 'opts': {'name': 'imphash'}},
+                        {'type': 'prop', 'opts': {'name': 'exports:libname'}},
+                        {'type': 'prop', 'opts': {'name': 'pdbpath'}},
+                    ),
+                },
                 'props': (
 
                     ('size', ('int', {}), {
@@ -574,6 +652,13 @@ modeldefs = (
                 'interfaces': (
                     ('file:mime:exe', {'template': {'executable': 'ELF executable'}}),
                 ),
+                'display': {
+                    'columns': (
+                        {'type': 'prop', 'opts': {'name': 'file::sha256'}},
+                        {'type': 'prop', 'opts': {'name': 'compiler:name'}},
+                        {'type': 'prop', 'opts': {'name': 'packer:name'}},
+                    ),
+                },
                 'props': (),
                 'doc': 'Metadata about an ELF executable file.',
             }),
@@ -582,6 +667,13 @@ modeldefs = (
                 'interfaces': (
                     ('file:mime:exe', {'template': {'executable': 'Mach-O executable'}}),
                 ),
+                'display': {
+                    'columns': (
+                        {'type': 'prop', 'opts': {'name': 'file::sha256'}},
+                        {'type': 'prop', 'opts': {'name': 'compiler:name'}},
+                        {'type': 'prop', 'opts': {'name': 'packer:name'}},
+                    ),
+                },
                 'props': (),
                 'doc': 'Metadata about a Mach-O executable file.',
             }),
@@ -590,6 +682,11 @@ modeldefs = (
                 'interfaces': (
                     ('file:mime:meta', {}),
                 ),
+                'display': {
+                    'columns': (
+                        {'type': 'prop', 'opts': {'name': 'file::sha256'}},
+                    ),
+                },
                 'props': (
                     ('guid', ('guid', {}), {
                         'doc': 'The parsed GUID embedded in the .rtf file.'}),
@@ -600,6 +697,12 @@ modeldefs = (
                 'interfaces': (
                     ('file:mime:image', {}),
                 ),
+                'display': {
+                    'columns': (
+                        {'type': 'prop', 'opts': {'name': 'file::sha256'}},
+                        {'type': 'prop', 'opts': {'name': 'text'}},
+                    ),
+                },
                 'props': (),
                 'doc': 'The GUID of a set of mime metadata for a .jpg file.'}),
 
@@ -607,6 +710,12 @@ modeldefs = (
                 'interfaces': (
                     ('file:mime:image', {}),
                 ),
+                'display': {
+                    'columns': (
+                        {'type': 'prop', 'opts': {'name': 'file::sha256'}},
+                        {'type': 'prop', 'opts': {'name': 'text'}},
+                    ),
+                },
                 'props': (),
                 'doc': 'The GUID of a set of mime metadata for a .tif file.'}),
 
@@ -614,6 +723,12 @@ modeldefs = (
                 'interfaces': (
                     ('file:mime:image', {}),
                 ),
+                'display': {
+                    'columns': (
+                        {'type': 'prop', 'opts': {'name': 'file::sha256'}},
+                        {'type': 'prop', 'opts': {'name': 'text'}},
+                    ),
+                },
                 'props': (),
                 'doc': 'The GUID of a set of mime metadata for a .gif file.'}),
 
@@ -621,6 +736,12 @@ modeldefs = (
                 'interfaces': (
                     ('file:mime:image', {}),
                 ),
+                'display': {
+                    'columns': (
+                        {'type': 'prop', 'opts': {'name': 'file::sha256'}},
+                        {'type': 'prop', 'opts': {'name': 'text'}},
+                    ),
+                },
                 'props': (),
                 'doc': 'The GUID of a set of mime metadata for a .png file.'}),
 
@@ -628,6 +749,13 @@ modeldefs = (
                 'interfaces': (
                     ('file:mime:meta', {}),
                 ),
+                'display': {
+                    'columns': (
+                        {'type': 'prop', 'opts': {'name': 'file::sha256'}},
+                        {'type': 'prop', 'opts': {'name': 'name'}},
+                        {'type': 'prop', 'opts': {'name': 'sha256'}},
+                    ),
+                },
                 'props': (
 
                     ('name', ('str', {}), {
@@ -642,6 +770,14 @@ modeldefs = (
                 'interfaces': (
                     ('file:mime:meta', {}),
                 ),
+                'display': {
+                    'columns': (
+                        {'type': 'prop', 'opts': {'name': 'file::sha256'}},
+                        {'type': 'prop', 'opts': {'name': 'type'}},
+                        {'type': 'prop', 'opts': {'name': 'langid'}},
+                        {'type': 'prop', 'opts': {'name': 'sha256'}},
+                    ),
+                },
                 'props': (
 
                     ('type', ('pe:resource:type', {}), {
@@ -659,6 +795,12 @@ modeldefs = (
                 'interfaces': (
                     ('file:mime:meta', {}),
                 ),
+                'display': {
+                    'columns': (
+                        {'type': 'prop', 'opts': {'name': 'file::sha256'}},
+                        {'type': 'prop', 'opts': {'name': 'name'}},
+                    ),
+                },
                 'props': (
 
                     ('name', ('it:dev:str', {}), {
@@ -698,6 +840,14 @@ modeldefs = (
                 'interfaces': (
                     ('file:mime:meta', {}),
                 ),
+                'display': {
+                    'columns': (
+                        {'type': 'prop', 'opts': {'name': 'file::sha256'}},
+                        {'type': 'prop', 'opts': {'name': 'file:offs'}},
+                        {'type': 'prop', 'opts': {'name': 'file:size'}},
+                        {'type': 'prop', 'opts': {'name': 'type'}},
+                    ),
+                },
                 'props': (
                     ('type', ('file:macho:loadcmd:type', {}), {
                         'doc': 'The type of the load command.'}),
@@ -705,6 +855,15 @@ modeldefs = (
                 'doc': 'A generic load command pulled from the Mach-O headers.'}),
 
             ('file:mime:macho:version', ('file:mime:macho:loadcmd', {}), {
+                'display': {
+                    'columns': (
+                        {'type': 'prop', 'opts': {'name': 'file::sha256'}},
+                        {'type': 'prop', 'opts': {'name': 'file:offs'}},
+                        {'type': 'prop', 'opts': {'name': 'file:size'}},
+                        {'type': 'prop', 'opts': {'name': 'type'}},
+                        {'type': 'prop', 'opts': {'name': 'version'}},
+                    ),
+                },
                 'props': (
                     ('version', ('it:version', {}), {
                         'doc': 'The version of the Mach-O file encoded in an LC_VERSION load command.'}),
@@ -712,6 +871,15 @@ modeldefs = (
                 'doc': 'A specific load command used to denote the version of the source used to build the Mach-O binary.'}),
 
             ('file:mime:macho:uuid', ('file:mime:macho:loadcmd', {}), {
+                'display': {
+                    'columns': (
+                        {'type': 'prop', 'opts': {'name': 'file::sha256'}},
+                        {'type': 'prop', 'opts': {'name': 'file:offs'}},
+                        {'type': 'prop', 'opts': {'name': 'file:size'}},
+                        {'type': 'prop', 'opts': {'name': 'type'}},
+                        {'type': 'prop', 'opts': {'name': 'uuid'}},
+                    ),
+                },
                 'props': (
                     ('uuid', ('guid', {}), {
                         'doc': 'The UUID of the Mach-O application (as defined in an LC_UUID load command).'}),
@@ -719,6 +887,16 @@ modeldefs = (
                 'doc': 'A specific load command denoting a UUID used to uniquely identify the Mach-O binary.'}),
 
             ('file:mime:macho:segment', ('file:mime:macho:loadcmd', {}), {
+                'display': {
+                    'columns': (
+                        {'type': 'prop', 'opts': {'name': 'file::sha256'}},
+                        {'type': 'prop', 'opts': {'name': 'file:offs'}},
+                        {'type': 'prop', 'opts': {'name': 'file:size'}},
+                        {'type': 'prop', 'opts': {'name': 'type'}},
+                        {'type': 'prop', 'opts': {'name': 'name'}},
+                        {'type': 'prop', 'opts': {'name': 'memsize'}},
+                    ),
+                },
                 'props': (
 
                     ('name', ('str', {}), {
@@ -739,6 +917,16 @@ modeldefs = (
                 'interfaces': (
                     ('file:mime:meta', {}),
                 ),
+                'display': {
+                    'columns': (
+                        {'type': 'prop', 'opts': {'name': 'file::sha256'}},
+                        {'type': 'prop', 'opts': {'name': 'file:offs'}},
+                        {'type': 'prop', 'opts': {'name': 'file:size'}},
+                        {'type': 'prop', 'opts': {'name': 'type'}},
+                        {'type': 'prop', 'opts': {'name': 'name'}},
+                        {'type': 'prop', 'opts': {'name': 'segment'}},
+                    ),
+                },
                 'props': (
 
                     ('segment', ('file:mime:macho:segment', {}), {
@@ -759,6 +947,14 @@ modeldefs = (
                 'interfaces': (
                     ('file:mime:meta', {}),
                 ),
+                'display': {
+                    'columns': (
+                        {'type': 'prop', 'opts': {'name': 'file::sha256'}},
+                        {'type': 'prop', 'opts': {'name': 'driveserial'}},
+                        {'type': 'prop', 'opts': {'name': 'entry:primary'}},
+                        {'type': 'prop', 'opts': {'name': 'arguments'}},
+                    ),
+                },
                 'props': (
 
                     ('flags', ('int', {}), {

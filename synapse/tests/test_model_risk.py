@@ -332,6 +332,7 @@ class RiskModelTest(s_t_utils.SynTest):
                 :size:bytes=99
                 :size:count=33
                 :size:percent=12
+                +(leaked)> {[ meta:aggregate=* :type=pii :count=10 ]}
             ]''')
             self.len(1, nodes)
             self.propeq(nodes[0], 'name', 'WikiLeaks ACME Leak')
@@ -350,6 +351,7 @@ class RiskModelTest(s_t_utils.SynTest):
             self.len(1, await core.nodes('risk:leak :actor -> ou:org +:name=wikileaks'))
             self.len(1, await core.nodes('risk:leak :recipient -> ou:org +:name=everyone'))
             self.len(1, await core.nodes('risk:leak :reporter -> ou:org +:name=vertex'))
+            self.len(1, await core.nodes('risk:leak -(leaked)> meta:aggregate +:type=pii +:count=10'))
 
             nodes = await core.nodes('''[ risk:extortion=*
                 :name="APT99 Extorted     ACME"

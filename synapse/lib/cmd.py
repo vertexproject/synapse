@@ -1,6 +1,7 @@
 import sys
 import asyncio
 import argparse
+import contextlib
 
 import synapse.exc as s_exc
 
@@ -43,6 +44,32 @@ class Parser(argparse.ArgumentParser):
         Note:  this overrides an existing method in ArgumentParser
         '''
         self.outp.printf(text)
+
+@contextlib.contextmanager
+def wrapSynErr():
+    '''
+    Raise an exception other than a SynErr from the block as a SynErr, named by its type and text.
+
+    Notes:
+        A SynErr, or a BaseException which is not an Exception ( such as asyncio.CancelledError ),
+        is raised as is.
+
+    Raises:
+        synapse.exc.SynErr: If the block raised an Exception other than a SynErr.
+    '''
+    try:
+        yield
+
+    except s_exc.SynErr:
+        raise
+
+    except Exception as e:
+
+        mesg = type(e).__name__
+        if (text := str(e)):
+            mesg = f'{mesg}: {text}'
+
+        raise s_exc.SynErr(mesg=mesg) from e
 
 async def wrapmain(func, logconf=None): # pragma: no cover
 

@@ -614,6 +614,24 @@ class EntityModelTest(s_t_utils.SynTest):
             with self.raises(s_exc.BadTypeValu):
                 await core.nodes('[ entity:destroyed=* :item={[ ou:org=* ]} ]')
 
+            # entity:removable is a marker interface and entity:removed records a removal event
+            self.eq((), core.model.ifaces.get('entity:removable').get('props', ()))
+            self.true(core.model.form('entity:removed').implements('entity:event'))
+            nodes = await core.nodes('''[
+                entity:removed=*
+                    :actor={[ entity:contact=* :name=remover ]}
+                    :time=20230315
+                    :item={[ inet:service:channel=* :name=general ]}
+            ]''')
+            self.len(1, nodes)
+            self.propeq(nodes[0], 'time', 1678838400000000)
+            self.eq('inet:service:channel', nodes[0].get('item')[0])
+            self.len(1, await core.nodes('entity:removed :actor -> entity:contact +:name=remover'))
+            self.len(1, await core.nodes('entity:removed :item -> inet:service:channel +:name=general'))
+
+            with self.raises(s_exc.BadTypeValu):
+                await core.nodes('[ entity:removed=* :item={[ ou:org=* ]} ]')
+
             # entity:revoked records the revocation of a meta:revocable item such as an entity:achieved
             self.eq((), core.model.ifaces.get('meta:revocable').get('props', ()))
             self.true(core.model.form('entity:revoked').implements('entity:event'))

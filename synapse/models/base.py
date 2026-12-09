@@ -277,6 +277,14 @@ modeldefs = (
                 'interfaces': (
                     ('entity:creatable', {}),
                 ),
+                'display': {
+                    'columns': (
+                        {'type': 'prop', 'opts': {'name': 'created'}},
+                        {'type': 'prop', 'opts': {'name': 'creator:name'}},
+                        {'type': 'prop', 'opts': {'name': 'text'}},
+                        {'type': 'prop', 'opts': {'name': 'type'}},
+                    ),
+                },
                 'props': (
                     ('type', ('meta:note:type:taxonomy', {}), {
                         'doc': 'The note type.'}),

@@ -355,6 +355,14 @@
               "title": "storm.pkg.gen"
             },
             {
+              "href": "userguides/syn_tools_storm_pkg_pull.md",
+              "title": "storm.pkg.pull"
+            },
+            {
+              "href": "userguides/syn_tools_storm_pkg_load.md",
+              "title": "storm.pkg.load"
+            },
+            {
               "href": "userguides/syn_tools_storm_pkg_docs.md",
               "title": "storm.pkg.doc"
             },
@@ -453,10 +461,6 @@
           ],
           "href": "adminguide.md#manage-model-deprecations",
           "title": "Manage Model Deprecations"
-        },
-        {
-          "href": "adminguide.md#configure-a-mirrored-layer",
-          "title": "Configure a Mirrored Layer"
         }
       ],
       "href": "adminguide.md",
@@ -2553,6 +2557,22 @@
               "title": "layer"
             },
             {
+              "href": "stormtypes_prims.md#layerpull",
+              "title": "layer:pull"
+            },
+            {
+              "href": "stormtypes_prims.md#layerpulls",
+              "title": "layer:pulls"
+            },
+            {
+              "href": "stormtypes_prims.md#layerpush",
+              "title": "layer:push"
+            },
+            {
+              "href": "stormtypes_prims.md#layerpushs",
+              "title": "layer:pushs"
+            },
+            {
               "href": "stormtypes_prims.md#list",
               "title": "list"
             },
@@ -2838,6 +2858,36 @@
     },
     {
       "children": [
+        {
+          "children": [
+            {
+              "href": "changelog.md#v3-9-0-automatic-migrations",
+              "title": "Automatic Migrations"
+            },
+            {
+              "href": "changelog.md#v3-9-0-model-changes",
+              "title": "Model Changes"
+            },
+            {
+              "href": "changelog.md#v3-9-0-features-and-enhancements",
+              "title": "Features and Enhancements"
+            },
+            {
+              "href": "changelog.md#v3-9-0-bugfixes",
+              "title": "Bugfixes"
+            },
+            {
+              "href": "changelog.md#v3-9-0-improved-documentation",
+              "title": "Improved documentation"
+            },
+            {
+              "href": "changelog.md#v3-9-0-deprecations",
+              "title": "Deprecations"
+            }
+          ],
+          "href": "changelog.md#v390---2026-12-08",
+          "title": "v3.9.0 - 2026-12-08"
+        },
         {
           "children": [
             {

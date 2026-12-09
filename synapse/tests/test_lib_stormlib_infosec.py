@@ -388,9 +388,11 @@ class InfoSecTest(s_test.SynTest):
 
     async def test_stormlib_infosec_attack_flow(self):
 
-        self.skip('Skip this during the major-model-rev1 since it can be cleaned up after merging.')
         flow = s_json.loads(s_test_files.getAssetStr('attack_flow/CISA AA22-138B VMWare Workspace (Alt).json'))
         async with self.getTestCore() as core:
+
+            await core.nodes('[ meta:technique=* :id=T1203 :name="exploitation for client execution" ]')
+
             opts = {'vars': {'flow': flow}}
             msgs = await core.stormlist('$lib.infosec.mitre.attack.flow.ingest($flow)', opts=opts)
             self.stormHasNoWarnErr(msgs)
@@ -405,18 +407,138 @@ class InfoSecTest(s_test.SynTest):
 
             nodes = await core.nodes('entity:contact')
             self.len(1, nodes)
-            self.propeq(nodes[0], 'name', 'lauren parker')
+            self.propeq(nodes[0], 'name', 'Lauren Parker')
             self.propeq(nodes[0], 'email', 'lparker@mitre.org')
+            self.propeq(nodes[0], 'type', 'mitre.attackflow.')
+            self.propeq(nodes[0], 'id', 'identity--f258633c-c033-474c-bf81-de5ee1334830')
             contact = nodes[0]
 
-            nodes = await core.nodes('it:mitre:attack:flow')
+            nodes = await core.nodes('plan:system')
             self.len(1, nodes)
-            self.propeq(nodes[0], 'name', 'CISA AA22-138B VMWare Workspace (Alt)')
-            self.propeq(nodes[0], 'data', norm)
-            self.propeq(nodes[0], 'created', s_time.parse('2023-02-21T14:51:27.768Z'))
-            self.propeq(nodes[0], 'updated', s_time.parse('2023-03-10T19:54:29.098Z'))
-            self.propeq(nodes[0], 'author:user', core.auth.rootuser.iden)
-            self.propeq(nodes[0], 'author:contact', contact.repr())
+            self.propeq(nodes[0], 'name', 'mitre att&ck flow')
+            system = nodes[0]
+
+            nodes = await core.nodes('plan:procedure')
+            self.len(1, nodes)
+            proc = nodes[0]
+            self.propeq(proc, 'id', 'attack-flow--ca2783d5-ddf2-441d-af82-9cfa68abead0')
+            self.propeq(proc, 'title', 'CISA AA22-138B VMWare Workspace (Alt)')
+            self.propeq(proc, 'desc', 'Alternative method used to exploit VMWare Workspace ONE Access')
+            self.propeq(proc, 'created', s_time.parse('2023-02-21T14:51:27.768Z'))
+            self.propeq(proc, 'updated', s_time.parse('2023-03-10T19:54:29.098Z'))
+            self.propeq(proc, 'system', system.repr())
+            self.propeq(proc, 'creator', contact.repr())
+            self.eq(norm, await proc.getData('mitre:attack:flow'))
+
+            self.len(11, await core.nodes('plan:procedure:step'))
+            self.len(10, await core.nodes('plan:procedure:link'))
+            self.len(0, await core.nodes('plan:procedure:link:condition'))
+
+            nodes = await core.nodes('plan:procedure :firststep -> plan:procedure:step')
+            self.len(1, nodes)
+            self.propeq(nodes[0], 'title', 'Exploitation for Client Execution')
+            self.propeq(nodes[0], 'procedure', proc.repr())
+            self.propeq(nodes[0], 'id', 'attack-action--84454574-3ed2-43eb-979f-66c3d343a71a')
+
+            nodes = await core.nodes('plan:procedure :firststep -> plan:procedure:step :links -> plan:procedure:link :next -> plan:procedure:step')
+            self.len(1, nodes)
+            self.propeq(nodes[0], 'title', 'Exploitation for Privilege Escalation')
+
+            nodes = await core.nodes('plan:procedure:step -(uses)> meta:technique')
+            self.len(1, nodes)
+            self.propeq(nodes[0], 'id', 'T1203')
+
+            # Conditions and operators are steps. Links from a condition carry the branch,
+            # and a reference to an object which is not in the flow is skipped.
+            tmp = s_msgpack.deepcopy(flow)
+            actions = {k['name']: k for k in tmp['objects'] if k['type'] == 'attack-action'}
+            base = {
+                'spec_version': '2.1',
+                'created': '2023-02-21T14:51:27.768Z',
+                'modified': '2023-02-21T14:51:27.768Z',
+                'extensions': s_msgpack.deepcopy(actions['Discovery']['extensions']),
+            }
+            cond = {
+                'type': 'attack-condition',
+                'id': 'attack-condition--c6dc2e05-6a8e-4f5c-b5c6-1d1d5d7d2a30',
+                'description': 'Script execution succeeded',
+                'on_true_refs': [actions['Discovery']['id']],
+                'on_false_refs': ['attack-operator--5d1e9a1b-9c1c-4f8e-a3a5-0e4a4f0a8e44'],
+                **base,
+            }
+            oper = {
+                'type': 'attack-operator',
+                'id': 'attack-operator--5d1e9a1b-9c1c-4f8e-a3a5-0e4a4f0a8e44',
+                'operator': 'AND',
+                'effect_refs': [
+                    actions['Archive Collected Data']['id'],
+                    'attack-action--0f6d4b6e-3a52-4c0e-8b0e-6e2d2b8a1f77',
+                ],
+                **base,
+            }
+            first = actions['Exploitation for Client Execution']
+            first['effect_refs'] = [*first['effect_refs'], cond['id']]
+            tmp['objects'] = [*tmp['objects'], cond, oper]
+
+            opts = {'vars': {'flow': tmp}}
+            msgs = await core.stormlist('$lib.infosec.mitre.attack.flow.ingest($flow)', opts=opts)
+            self.stormHasNoWarnErr(msgs)
+
+            self.len(1, await core.nodes('plan:procedure'))
+            self.len(13, await core.nodes('plan:procedure:step'))
+            # the operator link to an existing next step shares that step's link node
+            self.len(13, await core.nodes('plan:procedure:link'))
+            self.len(1, await core.nodes('plan:procedure:link:condition=(true)'))
+            self.len(1, await core.nodes('plan:procedure:link:condition=(false)'))
+            self.len(1, await core.nodes('plan:procedure:step:title="AND" :links -> plan:procedure:link'))
+
+            query = 'plan:procedure:step:title="Script execution succeeded" :links -> plan:procedure:link +:condition=%s :next -> plan:procedure:step'
+
+            nodes = await core.nodes(query % 'true')
+            self.len(1, nodes)
+            self.propeq(nodes[0], 'title', 'Discovery')
+
+            nodes = await core.nodes(query % 'false')
+            self.len(1, nodes)
+            self.propeq(nodes[0], 'title', 'AND')
+
+            # Contact information which is not an email address is skipped, and a flow
+            # without a creator is still ingested.
+            def reflow(flowid, **props):
+                ret = s_msgpack.deepcopy(flow)
+                for k in ret['objects']:
+                    if k['type'] == 'attack-flow':
+                        k['id'] = flowid
+                        k.update(props)
+                return ret
+
+            idenid = 'identity--0d7c3e52-1f6b-4a8e-b3c9-6a4e2f1b9d10'
+            flowid = 'attack-flow--8b2f6a4e-5c1d-4e0b-9a77-2f1c5d6e7a01'
+            ident = s_msgpack.deepcopy([k for k in flow['objects'] if k.get('contact_information')][0])
+            ident.update({'id': idenid, 'name': 'Test Author', 'contact_information': 'call 555-0100'})
+
+            tmp = reflow(flowid, created_by_ref=idenid)
+            tmp['objects'] = [*tmp['objects'], ident]
+            opts = {'vars': {'flow': tmp}}
+            msgs = await core.stormlist('$lib.infosec.mitre.attack.flow.ingest($flow)', opts=opts)
+            self.stormHasNoWarnErr(msgs)
+
+            nodes = await core.nodes(f'plan:procedure:id={flowid} :creator -> entity:contact')
+            self.len(1, nodes)
+            self.propeq(nodes[0], 'name', 'Test Author')
+            self.propeq(nodes[0], 'type', 'mitre.attackflow.')
+            self.none(nodes[0].get('email'))
+
+            flowid = 'attack-flow--4c9e1d2a-7b3f-4a65-8e0d-5b6a7c8d9e02'
+            tmp = reflow(flowid)
+            [k.pop('created_by_ref') for k in tmp['objects'] if k['type'] == 'attack-flow']
+            opts = {'vars': {'flow': tmp}}
+            msgs = await core.stormlist('$lib.infosec.mitre.attack.flow.ingest($flow)', opts=opts)
+            self.stormHasNoWarnErr(msgs)
+
+            nodes = await core.nodes(f'plan:procedure:id={flowid}')
+            self.len(1, nodes)
+            self.none(nodes[0].get('creator'))
 
             # Remove a mandatory property from the bundle
             tmp = s_msgpack.deepcopy(flow)

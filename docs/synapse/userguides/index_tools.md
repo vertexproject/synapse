@@ -30,6 +30,8 @@ syn_tools_service_shutdown.md
 syn_tools_service_snapshot.md
 syn_tools_storm.md
 syn_tools_storm_pkg_gen.md
+syn_tools_storm_pkg_pull.md
+syn_tools_storm_pkg_load.md
 syn_tools_storm_pkg_docs.md
 syn_tools_storm_lint.md
 syn_tools_utils_easycert.md

@@ -634,9 +634,10 @@ A dotted key is recognized as a virtual property reference when:
 
 Any dotted key that does not match this pattern is treated as an ordinary property name (and will raise `NoSuchProp` if no such property exists).
 
-*Deconfliction-dict virtual keys* -- Virtual keys in the top-level dictionary contribute to the property values used for deconfliction. Whether they affect the **guid** depends on whether the virtual property changes the underlying normalized value of its base property:
+*Deconfliction-dict virtual keys* -- Virtual keys in the top-level dictionary contribute to the property values used for deconfliction:
 
-- For [ival](storm_ref_type_specific.md#type-ival)-typed properties (e.g., `:seen`), the virtual properties `min`, `max`, `duration`, and `precision` change the ival tuple itself, so two dictionaries with different `.min` values produce **different** guids and therefore different nodes.
+- For [ival](storm_ref_type_specific.md#type-ival)-typed properties (e.g., `:period`), the virtual properties change the ival tuple itself, so they change the **guid** a dictionary hashes to. A new node is created with that ival.
+- When a base property is given only by virtual keys, an existing node matches on those virtual properties alone, even at a different guid. `inet:flow=({"server": "tcp://1.2.3.4:22", "period.began": "2024-01-01"})` matches a flow whose `:period` is `(2024-01-01, 2024-01-02)`, and a different `.began` value does not match it. The deconfliction dictionary does not edit a matched node's `:period`; a virtual key in `$props` still does. A base property given in the dictionary itself is matched on its whole value.
 - For `econ:price`-typed properties (e.g., `:price`), `currency` and `adjusted` are stored as virt metadata alongside the numeric value. Two dictionaries with the same numeric price but different currencies resolve to the **same** node (the currency is applied to the node on first creation; on re-deconfliction the currency in the deconf dict is not re-applied).
 
 *`$props` virtual keys* -- Virtual keys in `$props` are applied to the node as if they appeared in the explicit edit syntax (`:price.currency=USD`). The base property's value is seeded from the deconfliction dictionary when necessary (e.g., `$props: { "price.currency": "USD" }` with `price` in the deconfliction dict).
@@ -996,7 +997,7 @@ IP addresses are indexed as tuples of integers. This optimizes various compariso
 
 While IP addresses are stored and indexed as tuples of integers, they can be input into Storm (and used within Storm operations) as any of the following.
 
-String: :
+**String:**
 
 ```storm
 inet:ip=192.168.0.1
@@ -1006,7 +1007,7 @@ inet:ip=192.168.0.1
 inet:ip=2606:4700:3035::ac43:cb25
 ```
 
-Range: :
+**Range:**
 
 ```storm
 inet:ip=192.168.0.1-192.168.0.10
@@ -1016,17 +1017,17 @@ inet:ip=192.168.0.1-192.168.0.10
 inet:ip=2606:4700:3035::ac43:cb25-2606:4700:3035::ac43:cb48
 ```
 
-CIDR notation: :
+**CIDR notation:**
 
 ```storm
 inet:ip=192.168.0.0/24
 ```
 
 ```storm
-inet:ip=2606:4700:3035:0000:0000:0000:ac43:cb00/120
+inet:ip=2606:4700:3035::ac43:cb00/120
 ```
 
-Tuple of version/value integers: :
+**Tuple of version/value integers:**
 
 ```storm
 inet:ip=([4, 3232235521])
@@ -1041,7 +1042,7 @@ inet:ip=([6, 50543257686979224944580090171408763685])
 Individual `inet:ip` nodes can be created using any of the input formats described above.
 
 > [!TIP]
-> When creating an `inet:ip` node, Synapse automatically sets the `:version` and `:type` properties (for IPv4 and IPv6 addresses) and the `:scope` property (for IPv6 addresses).
+> When creating an `inet:ip` node, Synapse automatically sets the `:version` and `:type` properties for all IP addresses, and the `:scope` property for IPv6 addresses.
 
 In addition, you can specify IP values using range or CIDR format to create multiple `inet:ip` nodes without the need to specify each address individually.
 
@@ -1073,6 +1074,8 @@ Create the 256 addresses in the range 192.168.0.0/24:
 
 Similar to node insertion, lifting or filtering IP addresses by range or by CIDR notation will operate on every `inet:ip` node that exists within the Cortex and falls within the specified range or CIDR block. This allows operating on multiple contiguous IP addresses without the need to specify them individually.
 
+Because IPs are stored as tuples that include the integer value of the address, you can use any Storm comparison operator (standard or extended) that supports integers. This includes mathematical comparisons (e.g., `<`, `>=`) and `*range=`.
+
 **Examples**
 
 Lift all `inet:ip` nodes within the specified range that exist within the Cortex:
@@ -1085,10 +1088,10 @@ Lift all `inet:ip` nodes within the specified range that exist within the Cortex
 inet:ip=2606:4700:3031::6815:1c70-2606:4700:3031::6815:1c79
 ```
 
-Filter a set of DNS A records to only include those whose IP value is within the 172.16.\* RFC1918 range:
+Filter a set of DNS A records to only include those whose IP value is within the `172.16.0.0/12` RFC1918 range:
 
 ```mdstorm --hide
-[ inet:dns:a=(woot.com, 1.2.3.4) inet:dns:a=(woot.com, 127.0.0.1) inet:dns:a=(woot.com, 172.16.47.12) ]
+[ inet:dns:a=(woot.com, 1.2.3.4) inet:dns:a=(woot.com, 127.0.0.1) inet:dns:a=(woot.com, 172.16.47.12) inet:dns:a=(woot.com, 172.31.1.1) ]
 ```
 
 ```mdstorm
@@ -1100,19 +1103,22 @@ inet:dns:a:fqdn=woot.com +:ip=172.16.0.0/12
 
 ## int
 
-An `int` is an integer value. Synapse stores, indexes, and displays integer values as decimal integers, but will also accept as hex or octal values as input.
+An `int` is an integer value. Synapse stores, indexes, and displays integer values as decimal integers, but will also accept hex (`0x`), octal (`0o`), or binary (`0b`) values as input.
+
+> [!TIP]
+> Some types that are based on integer (`int`) types map familiar names to integers. For example, `meta:score` is a type used for various `:severity`, `:priority`, or `:sophistication` properties, among others. The type maps terms to integer values (e.g., `lowest` = `10`, `high` = `40`). For these types (`dns:reply:code`, `it:log:severity`, and `it:sec:tlp` are other examples), Synapse displays the value name, and allows you to enter values using either the name or the integer. Because these values map to integers, you can use any comparison operator that supports integers when working with these types, using either the name or integer value. For example, `risk:alert:priority>=high` or `risk:alert:priority>=40`.
 
 ### Indexing
 
-N/A
+Integers are indexed as fixed-size signed or unsigned values, which optimizes comparison operations such as greater than / less than and range.
 
 ### Parsing
 
-When adding or modifying integer values, Synapse will accept integer, hex (preceded by `0x`), and octal (preceded by `0o`) values and represent them as decimal integer values.
+When adding or modifying integer values, Synapse will accept integer, hex (preceded by `0x`), octal (preceded by `0o`), or binary (preceded by `0b`) values and represent them as decimal integer values. For types that accept either an integer or an equivalent name, Synapse accepts either value.
 
 **Examples**
 
-Set the number of items available for sale (`:count:total`) of a `biz:listing` to 42:
+Set the number of instances for sale (`:count:total`) in a `biz:listing` to 42:
 
 ```mdstorm --hide
 [ biz:listing=( { "name": "widgets for sale", "price": "10" } ) :price.currency=usd ]
@@ -1142,7 +1148,27 @@ $parent={ [ file:bytes=( { "sha256": "1c2ee5a5bc16ba130a51de02f1fe1e6560750e16e6
 file:mime:rar:entry [ :extra:posix:perms=0o755 ]
 ```
 
-Posix permissions are commonly represented in octal (e.g., 755), which is decimal 493.
+On POSIX systems, permissions are commonly represented in octal (e.g., 755), which can be input to Synapse as `0o755`. The decimal equivalent is `493`.
+
+Use the binary value `0001001011001011` (decimal `4811`) to create an `inet:asn` node:
+
+```mdstorm
+[ inet:asn=0b0001001011001011 :registrant:name='china telecom group' ]
+```
+
+Set the assessed `:sophistication` of the threat group `Feisty Ferret` (a `meta:score` type) to `30` (medium):
+
+```mdstorm --hide
+[ risk:threat= ( { "name": "Feisty Ferret", "reporter:name": "Vertex" } ) ]
+```
+
+```mdstorm
+risk:threat:name="Feisty Ferret" [ :sophistication=30 ]
+```
+
+```mdstorm
+risk:threat:name="Feisty Ferret" [ :sophistication=medium ]
+```
 
 ### Insertion
 
@@ -1150,21 +1176,21 @@ Same as for parsing.
 
 ### Operations
 
-Use integer, hex, or octal values to lift and filter integer types using standard comparison operators.
+Use integer, hex, octal, or binary values (or where supported, integer-mapped names) to lift and filter integer types using standard comparison operators.
 
 **Examples**
 
-Lift all `risk:alert` nodes where the `:priority` is greater than 5:
+Lift all PDF files whose size is less than or equal to 1MB (~1000000 bytes):
 
 ```mdstorm --hide
-[ risk:alert=( { "name": "outbound traffic to SOC-reported IP", "created": "2023/08/01 09:00:00", "priority": "9" } ) ]
+[ file:bytes=( { "sha256": "c6cc9e435242360927ad5f96f728e53d14fa26575c880b79ef484c1f53ffb79f", "$props": { "size": "777764", "name": "How Microsoft names threat actors.pdf" } } ) file:bytes=( { "sha256": "61c0844989526b470eb3008ccfe9c92bad11edbcb6956e07f398694704f2835c", "$props": { "size": "5895616", "name": "cta-ru-2026-0827.pdf" } } ) file:bytes=( { "sha256": "5aac0dc3f10d2ec185b1aa8b44dce0d1d54abd9233dcb343939d6cbd597e2b2e", "$props": { "size": "253613", "name": "apt-groups.pdf" } } ) :mime=application/pdf ]
 ```
 
 ```mdstorm
-risk:alert:priority>5
+file:bytes:mime=application/pdf +:size<=1000000
 ```
 
-Lift all `inet:flow` nodes tagged with `#my.tag` and filter to include only those where the `:ip:proto` property is set to the hex equivalent of 6:
+Lift all `inet:flow` nodes tagged with `#my.tag` and filter to include only those where the `:ip:proto` property is 6, using the hex value `0x06`:
 
 ```mdstorm --hide
 [ inet:flow=( { "server": "tcp://62.152.42.139:1234", "period": ["2026/03/19 01:37:42", "2026/03/19 01:38:09"] } ) :ip:proto=6 +#my.tag ]
@@ -1178,6 +1204,16 @@ Use an octal value to lift all the RAR entry nodes where the `:extra:posix:perms
 
 ```mdstorm
 file:mime:rar:entry:extra:posix:perms=0o755
+```
+
+Lift all of the threat groups whose assessed sophistication (a `meta:score` type) is greater than or equal to `high` (`40`):
+
+```mdstorm --hide
+[ risk:threat= ( { "name": "Wobbly Emu", "reporter:name": "Vertex", "$props": { "sophistication": "low" } } ) risk:threat= ( { "name": "Vicious Wombat", "reporter:name": "Vertex", "$props": { "sophistication": "highest" } } ) risk:threat= ( { "name": "Sparkling Unicorn", "reporter:name": "Vertex", "$props": { "sophistication": "high" } } ) ]
+```
+
+```mdstorm
+risk:threat:sophistication>=high
 ```
 
 
@@ -1349,7 +1385,7 @@ The use of the dot character ( `.` ) as a reserved boundary marker impacts prefi
 
 When **lifting** or **filtering** on `loc` property values using the prefix comparison operator ( `^=` ), the specified value must fall on a dot boundary.
 
-String and string-derived types are **prefix-indexed** to optimize lifting or filtering strings that start with a given substring. For standard strings, the prefix operator can be used with strings of arbitrary length. However, for `loc` types, the prefix operator works along dot boundaries. This is because it is generally more analytically meaningful to lift all locations within the US (`^=us`) or within Florida (`^=us.fl`) than it is to lift all locations in the US within states that start with `M` (`^=us.m`).
+String and string-based types are **prefix-indexed** to optimize lifting or filtering strings that start with a given substring. For standard strings, the prefix operator can be used with strings of arbitrary length. However, for `loc` types, the prefix operator works along dot boundaries. This is because it is generally more analytically meaningful to lift all locations within the US (`^=us`) or within Florida (`^=us.fl`) than it is to lift all locations in the US within states that start with `M` (`^=us.m`).
 
 Prefix comparison for `loc` types is useful because it easily allows lifting or filtering at any appropriate level of resolution within the dotted hierarchy:
 
@@ -1418,13 +1454,21 @@ inet:ip:place:loc=ca.on.*
 
 ## str
 
+A string (`str`) is a series of characters. Synapse supports a base `str` type, as well as types and forms that extend the `str` type in various ways. String-based types differ based on their **type options** (type opts), which define how the type is normalized with respect to things like:
+
+- case sensitivity (e.g., whether to retain case as entered, normalize to all lowercase (`lower`) or all uppercase (`upper`), etc.);
+- whitespace (e.g., retain as is, normalize any whitespace runs into a single space (`onespace`), whether to remove leading and trailing whitespace (`strip`), etc.); or
+- regular expression (e.g., the type's value must conform to a `regex` pattern).
+
+This is not an exhaustive list of type opts; refer to individual [type descriptions](../datamodel_types.md) (and their type opts) for details.
+
 ### Indexing
 
-String (and string-derived) types are indexed by **prefix** (character-by-character from the beginning of the string). This allows matching on any initial substring.
+String (and string-based) types are indexed by **prefix**. (Specifically, the index stores the first 64 bytes of the UTF-8 value and adds a hash for longer values.) This allows matching on any initial substring.
 
 ### Parsing
 
-Some string types and string-derived types are normalized to all lowercase to facilitate pivoting across like values without case-sensitivity. For types that are normalized in this fashion, the string can be entered in mixed-case and will be automatically converted to lowercase.
+Some string types and string-based types are normalized to all lowercase or all uppercase to facilitate pivoting across like values without case-sensitivity. For types that are normalized in this fashion, the string can be entered in any case and will be automatically normalized on creation / deconfliction.
 
 Strings are subject to Synapse's restrictions regarding using [Whitespace and Literals in Storm](storm_ref_intro.md#storm-whitespace-literals).
 
@@ -1434,23 +1478,57 @@ Same as for parsing.
 
 ### Operations
 
-Because of Synapse's use of **prefix indexing,** string and string-derived types can be lifted or filtered based on matching an initial substring of any string using the prefix extended comparator (`^=`) (see [Lift by Prefix (^=)](storm_ref_lift.md#lift-prefix) and [Filter by Prefix (^=)](storm_ref_filter.md#filter-prefix)).
+Whether a comparison operation (lift, filter, etc.) for a string is case-sensitive is based on the specific type being matched:
 
-Prefix matching is case-sensitive based on the specific type being matched. If the target property's type is case-sensitive, the string to match must be entered in case-sensitive form. If the target property is case-insensitive (i.e., normalized to lowercase) the string to match can be entered in any case (upper, lower, or mixed) and will be automatically normalized by Synapse.
+- If the target property's type is **case-sensitive**, the string to match must be entered in case-sensitive form (example: the `inet:http:request:header:value` property, which is a plain `str`).
+- If the target property's type is **normalized** (e.g., converted to all lowercase or all uppercase), the string to match is automatically normalized before comparison, so can be entered in any case (example: the `file:mime` type, which is normalized to lowercase).
+- If the target property's type is **case-insensitive** for comparison purposes (e.g., the specialized `text` and `title` types), the string to match can be entered in any case.
+
+The exception is lifting or filtering using the regular expression extended comparator (`~=`) (see [Lift by Regular Expression (~=)](storm_ref_lift.md#lift-regex) and [Filter by Regular Expression (~=)](storm_ref_filter.md#filter-regex)). All regular expression comparisons are **case-insensitive** (this is a feature of the regex comparison operator).
+
+Because of Synapse's use of prefix indexing, string and string-based types can also be lifted or filtered based on matching an initial substring of any string using the prefix extended comparator (`^=`) (see [Lift by Prefix (^=)](storm_ref_lift.md#lift-prefix) and [Filter by Prefix (^=)](storm_ref_filter.md#filter-prefix)). Prefix comparisons are case-sensitive based on the type being matched.
 
 **Examples**
 
-Lift all organizations whose name starts with the word "Acme":
+Lift all HTTP request header nodes for User-Agent headers:
 
 ```mdstorm --hide
-[ ou:org=( { "name": "acme construction" } ) ou:org=( { "name": "acme practical joke products" } ) ]
+[ inet:http:request:header=(user-agent, 'Mozilla/4.0 (compatible; Windows NT 5.1; MSIE 8.0)') inet:http:request:header=(user-agent, 'mozilla/4.0 (compatible; windows nt 5.1; msie 8.0)') inet:http:request:header=(user-agent, 'MoZiLlA/4.0 (compatible; WINDOWS NT 5.1; msie 8.0)') ]
 ```
 
 ```mdstorm
-ou:org:name^=acme
+inet:http:request:header:name=User-Agent
 ```
 
-Strings and string-derived types can also be lifted or filtered using the regular expression extended comparator ( `~=`) (see [Lift by Regular Expression (~=)](storm_ref_lift.md#lift-regex) and [Filter by Regular Expression (~=)](storm_ref_filter.md#filter-regex)).
+The `inet:http:request:header:name` property is its own type (`inet:http:header:name`), and is normalized to lowercase (`lower: true`). The comparison string `User-Agent` is normalized to `user-agent` before Synapse uses the string to find matching values.
+
+Lift all HTTP request headers whose value is `Mozilla/4.0 (compatible; Windows NT 5.1; MSIE 8.0)`:
+
+```mdstorm
+inet:http:request:header:value='Mozilla/4.0 (compatible; Windows NT 5.1; MSIE 8.0)'
+```
+
+The `inet:http:request:header:value` property is type `str`, which preserves case. The comparison is case-sensitive and only returns the node whose value exactly matches the specified case.
+
+Lift all HTTP request headers whose value starts with 'Mozilla':
+
+```mdstorm
+inet:http:request:header:value^=Mozilla
+```
+
+Prefix (`^=`) operations are case-sensitive based on their type, so case matters here (just as it did in the previous example).
+
+Lift all the HTTP User-Agent request headers and filter to only include those that contain the string `AppleWebKit`:
+
+```mdstorm --hide
+[ inet:http:request:header=(user-agent, 'Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/42.0.2311.135 Safari/537.36 Edge/12.10136') inet:http:request:header=(user-agent, 'mozilla/5.0 (windows nt 10.0; win64; x64) applewebkit/537.36 (khtml, like gecko) chrome/125.0.0.0 safari/537.36') ]
+```
+
+```mdstorm
+inet:http:request:header:name=User-Agent +:value~=AppleWebKit
+```
+
+Regular expression comparisons (`~=`) are case-insensitive based on the comparison operator, regardless of the value's type. In this example the comparison string `AppleWebKit` returns nodes that match regardless of case, even though `:value` is case-sensitive.
 
 
 <a id="type-syn-tag"></a>
@@ -1516,7 +1594,7 @@ The Storm syntax above will apply the tag `#some.new.tag` to the node `inet:fqdn
 
 ### Operations
 
-Like strings and other string-derived types, `syn:tag` types are **prefix-indexed**. This means that `syn:tag` values can be lifted and filtered using the prefix comparison operator ( `^=` ).
+Like strings and other string-based types, `syn:tag` types are **prefix-indexed**. This means that `syn:tag` values can be lifted and filtered using the prefix comparison operator ( `^=` ).
 
 When lifting and filtering `syn:tag` types by prefix, the expression to match is **not** constrained by the dot ( `.` ) boundary that separates tag elements.
 
@@ -1628,7 +1706,7 @@ N/A - no special behavior when working with `taxonomy` nodes or properties other
 
 ### Operations
 
-Like strings and other string-derived types, `taxonomy` types are **prefix-indexed**. This means that `taxonomy` values can be lifted and filtered using the prefix comparison operator ( `^=` ).
+Like strings and other string-based types, `taxonomy` types are **prefix-indexed**. This means that `taxonomy` values can be lifted and filtered using the prefix comparison operator ( `^=` ).
 
 When lifting and filtering `taxonomy` types by prefix, the expression to match is **not** constrained by the dot ( `.` ) boundary that separates taxonomy elements.
 
@@ -1988,4 +2066,4 @@ econ:purchase:actor:name='ron the cat' [ :time=2026/04/22 :time.precision=day ]
 Because `timeprecision` values are integers, you can filter them using the standard comparison operators, using either the name or the integer. Higher integer values represent finer precision. For example:
 
 - `+:time.precision>=day` keeps nodes whose `:time` has a precision of `day` or finer.
-- `+:time.precision<day` keeps nodes whose `:time` has a precision of `month` or `year`.
+- `+:time.precision<day` keeps nodes whose `:time` has a precision of `month` or `year`. 

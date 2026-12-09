@@ -17,6 +17,7 @@ import argparse
 import platform
 import tempfile
 import functools
+import itertools
 import contextlib
 import multiprocessing
 
@@ -1710,7 +1711,7 @@ class Cell(s_nexus.Pusher, s_telepath.Aware):
 
             fixnames = [k['name'] for k in fixvals]
             mesg = f'Sysctl values different than expected: {", ".join(fixnames)}. '
-            mesg += 'See https://hub.vertex.link/docs/synapse/latest/devopsguide.md#performance-tuning '
+            mesg += f'See {s_const.VERTEX_HUB_URL}/docs/synapse/latest/devopsguide.md#performance-tuning '
             mesg += 'for information about these sysctl parameters.'
 
             extra = self.getLogExtra(sysctls=fixvals)
@@ -4919,10 +4920,9 @@ class Cell(s_nexus.Pusher, s_telepath.Aware):
         # a follower assumes a leader exists: wait ( indefinitely ) for one to
         # register and clone from it rather than ever booting fresh.
         if follower:
-            return await self._waitFollowerParentUrl(ahaurls[0])
+            return await self._waitFollowerParentUrl(ahaurls)
 
-        async with await s_telepath.openurl(ahaurls[0]) as ahaproxy:
-            svcdef = await ahaproxy.getAhaSvcByType(self.getCellType())
+        svcdef = await self._getBootAhaSvcByType(ahaurls)
 
         # no online leader ( we are the first of our type ): boot fresh.
         if svcdef is None:
@@ -4930,10 +4930,30 @@ class Cell(s_nexus.Pusher, s_telepath.Aware):
 
         return f'aha://{self.getCellType()}...'
 
-    async def _waitFollowerParentUrl(self, ahaurl):
+    async def _getBootAhaSvcByType(self, ahaurls):
+        # any AHA server can answer, so try each in turn and raise the last
+        # error only when none of them are reachable.
+        celltype = self.getCellType()
+
+        err = None
+        for ahaurl in ahaurls:
+
+            try:
+                async with await s_telepath.openurl(ahaurl) as ahaproxy:
+                    return await ahaproxy.getAhaSvcByType(celltype)
+
+            except Exception as e:
+                surl = s_urlhelp.sanitizeUrl(ahaurl)
+                logger.warning(f'Unable to query AHA server {surl} for service type {celltype}: {e}')
+                err = e
+
+        raise err
+
+    async def _waitFollowerParentUrl(self, ahaurls):
         # SYN_PROVISION_FOLLOWER: assume a leader of our service type exists. Poll
-        # AHA indefinitely until one registers, logging a warning roughly every
-        # PROV_FOLLOWER_WARN_TIMEOUT seconds while it remains unresolved.
+        # AHA indefinitely until one registers, cycling through the aha:servers on
+        # error and logging a warning roughly every PROV_FOLLOWER_WARN_TIMEOUT
+        # seconds while it remains unresolved.
         celltype = self.getCellType()
 
         warnmesg = f'SYN_PROVISION_FOLLOWER is set but no leader has registered for service ' \
@@ -4944,7 +4964,7 @@ class Cell(s_nexus.Pusher, s_telepath.Aware):
         # NOTE: this runs during _initCellBoot, before Base.__anit__ sets
         # self.isfini, so these loops cannot use 'while not self.isfini' /
         # self.waitfini().
-        while True:
+        for ahaurl in itertools.cycle(ahaurls):
 
             try:
                 async with await s_telepath.openurl(ahaurl) as ahaproxy:
@@ -4959,7 +4979,8 @@ class Cell(s_nexus.Pusher, s_telepath.Aware):
                         await asyncio.sleep(PROV_FOLLOWER_WAIT_INTERVAL)
 
             except Exception as e:
-                logger.debug(f'SYN_PROVISION_FOLLOWER wait error for service type {celltype}: {e}')
+                surl = s_urlhelp.sanitizeUrl(ahaurl)
+                logger.debug(f'SYN_PROVISION_FOLLOWER wait error for service type {celltype} on {surl}: {e}')
                 lastwarn = self._logFollowerWait(lastwarn, warnmesg)
                 await asyncio.sleep(PROV_FOLLOWER_WAIT_INTERVAL)
 

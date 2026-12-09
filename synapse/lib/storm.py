@@ -37,6 +37,7 @@ logger = logging.getLogger(__name__)
 endpoint_unconfigured_base = '(user-configured base URL)'
 
 MINMAX_SIZE_MAX = 100
+SORT_SIZE_MAX = 20000
 
 addtriggerdescr = '''
 Add a trigger to the cortex.
@@ -433,6 +434,7 @@ stormcmds = (
                         {"name": "time", "width": 20},
                         {"name": "soffs", "width": 10},
                         {"name": "offs", "width": 10},
+                        {"name": "enabled", "width": 8},
                         {"name": "url", "width": 75},
                     ],
                     "separators": {
@@ -457,6 +459,7 @@ stormcmds = (
                         $lib.time.format($pdef.time, '%Y-%m-%d %H:%M:%S'),
                         $pdef.soffs,
                         $pdef.offs,
+                        `{$pdef.enabled}`,
                         $pdef.url,
                     )
                     $lib.print($printer.row($row))
@@ -512,6 +515,7 @@ stormcmds = (
                         {"name": "time", "width": 20},
                         {"name": "soffs", "width": 10},
                         {"name": "offs", "width": 10},
+                        {"name": "enabled", "width": 8},
                         {"name": "url", "width": 75},
                     ],
                     "separators": {
@@ -536,6 +540,7 @@ stormcmds = (
                         $lib.time.format($pdef.time, '%Y-%m-%d %H:%M:%S'),
                         $pdef.soffs,
                         $pdef.offs,
+                        `{$pdef.enabled}`,
                         $pdef.url,
                     )
                     $lib.print($printer.row($row))
@@ -4821,15 +4826,44 @@ class _RevSortKey:
 
 def _sortKey(valu):
     '''
-    Group a sort key by type so that heapq never compares values of different
-    types, which would raise a TypeError for a heterogeneous result set (such as
-    a poly property holding both strings and ints). Real numbers share a group so
-    that ints and floats still order against each other.
+    Group a sort key by type so that values of different types are never
+    compared, which would raise a TypeError for a heterogeneous result set (such
+    as a property holding both strings and ints). Real numbers share a group
+    so that ints and floats still order against each other.
     '''
     if isinstance(valu, (int, float)):
         return ('', valu)
 
     return (type(valu).__name__, valu)
+
+def _raiseNoCompare(name):
+    mesg = f'The {name} command received values which cannot be compared.'
+    raise s_exc.StormRuntimeError(mesg=mesg)
+
+def _getTypedSortKey(runt, argv, reverse):
+    '''
+    Resolve the sort key for a typed value using the ordering defined by its type.
+
+    Args:
+        runt (Runtime): The Storm runtime.
+        argv: The (possibly typed) value to order by.
+        reverse (bool): True when ordering for the lowest value.
+
+    Returns:
+        A sortable key, None if the type cannot order the value, or
+        s_common.novalu if the value is not typed.
+    '''
+    if not isinstance(argv, s_stormtypes.Valu) or (ptyp := runt.model.type(argv.valu[0])) is None:
+        return s_common.novalu
+
+    if (key := ptyp.getSortKey(argv.valu[1], virts=argv.virts, reverse=reverse)) is s_common.novalu:
+        return None
+
+    # composite keys of different model types are grouped rather than compared
+    if isinstance(key, (list, tuple)):
+        return ('tuple', ptyp.name, key)
+
+    return _sortKey(key)
 
 async def _getMinMaxKey(runt, argv, reverse):
     '''
@@ -4847,14 +4881,8 @@ async def _getMinMaxKey(runt, argv, reverse):
     if valu is None:
         return None
 
-    # a typed value orders itself (eg it:version, ival, str)
-    if isinstance(argv, s_stormtypes.Valu):
-        if (ptyp := runt.model.type(argv.valu[0])) is not None:
-            key = ptyp.getSortKey(valu, virts=argv.virts, reverse=reverse)
-            if key is s_common.novalu:
-                return None
-
-            return _sortKey(key)
+    if (key := _getTypedSortKey(runt, argv, reverse)) is not s_common.novalu:
+        return key
 
     # an untyped 2/3-tuple is still treated as an interval
     if isinstance(valu, (list, tuple)):
@@ -4872,12 +4900,14 @@ class MaxCmd(Cmd):
 
     Notes:
 
-        Values are ordered using the ordering defined by their type. Strings order
-        lexically and case insensitively. Intervals order by the end being sought.
+        Values are ordered using the ordering defined by their type. Intervals
+        order by the end being sought.
         it:version values order by epoch, major, minor, patch, and pre-release tier
         only, so versions which differ only within a pre-release tier (such as
         1.0.0-alpha.1 and 1.0.0-alpha.2) or only by build metadata compare equal.
-        Values which their type cannot order are skipped.
+        Values of different types are grouped by type rather than compared to each
+        other; values of the same type are ordered by that type. Values which their
+        type cannot order are skipped.
 
     Examples:
 
@@ -4928,14 +4958,23 @@ class MaxCmd(Cmd):
             if (valu := await _getMinMaxKey(self.runt, self.opts.valu, False)) is None:
                 continue
 
-            if len(heap) < size:
-                heapq.heappush(heap, (valu, counter, (node, path)))
-            elif valu > heap[0][0]:
-                heapq.heapreplace(heap, (valu, counter, (node, path)))
+            try:
+                if len(heap) < size:
+                    heapq.heappush(heap, (valu, counter, (node, path)))
+                elif valu > heap[0][0]:
+                    heapq.heapreplace(heap, (valu, counter, (node, path)))
+
+            except TypeError:
+                _raiseNoCompare(self.name)
 
             counter += 1
 
-        for _, _, item in sorted(heap, key=lambda x: x[0], reverse=True):
+        try:
+            heap.sort(key=lambda x: x[0], reverse=True)
+        except TypeError:
+            _raiseNoCompare(self.name)
+
+        for _, _, item in heap:
             yield item
 
 class MinCmd(Cmd):
@@ -4944,12 +4983,14 @@ class MinCmd(Cmd):
 
     Notes:
 
-        Values are ordered using the ordering defined by their type. Strings order
-        lexically and case insensitively. Intervals order by the end being sought.
+        Values are ordered using the ordering defined by their type. Intervals
+        order by the end being sought.
         it:version values order by epoch, major, minor, patch, and pre-release tier
         only, so versions which differ only within a pre-release tier (such as
         1.0.0-alpha.1 and 1.0.0-alpha.2) or only by build metadata compare equal.
-        Values which their type cannot order are skipped.
+        Values of different types are grouped by type rather than compared to each
+        other; values of the same type are ordered by that type. Values which their
+        type cannot order are skipped.
 
     Examples:
 
@@ -4999,14 +5040,163 @@ class MinCmd(Cmd):
             if (valu := await _getMinMaxKey(self.runt, self.opts.valu, True)) is None:
                 continue
 
-            if len(heap) < size:
-                heapq.heappush(heap, (_RevSortKey(valu), counter, (node, path)))
-            elif valu < heap[0][0].key:
-                heapq.heapreplace(heap, (_RevSortKey(valu), counter, (node, path)))
+            try:
+                if len(heap) < size:
+                    heapq.heappush(heap, (_RevSortKey(valu), counter, (node, path)))
+                elif valu < heap[0][0].key:
+                    heapq.heapreplace(heap, (_RevSortKey(valu), counter, (node, path)))
+
+            except TypeError:
+                _raiseNoCompare(self.name)
 
             counter += 1
 
-        for _, _, item in sorted(heap, key=lambda x: x[0].key):
+        try:
+            heap.sort(key=lambda x: x[0].key)
+        except TypeError:
+            _raiseNoCompare(self.name)
+
+        for _, _, item in heap:
+            yield item
+
+def _getSortValuKey(valu):
+    '''
+    Resolve the sort key for an untyped scalar value.
+
+    Returns:
+        A sortable key, or None if the value cannot be ordered.
+    '''
+    if isinstance(valu, (int, float, str, bytes)):
+        return _sortKey(valu)
+
+    return None
+
+async def _getSortListKey(runt, items, reverse):
+    '''
+    Resolve the sort key for a list, ordering it element by element.
+
+    Returns:
+        A sortable key, or None if an element cannot be ordered.
+    '''
+    # a null element orders after set values in both directions since --reverse reverses the whole key
+    nullkey = (1,) if reverse else (-1,)
+
+    keys = []
+    for item in items:
+
+        if item is None:
+            keys.append(nullkey)
+            continue
+
+        if (key := await _getSortKey(runt, item, reverse)) is None:
+            return None
+
+        keys.append((0, key))
+
+    return ('list', tuple(keys))
+
+async def _getSortKey(runt, argv, reverse):
+    '''
+    Resolve the sort key used to order nodes for the sort command.
+
+    Args:
+        runt (Runtime): The Storm runtime.
+        argv: The (possibly typed) value to order by.
+        reverse (bool): True when ordering ascending, which orders an interval by its minimum.
+
+    Returns:
+        A sortable key, or None if the node should trail the ordered nodes.
+    '''
+    # walk lists before toprim() so that typed elements order by their type
+    if isinstance(argv, s_stormtypes.List):
+        argv = argv.valu
+
+    if isinstance(argv, (list, tuple)):
+        return await _getSortListKey(runt, argv, reverse)
+
+    valu = await s_stormtypes.toprim(argv)
+    if valu is None:
+        return None
+
+    if (key := _getTypedSortKey(runt, argv, reverse)) is not s_common.novalu:
+        return key
+
+    return _getSortValuKey(valu)
+
+class SortCmd(Cmd):
+    '''
+    Consume nodes and yield them ordered by the value of an expression.
+
+    Notes:
+
+        Values are ordered using the ordering defined by their type, the same as
+        the min and max commands. Intervals order by their minimum, or by their
+        maximum with --reverse.
+        Values of different types are grouped by type rather than compared to each
+        other; values of the same type are ordered by that type.
+        Lists, including array properties, order element by element, with typed
+        elements ordered by their type and null elements ordered after the set
+        values at that position. Nodes with equal values keep their inbound order.
+        Nodes without a value, or with a value or list element that cannot be
+        ordered, are yielded after the ordered nodes in their inbound order.
+
+        All inbound nodes are held in memory to be ordered, so the command raises
+        a HitLimit error if it receives more than 20,000 nodes. Use the limit, max,
+        or min commands to reduce the number of nodes before sorting.
+
+    Examples:
+
+        // Yield the phases of a plan in order of their :index
+        plan:phase | sort :index
+
+        // Yield the DNS A records for woot.com, most recently seen first
+        inet:dns:a:fqdn=woot.com | sort --reverse :seen
+
+        // Yield the it:dev:str nodes from shortest to longest
+        it:dev:str | sort $lib.len($node.value)
+
+    '''
+    name = 'sort'
+    readonly = True
+
+    def getArgParser(self):
+        pars = Cmd.getArgParser(self)
+        pars.add_argument('valu', help='The property or variable to sort by.')
+        pars.add_argument('--reverse', default=False, action='store_true',
+                          help='Yield nodes in descending order.')
+        return pars
+
+    async def execStormCmd(self, runt, genr):
+
+        sizemax = SORT_SIZE_MAX
+        reverse = self.opts.reverse
+
+        items = []
+        novalu = []
+
+        async for node, path in genr:
+
+            if len(items) + len(novalu) >= sizemax:
+                mesg = (f'The sort command is limited to {sizemax} nodes. Use the limit, max, or min '
+                        'commands to reduce the number of nodes.')
+                raise s_exc.HitLimit(mesg=mesg, limit=sizemax)
+
+            # ascending uses the min key and --reverse the max key (eg for an ival)
+            if (valu := await _getSortKey(self.runt, self.opts.valu, not reverse)) is None:
+                novalu.append((node, path))
+                continue
+
+            items.append((valu, (node, path)))
+
+        try:
+            items.sort(key=lambda x: x[0], reverse=reverse)
+        except TypeError:
+            _raiseNoCompare(self.name)
+
+        for _, item in items:
+            yield item
+
+        for item in novalu:
             yield item
 
 class DelNodeCmd(Cmd):

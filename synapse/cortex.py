@@ -880,7 +880,7 @@ class Cortex(s_oauth.OAuthMixin, s_axon.HasAxon, s_jsonstor.HasJsonStor, s_cell.
 
     # The Vertex Hub location for $lib.vertex is fixed (not a config option); tests
     # override these on the instance to point at a local mock hub.
-    _vertex_hub_url = 'https://hub.vertex.link'
+    _vertex_hub_url = s_const.VERTEX_HUB_URL
     _vertex_hub_ssl_verify = True
 
     # For the cortex, nexslog:en defaults to True
@@ -952,7 +952,7 @@ class Cortex(s_oauth.OAuthMixin, s_axon.HasAxon, s_jsonstor.HasJsonStor, s_cell.
         self.httpextapidb = self.slab.initdb('http:ext:apis')
         self.viewhookdb = self.slab.initdb('view:hooks')
 
-        await self.initCellVers('cortex:storage')
+        await self.initCellVers('cortex:storage', (self._migrateVertexDeployment,))
         await self.initCellVers('cortex:defaults')
 
         self.viewmeta = self.slab.initdb('view:meta')
@@ -4740,6 +4740,7 @@ class Cortex(s_oauth.OAuthMixin, s_axon.HasAxon, s_jsonstor.HasJsonStor, s_cell.
         '''
         self.addStormCmd(s_storm.MaxCmd)
         self.addStormCmd(s_storm.MinCmd)
+        self.addStormCmd(s_storm.SortCmd)
         self.addStormCmd(s_storm.TeeCmd)
         self.addStormCmd(s_storm.DiffCmd)
         self.addStormCmd(s_storm.OnceCmd)
@@ -5900,10 +5901,12 @@ class Cortex(s_oauth.OAuthMixin, s_axon.HasAxon, s_jsonstor.HasJsonStor, s_cell.
             await self.auth.addAuthGate(layr.iden, 'layer')
 
         for pdef in layrinfo.get('pushs', {}).values():
-            await self.runLayrPush(layr, pdef)
+            if pdef.get('enabled', True):
+                await self.runLayrPush(layr, pdef)
 
         for pdef in layrinfo.get('pulls', {}).values():
-            await self.runLayrPull(layr, pdef)
+            if pdef.get('enabled', True):
+                await self.runLayrPull(layr, pdef)
 
         await self.fire('core:layr:add', iden=layr.iden, offs=layr.addoffs)
 
@@ -5956,7 +5959,8 @@ class Cortex(s_oauth.OAuthMixin, s_axon.HasAxon, s_jsonstor.HasJsonStor, s_cell.
         layr.layrinfo['pushs'] = pushs
         self.layerdefs.set(layr.iden, layr.layrinfo)
 
-        await self.runLayrPush(layr, pdef)
+        if pdef.get('enabled', True):
+            await self.runLayrPush(layr, pdef)
 
     @s_nexus.Pusher.onPushAuto('layer:push:del', reader=False)
     async def delLayrPush(self, layriden, pushiden):
@@ -6003,7 +6007,8 @@ class Cortex(s_oauth.OAuthMixin, s_axon.HasAxon, s_jsonstor.HasJsonStor, s_cell.
         layr.layrinfo['pulls'] = pulls
         self.layerdefs.set(layr.iden, layr.layrinfo)
 
-        await self.runLayrPull(layr, pdef)
+        if pdef.get('enabled', True):
+            await self.runLayrPull(layr, pdef)
 
     @s_nexus.Pusher.onPushAuto('layer:pull:del', reader=False)
     async def delLayrPull(self, layriden, pulliden):
@@ -6025,6 +6030,66 @@ class Cortex(s_oauth.OAuthMixin, s_axon.HasAxon, s_jsonstor.HasJsonStor, s_cell.
         self.layerdefs.set(layr.iden, layr.layrinfo)
 
         await self.delActiveCoro(pulliden)
+
+    async def modLayrPush(self, layriden, iden, info):
+        '''
+        Modify the enabled field of a layer push configuration.
+        '''
+        info = self._reqLayrPushPullInfo(layriden, 'pushs', iden, info)
+        return await self._push('layer:push:mod', layriden, iden, info)
+
+    @s_nexus.Pusher.onPush('layer:push:mod', reader=False)
+    async def _modLayrPush(self, layriden, iden, info):
+        await self._modLayrPushPull(layriden, 'pushs', iden, info, self.runLayrPush)
+
+    async def modLayrPull(self, layriden, iden, info):
+        '''
+        Modify the enabled field of a layer pull configuration.
+        '''
+        info = self._reqLayrPushPullInfo(layriden, 'pulls', iden, info)
+        return await self._push('layer:pull:mod', layriden, iden, info)
+
+    @s_nexus.Pusher.onPush('layer:pull:mod', reader=False)
+    async def _modLayrPull(self, layriden, iden, info):
+        await self._modLayrPushPull(layriden, 'pulls', iden, info, self.runLayrPull)
+
+    def _reqLayrPushPullInfo(self, layriden, name, iden, info):
+
+        layr = self.layers.get(layriden)
+        if layr is None:
+            raise s_exc.NoSuchLayer(mesg=f'No such layer {layriden}', iden=layriden)
+
+        pdefs = layr.layrinfo.get(name)
+        if pdefs is None or pdefs.get(iden) is None:
+            raise s_exc.NoSuchIden(mesg=f'No layer {name} config for {iden=}', iden=iden)
+
+        return s_schemas.reqValidPushPullMod(info)
+
+    async def _modLayrPushPull(self, layriden, name, iden, info, runfunc):
+
+        layr = self.layers.get(layriden)
+        if layr is None:
+            return
+
+        pdefs = layr.layrinfo.get(name)
+        if pdefs is None:
+            return
+
+        pdef = pdefs.get(iden)
+        if pdef is None:
+            return
+
+        enabled = info['enabled']
+        if pdef.get('enabled', True) == enabled:
+            return
+
+        pdef['enabled'] = enabled
+        self.layerdefs.set(layr.iden, layr.layrinfo)
+
+        if enabled:
+            await runfunc(layr, pdef)
+        else:
+            await self.delActiveCoro(iden)
 
     async def syncLayerNodeEdits(self, layr, offs, wait=True, compat=False, withmeta=False):
 
@@ -6189,6 +6254,8 @@ class Cortex(s_oauth.OAuthMixin, s_axon.HasAxon, s_jsonstor.HasJsonStor, s_cell.
         Note:
             This should only be called with a reasonably static Cortex
             due to possible races.
+
+            Push and pull configurations are not copied to the new layer.
         '''
         layr = self.layers.get(iden, None)
         if layr is None:
@@ -6197,6 +6264,10 @@ class Cortex(s_oauth.OAuthMixin, s_axon.HasAxon, s_jsonstor.HasJsonStor, s_cell.
         ldef = ldef or {}
         ldef['iden'] = s_common.guid()
         ldef.setdefault('creator', self.auth.rootuser.iden)
+
+        # feeds are keyed by config iden; set here so the nexus event carries it
+        ldef['pushs'] = {}
+        ldef['pulls'] = {}
 
         return await self._push('layer:clone', iden, ldef)
 
@@ -6953,6 +7024,14 @@ class Cortex(s_oauth.OAuthMixin, s_axon.HasAxon, s_jsonstor.HasJsonStor, s_cell.
         decryption.pop('deploy', None)
         return decryption
 
+    async def _migrateVertexDeployment(self):
+        depl = self.cellmeta.get('vertex:deployment')
+        if depl is None or 'offline' in depl:
+            return
+
+        depl['offline'] = False
+        self.cellmeta.set('vertex:deployment', depl)
+
     async def _onSetMetaVertexDeployment(self, newdepl, olddepl):
         '''
         A vertex:deployment metahook: when the deployment key rotates (an old
@@ -6962,7 +7041,12 @@ class Cortex(s_oauth.OAuthMixin, s_axon.HasAxon, s_jsonstor.HasJsonStor, s_cell.
 
         RSA-OAEP is randomized, so each mirror re-encrypts to its own (equivalent)
         ciphertext; every node still recovers the same seed with the new key.
+
+        A deployment with no offline flag is stored with it set to false.
         '''
+        # an older leader, or a nexus log entry replayed after the storage migration, omits the flag
+        newdepl.setdefault('offline', False)
+
         if olddepl is None:
             return
 

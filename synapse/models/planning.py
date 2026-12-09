@@ -115,6 +115,9 @@ modeldefs = (
             ('plan:procedure:step', ('guid', {}), {
                 'props': (
 
+                    ('id', ('base:id', {}), {
+                        'doc': 'The ID of the step, unique within the procedure.'}),
+
                     ('phase', ('plan:phase', {}), {
                         'doc': 'The phase that the step belongs within.'}),
 

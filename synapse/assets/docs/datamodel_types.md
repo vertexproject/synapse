@@ -4631,6 +4631,17 @@ This type implements the following interfaces:
 
 - `('entity:event', {})`
 
+<a id="dm-type-entity-removed"></a>
+
+### entity:removed
+
+An event where an actor removed an item.
+The `entity:removed` type is derived from the base type: [`guid`](#dm-type-guid).
+
+This type implements the following interfaces:
+
+- `('entity:event', {})`
+
 <a id="dm-type-entity-revoked"></a>
 
 ### entity:revoked
@@ -7760,6 +7771,31 @@ The `inet:service:emote` type is derived from the base type: [`guid`](#dm-type-g
 
 This type implements the following interfaces:
 
+- `('inet:service:action', {'deprecated': {'eoldate': '2027-04-01'}})`
+- `('inet:service:object', {})`
+
+<a id="dm-type-inet-service-created"></a>
+
+### inet:service:created
+
+An event where a service account or agent created a service object.
+The `inet:service:created` type is derived from the base type: [`entity:created`](#dm-type-entity-created).
+
+This type implements the following interfaces:
+
+- `('entity:activity', {})`
+- `('inet:service:action', {})`
+
+<a id="dm-type-inet-service-removed"></a>
+
+### inet:service:removed
+
+An event where a service account or agent removed a service object.
+The `inet:service:removed` type is derived from the base type: [`entity:removed`](#dm-type-entity-removed).
+
+This type implements the following interfaces:
+
+- `('entity:event', {})`
 - `('inet:service:action', {})`
 
 <a id="dm-type-inet-service-access-action-taxonomy"></a>
@@ -12538,6 +12574,12 @@ This interface extends the following interfaces:
 
 - [`base:activity`](#dm-type-base-activity)
 
+<a id="dm-type-entity-removable"></a>
+
+### entity:removable
+
+An interface implemented by forms which represent things which can be removed.
+
 <a id="dm-type-entity-resolvable"></a>
 
 ### entity:resolvable
@@ -12856,6 +12898,20 @@ This interface defines the following properties:
 
 An interface common to service objects which can have comments made about them.
 
+<a id="dm-type-inet-service-creatable"></a>
+
+### inet:service:creatable
+
+An interface common to service objects which can be created by a service account or agent.
+
+This interface extends the following interfaces:
+
+- [`entity:creatable`](#dm-type-entity-creatable)
+
+This interface defines the following properties:
+
+- `:creator` ([`inet:service:account`](#dm-type-inet-service-account) or [`inet:service:agent`](#dm-type-inet-service-agent)) - The service account or agent which created the object.
+
 <a id="dm-type-inet-service-joinable"></a>
 
 ### inet:service:joinable
@@ -12876,16 +12932,30 @@ Properties common to objects within a service platform.
 
 This interface extends the following interfaces:
 
-- [`inet:service:base`](#dm-type-inet-service-base)
 - [`meta:observable`](#dm-type-meta-observable)
+- [`inet:service:base`](#dm-type-inet-service-base)
+- [`inet:service:creatable`](#dm-type-inet-service-creatable)
+- [`inet:service:removable`](#dm-type-inet-service-removable)
 
 This interface defines the following properties:
 
-- `:creator` ([`inet:service:account`](#dm-type-inet-service-account) or [`inet:service:agent`](#dm-type-inet-service-agent)) - The service account or agent which created the object.
 - `:period` ([`it:lifespan`](#dm-type-it-lifespan)) - The period when the object existed.
-- `:remover` ([`inet:service:account`](#dm-type-inet-service-account) or [`inet:service:agent`](#dm-type-inet-service-agent)) - The service account or agent which removed or decommissioned the object.
 - `:status` ([`title`](#dm-type-title)) - The status of the object.
 - `:url` ([`inet:url`](#dm-type-inet-url)) - The primary URL associated with the object.
+
+<a id="dm-type-inet-service-removable"></a>
+
+### inet:service:removable
+
+An interface common to service objects which can be removed by a service account or agent.
+
+This interface extends the following interfaces:
+
+- [`entity:removable`](#dm-type-entity-removable)
+
+This interface defines the following properties:
+
+- `:remover` ([`inet:service:account`](#dm-type-inet-service-account) or [`inet:service:agent`](#dm-type-inet-service-agent)) - The service account or agent which removed or decommissioned the object.
 
 <a id="dm-type-inet-service-subscriber"></a>
 

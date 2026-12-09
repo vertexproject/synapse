@@ -98,11 +98,12 @@ layerPushPullSchema = {
     'type': 'object',
     'properties': {
         'url': {'type': 'string'},
-        'time': {'type': 'number'},
-        'soffs': {'type': 'number', 'minimum': 0},
-        'offs': {'type': 'number'},
+        'time': {'type': 'integer'},
+        'soffs': {'type': 'integer', 'minimum': 0},
+        'offs': {'type': 'integer'},
         'iden': {'type': 'string', 'pattern': s_config.re_iden},
         'user': {'type': 'string', 'pattern': s_config.re_iden},
+        'enabled': {'type': 'boolean'},
         'queue:size': {'type': 'integer', 'default': s_const.layer_pdef_qsize,
                        'minimum': 1, 'maximum': s_const.layer_pdef_qsize_max},
         'chunk:size': {'type': 'integer', 'default': s_const.layer_pdef_csize,
@@ -114,6 +115,16 @@ layerPushPullSchema = {
 }
 reqValidPush = s_config.getJsValidator(layerPushPullSchema)
 reqValidPull = reqValidPush
+
+layerPushPullModSchema = {
+    'type': 'object',
+    'properties': {
+        'enabled': {'type': 'boolean'},
+    },
+    'additionalProperties': False,
+    'required': ['enabled'],
+}
+reqValidPushPullMod = s_config.getJsValidator(layerPushPullModSchema)
 
 loglevelSchema = {'type': 'string', 'enum': list(s_const.LOG_LEVEL_CHOICES.keys())}
 reqValidLoglevel = s_config.getJsValidator(loglevelSchema)

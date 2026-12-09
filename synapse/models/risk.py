@@ -641,6 +641,9 @@ modeldefs = (
             (('risk:leak', 'leaked', 'meta:observable'), {
                 'doc': 'The leak included the disclosure of the target node.'}),
 
+            (('risk:leak', 'leaked', 'meta:aggregate'), {
+                'doc': 'The target node counts the items disclosed in the leak.'}),
+
             (('risk:loss:funds', 'had', 'econ:payment'), {
                 'doc': 'The loss of funds included the payment.'}),
 

@@ -8312,40 +8312,40 @@ words\tword\twrd'''
             self.eq(200, await core.callStorm(scmd, opts=opts))
             await visi.delRule((True, ('axon', 'upload')))
 
-            # wput
+            # wput, and inet.http.post with a sha256 field, which sends the
+            # same file from the axon: reading the file and sending it out to
+            # a URL are separate capabilities, and both are required
 
-            scmd = 'return($lib.axon.wput($sha256, $url, method=post, ssl=({"verify": false})).code)'
-            with self.raises(s_exc.AuthDeny):
-                await core.callStorm(scmd, opts=opts)
+            needget = f'User {visi.name!r} ({visi.iden}) must have permission axon.get'
+            needwput = f'User {visi.name!r} ({visi.iden}) must have permission axon.wput'
 
-            # reading the blob is not enough to send it back out to a URL
-            await visi.addRule((True, ('axon', 'get')))
-
-            with self.raises(s_exc.AuthDeny) as exc:
-                await core.callStorm(scmd, opts=opts)
-
-            mesg = f'User {visi.name!r} ({visi.iden}) must have permission axon.wput'
-            self.eq(exc.exception.get('mesg'), mesg)
-
-            await visi.addRule((True, ('axon', 'wput')))
-            self.eq(200, await core.callStorm(scmd, opts=opts))
-            await visi.delRule((True, ('axon', 'wput')))
-            await visi.delRule((True, ('axon', 'get')))
-
-            # inet.http.post with a sha256 field reaches the same axon.wput gate
-
-            scmd = '''
+            wput = 'return($lib.axon.wput($sha256, $url, method=post, ssl=({"verify": false})).code)'
+            post = '''
                 $field = ({"name": "f", "sha256": $sha256, "filename": "f.json"})
                 return($lib.inet.http.post($url, fields=([$field]), ssl=({"verify": false})).code)
             '''
-            with self.raises(s_exc.AuthDeny) as exc:
-                await core.callStorm(scmd, opts=opts)
 
-            self.eq(exc.exception.get('mesg'), mesg)
+            for scmd in (wput, post):
 
-            await visi.addRule((True, ('axon', 'wput')))
-            self.eq(200, await core.callStorm(scmd, opts=opts))
-            await visi.delRule((True, ('axon', 'wput')))
+                with self.raises(s_exc.AuthDeny) as exc:
+                    await core.callStorm(scmd, opts=opts)
+                self.eq(exc.exception.get('mesg'), needget)
+
+                await visi.addRule((True, ('axon', 'get')))
+                with self.raises(s_exc.AuthDeny) as exc:
+                    await core.callStorm(scmd, opts=opts)
+                self.eq(exc.exception.get('mesg'), needwput)
+                await visi.delRule((True, ('axon', 'get')))
+
+                await visi.addRule((True, ('axon', 'wput')))
+                with self.raises(s_exc.AuthDeny) as exc:
+                    await core.callStorm(scmd, opts=opts)
+                self.eq(exc.exception.get('mesg'), needget)
+
+                await visi.addRule((True, ('axon', 'get')))
+                self.eq(200, await core.callStorm(scmd, opts=opts))
+                await visi.delRule((True, ('axon', 'get')))
+                await visi.delRule((True, ('axon', 'wput')))
 
             # urlfile
 

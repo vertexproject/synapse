@@ -1144,6 +1144,21 @@ class AhaTest(s_test.SynTest):
                         svcentry = await aha.getAhaSvcByType('testcell00')
                         self.eq('000.testcell00.synapse', svcentry.get('name'))
 
+                        # a dead first aha:servers url does not stop first boot from
+                        # finding the leader, for followers or not
+                        ahaurls = svc.conf.get('aha:servers')
+                        svc.conf['aha:servers'] = ('ssl://127.0.0.1:1/', *ahaurls)
+
+                        async with s_telepath.loadTeleCell(dirn):
+
+                            self.eq('aha://testcell00...', await svc._getBootParentUrl())
+
+                            with mock.patch.dict(os.environ, {'SYN_PROVISION_FOLLOWER': '1'}), \
+                                 mock.patch.object(s_cell, 'PROV_FOLLOWER_WAIT_INTERVAL', 0.0):
+                                self.eq('aha://testcell00...', await svc._getBootParentUrl())
+
+                        svc.conf['aha:servers'] = ahaurls
+
                         # a discovery request for the existing type mints the next peer URL
                         key = s_provision.deriveKey(secret)
                         async with await s_provision.ProvCast.anit(key, port, group=group) as cli:

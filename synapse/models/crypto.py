@@ -598,6 +598,13 @@ modeldefs = (
                     ('crypto:key', {}),
                     ('meta:observable', {}),
                 ),
+                'display': {
+                    'columns': (
+                        {'type': 'prop', 'opts': {'name': 'bits'}},
+                        {'type': 'prop', 'opts': {'name': 'public:exponent'}},
+                        {'type': 'prop', 'opts': {'name': 'public:modulus'}},
+                    ),
+                },
                 'props': (
 
                     ('public:modulus', ('hex', {}), {
@@ -753,6 +760,15 @@ modeldefs = (
                 'interfaces': (
                     ('meta:observable', {}),
                 ),
+                'display': {
+                    'columns': (
+                        {'type': 'prop', 'opts': {'name': 'sha1'}},
+                        {'type': 'prop', 'opts': {'name': 'issuer'}},
+                        {'type': 'prop', 'opts': {'name': 'subject'}},
+                        {'type': 'prop', 'opts': {'name': 'validity:notbefore'}},
+                        {'type': 'prop', 'opts': {'name': 'validity:notafter'}},
+                    ),
+                },
                 'props': (
 
                     ('key', (
@@ -898,6 +914,13 @@ modeldefs = (
                 'doc': 'A revocation relationship between a CRL and an X.509 certificate.'}),
 
             ('crypto:x509:signedfile', ('comp', {'fields': (('cert', 'crypto:x509:cert'), ('file', 'file:bytes'))}), {
+                'display': {
+                    'columns': (
+                        {'type': 'prop', 'opts': {'name': 'cert::sha1'}},
+                        {'type': 'prop', 'opts': {'name': 'cert::subject'}},
+                        {'type': 'prop', 'opts': {'name': 'file::sha256'}},
+                    ),
+                },
                 'props': (
                     ('cert', ('crypto:x509:cert', {}), {
                         'doc': 'The certificate for the key which signed the file.', 'computed': True, }),

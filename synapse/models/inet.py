@@ -685,36 +685,47 @@ class Fqdn(s_types.Type):
 
     async def _normPyStr(self, valu, opts):
 
-        valu = unicodedata.normalize('NFKC', valu)
+        # NFKC and the unicode full stops leave an ASCII value as it is
+        if not valu.isascii():
+            valu = unicodedata.normalize('NFKC', valu)
+            valu = regex.sub(udots, '.', valu)
 
-        valu = regex.sub(udots, '.', valu)
         valu = valu.replace('[.]', '.')
         valu = valu.replace('(.)', '.')
 
         # strip leading/trailing .
         valu = valu.strip().strip('.')
 
-        try:
-            valu = idna.encode(valu, uts46=True).decode('utf8')
-        except idna.IDNAError:
+        # an ASCII name with no punycode, empty, or oversized labels normalizes to its lowercase form
+        if valu.isascii() and 'xn--' not in valu.lower() and all(0 < len(part) < 64 for part in valu.split('.')):
+            valu = valu.lower()
+
+        else:
             try:
-                valu = valu.lower().encode('idna').decode('utf8')
-            except UnicodeError:
-                mesg = 'Failed to encode/decode the value with idna/utf8.'
-                raise s_exc.BadTypeValu(valu=valu, name=self.name,
-                                        mesg=mesg) from None
+                valu = idna.encode(valu, uts46=True).decode('utf8')
+            except idna.IDNAError:
+                try:
+                    valu = valu.lower().encode('idna').decode('utf8')
+                except UnicodeError:
+                    mesg = 'Failed to encode/decode the value with idna/utf8.'
+                    raise s_exc.BadTypeValu(valu=valu, name=self.name,
+                                            mesg=mesg) from None
 
         if not fqdnre.match(valu):
             raise s_exc.BadTypeValu(valu=valu, name=self.name,
                                     mesg=f'FQDN failed to match fqdnre [{fqdnre.pattern}]')
 
         # Make sure we *don't* get an IP address
-        try:
-            socket.inet_pton(socket.AF_INET, valu)
-            raise s_exc.BadTypeValu(valu=valu, name=self.name,
-                                    mesg='FQDN Got an IP address instead')
-        except OSError:
-            pass
+        if valu.replace('.', '').isdigit():
+            try:
+                socket.inet_pton(socket.AF_INET, valu)
+                raise s_exc.BadTypeValu(valu=valu, name=self.name,
+                                        mesg='FQDN Got an IP address instead')
+            except OSError:
+                pass
+
+        # a name within the DNS length limit has few enough labels to build without yielding
+        doyield = len(valu) > 253
 
         parts = valu.split('.', 1)
         subs = pinfo = {'host': (self.hosttype.typehash, parts[0], {})}
@@ -728,13 +739,19 @@ class Fqdn(s_types.Type):
             nextfo['host'] = (self.hosttype.typehash, parts[0], {})
 
             pinfo = nextfo
-            await asyncio.sleep(0)
+            if doyield:
+                await asyncio.sleep(0)
 
         pinfo['issuffix'] = (self.booltype.typehash, True, {})
 
         return valu, {'subs': subs}
 
     def repr(self, valu):
+
+        # idna leaves a lowercase ASCII name without punycode labels as it is
+        if valu.isascii() and 'xn--' not in valu and valu == valu.lower():
+            return valu
+
         try:
             return idna.decode(valu.encode('utf8'), uts46=True)
         except idna.IDNAError:
@@ -1575,6 +1592,9 @@ modeldefs = (
 
                     ('registrant:name', ('entity:name', {}), {
                         'doc': 'The name of the entity which registered the ASN.'}),
+
+                    ('created', ('time', {}), {
+                        'doc': 'The date the ASN was allocated.'}),
                 ),
                 'doc': 'An Autonomous System Number (ASN).'}),
 
@@ -1624,6 +1644,9 @@ modeldefs = (
                     ('net:max', ('inet:ip', {}), {
                         'computed': True,
                         'doc': 'The last IP in the range assigned to the ASN.'}),
+
+                    ('created', ('time', {}), {
+                        'doc': 'The date the subnet was allocated.'}),
                 ),
                 'doc': 'An Autonomous System Number (ASN) and its associated IP address range.'}),
 
@@ -1941,6 +1964,12 @@ modeldefs = (
                 'doc': 'An HTTP response returned by a server.'}),
 
             ('inet:hyperlink', ('guid', {}), {
+                'display': {
+                    'columns': (
+                        {'type': 'prop', 'opts': {'name': 'url'}},
+                        {'type': 'prop', 'opts': {'name': 'title'}},
+                    ),
+                },
                 'props': (
                     ('url', ('inet:url', {}), {
                         'doc': 'The URL target of the hyperlink.'}),
@@ -2315,6 +2344,14 @@ modeldefs = (
                 'interfaces': (
                     ('meta:usable', {}),
                 ),
+                'display': {
+                    'columns': (
+                        {'type': 'prop', 'opts': {'name': 'date'}},
+                        {'type': 'prop', 'opts': {'name': 'from'}},
+                        {'type': 'prop', 'opts': {'name': 'to'}},
+                        {'type': 'prop', 'opts': {'name': 'subject'}},
+                    ),
+                },
                 'props': (
                     ('id', ('base:id', {}), {
                         'doc': 'The ID parsed from the "message-id" header.'}),
@@ -2926,7 +2963,8 @@ modeldefs = (
             ('inet:service:emote', ('guid', {}), {
                 'template': {'title': 'emote', 'verb': 'posted'},
                 'interfaces': (
-                    ('inet:service:action', {}),
+                    ('inet:service:action', {'deprecated': {'eoldate': '2027-04-01'}}),
+                    ('inet:service:object', {}),
                 ),
                 'props': (
                     ('about', ('inet:service:object', {}), {
@@ -2935,8 +2973,86 @@ modeldefs = (
                     ('text', ('str', {}), {
                         'ex': ':partyparrot:',
                         'doc': 'The unicode or emote text of the reaction.'}),
+
+                    ('actor', None, {
+                        'deprecated': {'eoldate': '2027-04-01'},
+                        'doc': 'Deprecated. Please use :creator.'}),
+
+                    ('actor:name', None, {
+                        'deprecated': {'eoldate': '2027-04-01'},
+                        'doc': 'Deprecated. Please use :creator:name.'}),
+
+                    ('time', None, {
+                        'deprecated': {'eoldate': '2027-04-01'},
+                        'doc': 'Deprecated. Please use :period.'}),
+
+                    ('activity', None, {
+                        'deprecated': {'eoldate': '2027-04-01'},
+                        'doc': 'Deprecated.'}),
+
+                    ('session', None, {
+                        'deprecated': {'eoldate': '2027-04-01'},
+                        'doc': 'Deprecated.'}),
+
+                    ('client', None, {
+                        'deprecated': {'eoldate': '2027-04-01'},
+                        'doc': 'Deprecated.'}),
+
+                    ('client:host', None, {
+                        'deprecated': {'eoldate': '2027-04-01'},
+                        'doc': 'Deprecated.'}),
+
+                    ('client:software', None, {
+                        'deprecated': {'eoldate': '2027-04-01'},
+                        'doc': 'Deprecated.'}),
+
+                    ('server', None, {
+                        'deprecated': {'eoldate': '2027-04-01'},
+                        'doc': 'Deprecated.'}),
+
+                    ('server:host', None, {
+                        'deprecated': {'eoldate': '2027-04-01'},
+                        'doc': 'Deprecated.'}),
                 ),
                 'doc': 'An emote or reaction by an account.'}),
+
+            ('inet:service:created', ('entity:created', {}), {
+                'interfaces': (
+                    ('inet:service:action', {}),
+                ),
+                'props': (
+
+                    # The parent form's interfaces take precedence over inet:service:action
+                    # so the :actor property restates the inet:service:action declaration.
+                    ('actor', (
+                            ('inet:service:account', {}),
+                            ('inet:service:agent', {}),
+                        ), {
+                        'doc': 'The service account or agent which created the object.'}),
+
+                    ('item', ('inet:service:creatable', {}), {
+                        'doc': 'The service object which the actor created.'}),
+                ),
+                'doc': 'An event where a service account or agent created a service object.'}),
+
+            ('inet:service:removed', ('entity:removed', {}), {
+                'interfaces': (
+                    ('inet:service:action', {}),
+                ),
+                'props': (
+
+                    # The parent form's interfaces take precedence over inet:service:action
+                    # so the :actor property restates the inet:service:action declaration.
+                    ('actor', (
+                            ('inet:service:account', {}),
+                            ('inet:service:agent', {}),
+                        ), {
+                        'doc': 'The service account or agent which removed the object.'}),
+
+                    ('item', ('inet:service:removable', {}), {
+                        'doc': 'The service object which the actor removed.'}),
+                ),
+                'doc': 'An event where a service account or agent removed a service object.'}),
 
             ('inet:service:access:action:taxonomy', ('taxonomy', {}), {
                 'interfaces': (
@@ -3356,8 +3472,10 @@ modeldefs = (
                 'doc': 'Properties common to objects within a service platform.',
                 'template': {'title': 'object'},
                 'interfaces': (
-                    ('inet:service:base', {}),
                     ('meta:observable', {}),
+                    ('inet:service:base', {}),
+                    ('inet:service:creatable', {}),
+                    ('inet:service:removable', {}),
                 ),
                 'props': (
 
@@ -3369,12 +3487,38 @@ modeldefs = (
 
                     ('period', ('it:lifespan', {}), {
                         'doc': 'The period when the {title} existed.'}),
+                ),
+            }),
 
+            ('inet:service:creatable', {
+
+                'doc': 'An interface common to service objects which can be created by a service account or agent.',
+                'template': {'title': 'object'},
+                'interfaces': (
+                    ('entity:creatable', {}),
+                ),
+                'props': (
+
+                    # The :creator property declares a subset of the forms which implement the
+                    # entity:actor interface. This must remain a subset of the entity:actor
+                    # forms to stay consistent with the :creator property declared by the
+                    # entity:creatable interface.
                     ('creator', (
                             ('inet:service:account', {}),
                             ('inet:service:agent', {}),
                         ), {
                         'doc': 'The service account or agent which created the {title}.'}),
+                ),
+            }),
+
+            ('inet:service:removable', {
+
+                'doc': 'An interface common to service objects which can be removed by a service account or agent.',
+                'template': {'title': 'object'},
+                'interfaces': (
+                    ('entity:removable', {}),
+                ),
+                'props': (
 
                     ('remover', (
                             ('inet:service:account', {}),

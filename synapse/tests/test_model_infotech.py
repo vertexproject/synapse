@@ -2869,6 +2869,10 @@ class InfotechModelTest(s_t_utils.SynTest):
 
         async with self.getTestCore() as core:
 
+            display = core.model.type('it:os:windows:registry:entry').info.get('display')
+            self.eq(['key', 'name', 'value'],
+                    [col['opts']['name'] for col in display['columns']])
+
             nodes = await core.nodes('''
                 [ it:os:windows:service=*
                     :name=Woot

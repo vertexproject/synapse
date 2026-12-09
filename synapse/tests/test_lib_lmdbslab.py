@@ -1,6 +1,7 @@
 import os
 import asyncio
 import pathlib
+import threading
 import multiprocessing
 import synapse.exc as s_exc
 import synapse.glob as s_glob
@@ -2283,20 +2284,35 @@ class LmdbSlabTest(s_t_utils.SynTest):
 
             os.makedirs(dstpath)
 
-            yielded = {'v': False}
+            ran = threading.Event()
+            copied = {}
 
             async def marker():
-                yielded['v'] = True
+                ran.set()
+
+            class Proxy:
+
+                def __init__(self, lenv):
+                    self.lenv = lenv
+
+                def copy(self, *args, **kwargs):
+                    copied['thrd'] = threading.get_ident()
+                    copied['ran'] = ran.wait(timeout=10)
+                    return self.lenv.copy(*args, **kwargs)
+
+            loopthrd = threading.get_ident()
 
             async with await s_lmdbslab.LmdbBackup.anit(srcpath) as backup:
-                task = asyncio.get_running_loop().create_task(marker())
-                await backup.saveto(dstpath)
 
-                # a scheduled task only runs once the loop regains control; if
-                # saveto() yields to the loop (executor offload), marker() has
-                # already run by the time saveto() returns.
-                self.true(yielded['v'])
-                await task
+                with patch.object(backup, 'lenv', Proxy(backup.lenv)):
+                    task = asyncio.get_running_loop().create_task(marker())
+                    await backup.saveto(dstpath)
+                    await task
+
+            # the copy ran off the loop thread and the loop stayed free to run
+            # marker() while the copy was waiting
+            self.ne(loopthrd, copied['thrd'])
+            self.true(copied['ran'])
 
             self.true(os.path.isfile(os.path.join(dstpath, 'data.mdb')))
 

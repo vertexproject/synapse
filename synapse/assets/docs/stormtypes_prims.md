@@ -2894,6 +2894,48 @@ The name of the Layer.
 **Returns:**
 The type is [`str`](#stormprims-str-f527).
 
+<a id="stormprims-layer-pulls"></a>
+
+### pulls
+
+The pull configurations of the layer.
+
+Examples:
+    Disable every pull configuration of the layer::
+
+        for ($iden, $pull) in $layer.pulls {
+            $pull.enabled = (false)
+        }
+
+    Enable a pull configuration of the layer::
+
+        $layer.pulls.$pulliden.enabled = (true)
+
+
+**Returns:**
+The pull configurations of the layer. The return type is [`layer:pulls`](#stormprims-layer-pulls-f527).
+
+<a id="stormprims-layer-pushs"></a>
+
+### pushs
+
+The push configurations of the layer.
+
+Examples:
+    Disable every push configuration of the layer::
+
+        for ($iden, $push) in $layer.pushs {
+            $push.enabled = (false)
+        }
+
+    Enable a push configuration of the layer::
+
+        $layer.pushs.$pushiden.enabled = (true)
+
+
+**Returns:**
+The push configurations of the layer. The return type is [`layer:pushs`](#stormprims-layer-pushs-f527).
+
 <a id="stormprims-layer-repr"></a>
 
 ### repr()
@@ -2959,6 +3001,178 @@ Notes:
 
 **Yields:**
 Yields messages describing any index inconsistencies. The return type is [`list`](#stormprims-list-f527).
+
+<a id="stormprims-layer-pull-f527"></a>
+
+## layer:pull
+
+Implements the Storm API for a layer pull configuration.
+
+
+<a id="stormprims-layer-pull-created"></a>
+
+### created
+
+The time the configuration was created.
+
+**Returns:**
+The return type is `time`.
+
+<a id="stormprims-layer-pull-creator"></a>
+
+### creator
+
+The iden of the user who added the configuration.
+
+**Returns:**
+The return type is [`str`](#stormprims-str-f527).
+
+<a id="stormprims-layer-pull-enabled"></a>
+
+### enabled
+
+Set to true if the configuration is enabled.
+
+Setting this to false stops the configuration, and setting it to true starts it again
+from its current offset. Setting it requires admin privileges on the layer, and setting
+it to true also requires the `telepath.open` permission.
+
+
+**Returns:**
+The return type is [`boolean`](#stormprims-boolean-f527).
+When this is used to set the value, it does not have a return type.
+
+<a id="stormprims-layer-pull-iden"></a>
+
+### iden
+
+The iden of the configuration.
+
+**Returns:**
+The type is [`str`](#stormprims-str-f527).
+
+<a id="stormprims-layer-pull-offs"></a>
+
+### offs
+
+The current offset of the configuration, or -1 if nothing has been synced.
+
+**Returns:**
+The return type is `int`.
+
+<a id="stormprims-layer-pull-soffs"></a>
+
+### soffs
+
+The layer offset the configuration started from.
+
+**Returns:**
+The return type is `int`.
+
+<a id="stormprims-layer-pull-url"></a>
+
+### url
+
+The telepath URL of the remote layer or feed, with any password hidden.
+
+**Returns:**
+The return type is [`str`](#stormprims-str-f527).
+
+<a id="stormprims-layer-pulls-f527"></a>
+
+## layer:pulls
+
+Implements the Storm API for the pull configurations of a layer.
+
+Iterating yields (iden, `layer:pull`) tuples, and a `layer:pull` may be
+dereferenced by its iden. A missing iden raises `NoSuchIden`.
+
+
+<a id="stormprims-layer-push-f527"></a>
+
+## layer:push
+
+Implements the Storm API for a layer push configuration.
+
+
+<a id="stormprims-layer-push-created"></a>
+
+### created
+
+The time the configuration was created.
+
+**Returns:**
+The return type is `time`.
+
+<a id="stormprims-layer-push-creator"></a>
+
+### creator
+
+The iden of the user who added the configuration.
+
+**Returns:**
+The return type is [`str`](#stormprims-str-f527).
+
+<a id="stormprims-layer-push-enabled"></a>
+
+### enabled
+
+Set to true if the configuration is enabled.
+
+Setting this to false stops the configuration, and setting it to true starts it again
+from its current offset. Setting it requires admin privileges on the layer, and setting
+it to true also requires the `telepath.open` permission.
+
+
+**Returns:**
+The return type is [`boolean`](#stormprims-boolean-f527).
+When this is used to set the value, it does not have a return type.
+
+<a id="stormprims-layer-push-iden"></a>
+
+### iden
+
+The iden of the configuration.
+
+**Returns:**
+The type is [`str`](#stormprims-str-f527).
+
+<a id="stormprims-layer-push-offs"></a>
+
+### offs
+
+The current offset of the configuration, or -1 if nothing has been synced.
+
+**Returns:**
+The return type is `int`.
+
+<a id="stormprims-layer-push-soffs"></a>
+
+### soffs
+
+The layer offset the configuration started from.
+
+**Returns:**
+The return type is `int`.
+
+<a id="stormprims-layer-push-url"></a>
+
+### url
+
+The telepath URL of the remote layer or feed, with any password hidden.
+
+**Returns:**
+The return type is [`str`](#stormprims-str-f527).
+
+<a id="stormprims-layer-pushs-f527"></a>
+
+## layer:pushs
+
+Implements the Storm API for the push configurations of a layer.
+
+Iterating yields (iden, `layer:push`) tuples, and a `layer:push` may be
+dereferenced by its iden. A missing iden raises `NoSuchIden`.
+
 
 <a id="stormprims-list-f527"></a>
 

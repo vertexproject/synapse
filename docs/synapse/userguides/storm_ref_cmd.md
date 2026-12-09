@@ -59,7 +59,7 @@ The full list of Storm commands (built-in and custom) available in a given insta
 Help for a specific Storm command can be displayed with `<command> --help`.
 
 > [!TIP]
-> This section details the usage and syntax for **built-in** Storm commands. Many of the commands below - such as `count`, `intersect`, `limit`, `max` / `min`, `uniq`, or the various `gen` (generate) commands - directly support analysis tasks.
+> This section details the usage and syntax for **built-in** Storm commands. Many of the commands below - such as `count`, `intersect`, `limit`, `max` / `min`, `sort`, `uniq`, or the various `gen` (generate) commands - directly support analysis tasks.
 >
 > Other commands, such as those used to manage daemons, queues, packages, or services, are likely of greater interest to Synapse administrators or developers.
 
@@ -103,6 +103,7 @@ Help for a specific Storm command can be displayed with `<command> --help`.
 - [scrape](storm_ref_cmd.md#storm-scrape)
 - [service](storm_ref_cmd.md#storm-service)
 - [sleep](storm_ref_cmd.md#storm-sleep)
+- [sort](storm_ref_cmd.md#storm-sort)
 - [spin](storm_ref_cmd.md#storm-spin)
 - [stats](storm_ref_cmd.md#storm-stats)
 - [storm.exec](storm_ref_cmd.md#storm-storm-exec)
@@ -1406,6 +1407,8 @@ The `max` command returns the node(s) from a given set that contain the highest 
 
 If `max` is used on a property whose type is an interval (`ival`) and you only specify the property name (e.g., `max :seen`), `max` will return the highest value of the interval's `.max` virtual property (`:seen.max`) by default.
 
+Values of different types are grouped by type rather than compared to each other; values of the same type are ordered by that type.
+
 **Syntax:**
 
 ```mdstorm
@@ -1471,6 +1474,8 @@ merge --help
 The `min` command returns the node(s) from a given set that contain the lowest value(s) for a specified secondary property, tag interval, or variable. By default a single node is returned. Use `--size` to return more than one node; results are yielded in **ascending** order.
 
 If `min` is used on a property whose type is an interval (`ival`) and you only specify the property name (e.g., `min :seen`), `min` will return the lowest value of the interval's `.min` virtual property (`:seen.min`) by default.
+
+Values of different types are grouped by type rather than compared to each other; values of the same type are ordered by that type.
 
 **Syntax:**
 
@@ -1606,7 +1611,7 @@ The `movetag` command moves a Synapse tag and its associated tag tree from one l
 - Deleting the old tag(s) from the nodes.
 - Setting the `:isnow` property of the old `syn:tag` node(s) to reference the new `syn:tag` node.
   - The old `syn:tag` nodes are **not** deleted.
-  - Once the `:isnow` property is set, attempts to apply the old tag will automatically result in the new tag being applied.
+  - Once the `:isnow` property is set, attempts to apply the old tag, or any tag beneath it, will automatically result in the corresponding new tag being applied.
 
 See also the [tag](storm_ref_cmd.md#storm-tag) command.
 
@@ -2040,6 +2045,53 @@ sleep --help
 ```mdstorm
 inet:email sleep 1.0
 ```
+
+<a id="storm-sort"></a>
+
+
+## sort
+
+The `sort` command consumes the nodes from a given set and yields them ordered by the value of a specified secondary property, tag interval, or variable. Results are yielded in **ascending** order by default. Use `--reverse` to yield them in **descending** order.
+
+> [!WARNING]
+> `sort` breaks the streaming of results. It must consume every inbound node before it yields any of them, so the first sorted result is only yielded after the last node has been consumed by `sort`.
+
+Values are ordered the same way as the [max](storm_ref_cmd.md#storm-max) and [min](storm_ref_cmd.md#storm-min) commands. If `sort` is used on a property whose type is an interval (`ival`) and you only specify the property name (e.g., `sort :seen`), nodes are ordered by the interval's `.min` virtual property (`:seen.min`), or by its `.max` virtual property (`:seen.max`) when `--reverse` is used.
+
+A list, such as `(:seen, :fqdn)` or an array property, is ordered element by element. Each typed element is ordered by its type, so an interval element is ordered by its minimum, or by its maximum when `--reverse` is used. A null element, such as an unset property, is ordered after the set values at that position in both directions, and the elements after it still order those nodes.
+
+**Syntax:**
+
+```mdstorm
+sort --help
+```
+
+**Examples:**
+
+Return the DNS A records for `woot.com`, ordered by when they were first seen:
+
+```mdstorm
+inet:dns:a:fqdn=woot.com | sort :seen.min
+```
+
+Return the DNS A records for `woot.com`, most recently seen first:
+
+```mdstorm
+inet:dns:a:fqdn=woot.com | sort --reverse :seen.max
+```
+
+Return the DNS A records for `woot.com` from the shortest to the longest duration:
+
+```mdstorm
+inet:dns:a:fqdn=woot.com | sort :seen.duration
+```
+
+**Usage Notes:**
+
+- The sort is stable; nodes with equal values are yielded in the order they were received.
+- Values of different types are grouped by type rather than compared to each other; values of the same type are ordered by that type.
+- Nodes without a value for the specified property or variable, or with a value or list element that cannot be ordered, are yielded after the ordered nodes, in the order they were received.
+- `sort` must hold every inbound node in memory before it can yield any of them, so it raises a `HitLimit` error if it receives more than 20,000 nodes. Use the [limit](storm_ref_cmd.md#storm-limit), [max](storm_ref_cmd.md#storm-max), or [min](storm_ref_cmd.md#storm-min) commands to reduce or select from a larger set of nodes.
 
 <a id="storm-spin"></a>
 
@@ -2531,6 +2583,7 @@ Storm includes `vertex.*` commands that allow you to register a deployment with 
 - [vertex.packages.list](storm_ref_cmd.md#storm-vertex-packages-list)
 - [vertex.packages.versions](storm_ref_cmd.md#storm-vertex-packages-versions)
 - [vertex.register](storm_ref_cmd.md#storm-vertex-register)
+- [vertex.status](storm_ref_cmd.md#storm-vertex-status)
 
 Help for individual `vertex.*` commands can be displayed using:
 
@@ -2580,12 +2633,25 @@ vertex.packages.versions --help
 
 ### vertex.register
 
-The `vertex.register` command registers this deployment with the Vertex Hub.
+The `vertex.register` command registers this deployment with the Vertex Hub. For a Cortex which cannot reach the Vertex Hub, the `--offline` option generates and stores a key without contacting it and prints the public key to send to Vertex support.
 
 **Syntax:**
 
 ```mdstorm
 vertex.register --help
+```
+
+<a id="storm-vertex-status"></a>
+
+
+### vertex.status
+
+The `vertex.status` command shows this Cortex's Vertex Hub registration.
+
+**Syntax:**
+
+```mdstorm
+vertex.status --help
 ```
 
 <a id="storm-view"></a>

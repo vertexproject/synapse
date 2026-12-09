@@ -67,7 +67,7 @@ Add the user "Ron" with email address `ronthecat@vertex.link`:
 
 ```stormdoc
 storm> auth.user.add ron --email ronthecat@vertex.link
-User (ron) added with iden: ff497e2da1374daec7e70c44d3e08bb9
+User (ron) added with iden: 64b1f80d10dc9029478a68dc48770417
 ```
 
 > [!TIP]
@@ -85,7 +85,7 @@ Display information for user "Ron":
 
 ```stormdoc
 storm> auth.user.show ron
-User: ron (ff497e2da1374daec7e70c44d3e08bb9)
+User: ron (64b1f80d10dc9029478a68dc48770417)
 
   Locked: false
   Admin: false
@@ -93,7 +93,7 @@ User: ron (ff497e2da1374daec7e70c44d3e08bb9)
   Rules:
 
   Roles:
-    7beb71fbbd1ea17271d228d43007b2ec - all
+    d1ad5896559edf74d69a7ee851d97098 - all
 
   Gates:
 ```
@@ -180,7 +180,7 @@ Add the new role "cattribution analyst":
 
 ```stormdoc
 storm> auth.role.add "cattribution analyst"
-Role (cattribution analyst) added with iden: f9f771659c128bf83a33a9ed6087f6dd
+Role (cattribution analyst) added with iden: 11be394f123e79d9561e33c1fae64d10
 ```
 
 > [!TIP]
@@ -198,12 +198,12 @@ Display information for the "all" role:
 
 ```stormdoc
 storm> auth.role.show all
-Role: all (7beb71fbbd1ea17271d228d43007b2ec)
+Role: all (d1ad5896559edf74d69a7ee851d97098)
 
   Rules:
 
   Gates:
-    d5db2dcdca587c4d8ba95ab1b50d9763 - (view)
+    b19e5f7b277816c0dfb6c614a8c34bc5 - (view)
       [0  ] - view.read
 ```
 
@@ -670,17 +670,17 @@ Display all views:
 ```stormdoc
 storm> view.list
 
-View: d5db2dcdca587c4d8ba95ab1b50d9763 (name: default)
-  Creator: 13f8cb65250ed6b6e6abc2fc2aba91c8
+View: b19e5f7b277816c0dfb6c614a8c34bc5 (name: default)
+  Creator: 70919ec700eaafe1a20779a4bf9b88f9
   Layers:
-    e5de61f8a6a072aa0f5c891d53e8696a: default readonly: False
+    3e1a6d711685da45f6f7acd93bd63d86: default readonly: False
 ```
 
 Display the current layer:
 
 ```stormdoc
 storm> layer.get
-Layer: e5de61f8a6a072aa0f5c891d53e8696a (name: default) readonly: False creator: 13f8cb65250ed6b6e6abc2fc2aba91c8
+Layer: 3e1a6d711685da45f6f7acd93bd63d86 (name: default) readonly: False creator: 70919ec700eaafe1a20779a4bf9b88f9
 ```
 
 ##### View a Gate's Permissions
@@ -696,12 +696,12 @@ storm> auth.gate.show $lib.view.get().iden
 Gate Type: view
 
 Auth Gate Users:
-  13f8cb65250ed6b6e6abc2fc2aba91c8 - root
+  70919ec700eaafe1a20779a4bf9b88f9 - root
     Admin: true
     Rules:
 
 Auth Gate Roles:
-  7beb71fbbd1ea17271d228d43007b2ec - all
+  d1ad5896559edf74d69a7ee851d97098 - all
     Rules:
       [0  ] - view.read
 ```
@@ -713,7 +713,7 @@ storm> auth.gate.show $lib.layer.get().iden
 Gate Type: layer
 
 Auth Gate Users:
-  13f8cb65250ed6b6e6abc2fc2aba91c8 - root
+  70919ec700eaafe1a20779a4bf9b88f9 - root
     Admin: true
     Rules:
 
@@ -1848,33 +1848,3 @@ Locking all deprecated model elements.
 ### Check for Deprecated Model Elements
 
 The [model.deprecated.check](userguides/storm_ref_cmd.md#storm-model-deprecated-check) command checks for lock status and the existence of deprecated model elements in the Cortex. Warnings will be produced for any deprecated model elements which are unlocked or still in use in the Cortex. Once all warnings have been resolved, your Cortex will be ready for future model updates.
-
-<a id="admin_config_mirror"></a>
-
-## Configure a Mirrored Layer
-
-> [!NOTE]
-> Mirrored layers are deprecated in 2.x and will be removed in 3.0.0. The [layer.pull.add](userguides/storm_ref_cmd.md#storm-layer-pull-add) and [layer.push.add](userguides/storm_ref_cmd.md#storm-layer-push-add) commands can be used to configure streaming edits to/from layers in a separate Cortex.
-
-Once a mirrored layer is configured, it will need to stream down the entire history of events from the upstream layer. During this process, the layer will be readable but writes will hang due to needing to await the write-back A Cortex may be configured to mirror a layer from a remote Cortex which will synchronize all edits from the remote layer and use write-back support to facilitate edits originating from the downstream layer. The mirrored layer will be an exact copy of the layer on the remote system including all edit history and will only allow changes which are first sent to the upstream layer.
-
-When configuring a mirrored layer, you may choose to mirror from a remote layer *or* from the top layer of a remote view. If you choose to mirror from the top layer of a remote view, that view will have the opportunity to fire triggers and enforce model constraints on the changes being provided by the mirrored layer.
-
-To specify a remote layer as the upstream, use a Telepath URL which includes the shared object `*/layer/<layeriden>` such as:
-
-```text
-aha://cortex.loop.vertex.link/*/layer/8ea600d1732f2c4ef593120b3226dea3
-```
-
-To specify a remote view, use the shared object `*/view/<viewiden>` such as:
-
-```text
-aha://cortex.loop.vertex.link/*/view/8ea600d1732f2c4ef593120b3226dea3
-```
-
-When you specify a `--mirror` option to the `layer.add` command or within a layer definition provided to the `$lib.layer.add()` Storm API the telepath URL will not be checked. This allows configuration of a remote layer or view which is not yet provisioned or is currently offline.
-
-> [!NOTE]
-> To allow write access, the telepath URL must allow admin access to the remote Cortex due to being able to fabricate edit origins. The telepath URL may use aliased names or TLS client side certs to prevent credential disclosure.
-
-Once a mirrored layer is configured, it will need to stream down the entire history of events from the upstream layer. During this process, the layer will be readable but writes will hang due to needing to await the write-back to be fully caught up to guarantee that edits are immediately observable like a normal layer. During that process, you may track progress by calling the `getMirrorStatus()` API on the `layer` object within the Storm runtime.

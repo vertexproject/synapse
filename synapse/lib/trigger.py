@@ -409,12 +409,10 @@ class Trigger:
         self.tdef = tdef
         self.iden = tdef.get('iden')
         self.lockwarned = False
+        self.userwarned = False
         self.startcount = 0
         self.errcount = 0
         self.lasterrs = collections.deque((), maxlen=5)
-
-        useriden = self.tdef.get('user')
-        self.user = self.view.core.auth.user(useriden)
 
     async def set(self, name, valu):
         '''
@@ -427,7 +425,9 @@ class Trigger:
             return
 
         if name == 'user':
-            self.user = await self.view.core.auth.reqUser(valu)
+            await self.view.core.auth.reqUser(valu)
+            self.userwarned = False
+            self.lockwarned = False
 
         if name == 'storm':
             await self.view.core.getStormQuery(valu)
@@ -455,11 +455,22 @@ class Trigger:
 
     async def _execute(self, node, vars=None):
 
-        locked = self.user.info.get('locked')
-        if locked:
+        useriden = self.tdef.get('user')
+        user = self.view.core.auth.user(useriden)
+        if user is None:
+            mesg = f'Skipping trigger execution because user {useriden} does not exist'
+            self.errcount += 1
+            self.lasterrs.append(mesg)
+            if not self.userwarned:
+                self.userwarned = True
+                logger.warning(f'{mesg} (trigger {self.iden})')
+
+            return
+
+        if user.info.get('locked'):
             if not self.lockwarned:
                 self.lockwarned = True
-                logger.warning(f'Skipping trigger execution because user {self.user.iden} is locked')
+                logger.warning(f'Skipping trigger execution because user {user.iden} is locked')
             return
 
         storm = self.tdef.get('storm')
@@ -477,7 +488,7 @@ class Trigger:
         optvars['form'] = node.ndef[0]
         optvars['valu'] = node.ndef[1]
 
-        opts = {'vars': vars, 'user': self.user.iden, 'view': self.view.iden}
+        opts = {'vars': vars, 'user': user.iden, 'view': self.view.iden}
 
         self.startcount += 1
 

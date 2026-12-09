@@ -666,14 +666,18 @@ class CellTest(s_t_utils.SynTest):
                 indx = min(self.calls - 1, len(self.results) - 1)
                 return self.results[indx]
 
-        def mockopen(results, failopens=0):
+        def mockopen(results, failopens=0, dead=()):
             proxy = FakeAhaProxy(results)
+            proxy.urls = []
             state = {'opens': 0}
 
             async def openurl(url, **kwargs):
                 state['opens'] += 1
-                if state['opens'] <= failopens:
+                proxy.urls.append(url)
+
+                if state['opens'] <= failopens or url in dead:
                     raise ConnectionError('nope')
+
                 return proxy
 
             return proxy, openurl
@@ -747,6 +751,47 @@ class CellTest(s_t_utils.SynTest):
                      mock.patch.object(s_cell, 'PROV_FOLLOWER_WARN_TIMEOUT', 0.0):
                     with mock.patch.dict(os.environ, follower):
                         self.eq('aha://testcell00...', await cell._getBootParentUrl())
+
+                # a dead first aha:servers url falls through to the next one
+                deadurl = 'ssl://dead.synapse'
+                cell.conf['aha:servers'] = (deadurl, 'ssl://aha00.synapse')
+
+                proxy, openurl = mockopen([svcdef], dead=(deadurl,))
+                with mock.patch.object(s_telepath, 'openurl', openurl):
+                    with self.getLoggerStream('synapse.lib.cell') as stream:
+                        self.eq('aha://testcell00...', await cell._getBootParentUrl())
+                        await stream.expect('Unable to query AHA server ssl://dead.synapse')
+                self.eq([deadurl, 'ssl://aha00.synapse'], proxy.urls)
+
+                # an AHA server with no leader is an answer: later urls are not tried
+                proxy, openurl = mockopen([None])
+                with mock.patch.object(s_telepath, 'openurl', openurl):
+                    self.none(await cell._getBootParentUrl())
+                self.eq([deadurl], proxy.urls)
+
+                # every aha:servers url unreachable -> the last error is raised
+                proxy, openurl = mockopen([svcdef], dead=cell.conf['aha:servers'])
+                with mock.patch.object(s_telepath, 'openurl', openurl):
+                    with self.raises(ConnectionError):
+                        await cell._getBootParentUrl()
+                self.eq(list(cell.conf['aha:servers']), proxy.urls)
+
+                # follower + dead first aha:servers url rotates to the next one
+                proxy, openurl = mockopen([None, svcdef], dead=(deadurl,))
+                with mock.patch.object(s_telepath, 'openurl', openurl), \
+                     mock.patch.object(s_cell, 'PROV_FOLLOWER_WAIT_INTERVAL', 0.0):
+                    with mock.patch.dict(os.environ, follower):
+                        self.eq('aha://testcell00...', await cell._getBootParentUrl())
+                self.eq([deadurl, 'ssl://aha00.synapse'], proxy.urls)
+                self.eq(2, proxy.calls)
+
+                # follower + every url dead cycles back to the first url
+                proxy, openurl = mockopen([svcdef], failopens=3)
+                with mock.patch.object(s_telepath, 'openurl', openurl), \
+                     mock.patch.object(s_cell, 'PROV_FOLLOWER_WAIT_INTERVAL', 0.0):
+                    with mock.patch.dict(os.environ, follower):
+                        self.eq('aha://testcell00...', await cell._getBootParentUrl())
+                self.eq([deadurl, 'ssl://aha00.synapse', deadurl, 'ssl://aha00.synapse'], proxy.urls)
 
     async def test_cell_getLocalUrl(self):
         with self.getTestDir() as dirn:

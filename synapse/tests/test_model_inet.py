@@ -1,6 +1,8 @@
 import asyncio
 import logging
 
+import idna
+
 import synapse.exc as s_exc
 import synapse.common as s_common
 import synapse.tests.utils as s_t_utils
@@ -252,15 +254,17 @@ class InetModelTest(s_t_utils.SynTest):
 
         async with self.getTestCore() as core:
 
-            nodes = await core.nodes('[ inet:asn=123 :registrant:name=COOL :registrant={[ ou:org=* ]} :seen=(2020, 2021) ]')
+            nodes = await core.nodes('[ inet:asn=123 :registrant:name=COOL :registrant={[ ou:org=* ]} :seen=(2020, 2021) :created=2020-03-04 ]')
             self.len(1, nodes)
             node = nodes[0]
             self.eq(node.ndef, ('inet:asn', 123))
             self.propeq(node, 'registrant:name', 'COOL')
             self.propeq(nodes[0], 'seen', (1577836800000000, 1609459200000000, 31622400000000))
             self.len(1, await core.nodes('inet:asn :registrant -> ou:org'))
+            self.propeq(node, 'created', 1583280000000000)
+            self.len(1, await core.nodes('inet:asn:created=2020-03-04'))
 
-            nodes = await core.nodes('[ inet:asnet=(54959, (1.2.3.4, 5.6.7.8)) :seen=2022 ]')
+            nodes = await core.nodes('[ inet:asnet=(54959, (1.2.3.4, 5.6.7.8)) :seen=2022 :created=2020-03-04 ]')
             self.len(1, nodes)
             node = nodes[0]
             self.eq(node.ndef, ('inet:asnet', (('inet:asn', 54959), ('inet:net', ((4, 0x01020304), (4, 0x05060708))))))
@@ -269,6 +273,8 @@ class InetModelTest(s_t_utils.SynTest):
             self.propeq(node, 'net:min', (4, 0x01020304))
             self.propeq(node, 'net:max', (4, 0x05060708))
             self.nn(node.get('seen'))
+            self.propeq(node, 'created', 1583280000000000)
+            self.len(1, await core.nodes('inet:asnet:created@=(2020, 2021)'))
             self.len(1, await core.nodes('inet:ip=1.2.3.4'))
             self.len(1, await core.nodes('inet:ip=5.6.7.8'))
 
@@ -517,6 +523,20 @@ class InetModelTest(s_t_utils.SynTest):
             # defanging works
             self.eq(await t.norm('example[.]vertex(.)link'), expected)
 
+            # an ASCII name is lowercased, including labels which are not valid IDNA labels
+            self.eq('_dmarc.vertex.link', (await t.norm('_dmarc.Vertex.link'))[0])
+            self.eq('-a-.vertex.link', (await t.norm('-a-.vertex.link'))[0])
+            self.eq('ab--cd.vertex.link', (await t.norm('AB--cd.vertex.link'))[0])
+            self.eq('xn--abc.link', (await t.norm('XN--ABC.link'))[0])
+            self.eq('a' * 63 + '.link', (await t.norm('A' * 63 + '.link'))[0])
+
+            # a label over 63 characters, or an empty label, is not valid
+            with self.raises(s_exc.BadTypeValu):
+                await t.norm('a' * 64 + '.link')
+
+            with self.raises(s_exc.BadTypeValu):
+                await t.norm('a..link')
+
             # Demonstrate Valid IDNA
             fqdn = 'tèst.èxamplè.link'
             ex_fqdn = 'xn--tst-6la.xn--xampl-3raf.link'
@@ -629,6 +649,9 @@ class InetModelTest(s_t_utils.SynTest):
             # IP addresses are NOT valid FQDNs
             with self.raises(s_exc.BadTypeValu):
                 await t.norm('1.2.3.4')
+
+            # but digit labels which are not an IP address are
+            self.eq('1.2.3', (await t.norm('1.2.3'))[0])
 
             # Form Tests ======================================================
 
@@ -767,6 +790,18 @@ class InetModelTest(s_t_utils.SynTest):
             # treats an existing A-label as already valid, so the drift can only
             # be corrected by decoding the value back to unicode first.
             self.eq((await t.norm('xn--aa-iuk.link'))[0], 'xn--aa-iuk.link')
+
+            # the ASCII norm and repr fast paths match idna wherever idna accepts the name
+            for valu in ('vertex.link', 'WWW.Vertex.LINK', 'a-b.c0.link', 'A' * 63 + '.link', '1.2.3.com', 'x.y'):
+                norm = (await t.norm(valu))[0]
+                self.eq(norm, idna.encode(valu, uts46=True).decode())
+                self.eq(t.repr(norm), idna.decode(norm, uts46=True))
+
+            # uppercase, punycode, and non-ASCII values are decoded by idna
+            self.eq(t.repr('Vertex.LINK'), 'vertex.link')
+            self.eq(t.repr('XN--TST-6LA.link'), 'tèst.link')
+            self.eq(t.repr('xn--tst-6la.link'), 'tèst.link')
+            self.eq(t.repr('tèst.link'), 'tèst.link')
 
     async def test_fqdn_suffix(self):
         # Demonstrate FQDN suffix/zone behavior
@@ -3163,6 +3198,14 @@ class InetModelTest(s_t_utils.SynTest):
 
         async with self.getTestCore() as core:
 
+            cols = {
+                'inet:email:message': ['date', 'from', 'to', 'subject'],
+                'inet:hyperlink': ['url', 'title'],
+            }
+            for form, names in cols.items():
+                display = core.model.type(form).info.get('display')
+                self.eq(names, [col['opts']['name'] for col in display['columns']])
+
             flow = s_common.guid()
 
             q = '''
@@ -3964,16 +4007,72 @@ class InetModelTest(s_t_utils.SynTest):
 
             nodes = await core.nodes('''
                 [ inet:service:emote=*
-                    :actor={ inet:service:account:username=visi }
+                    :creator={ inet:service:account:username=visi }
                     :about={[ it:dev:repo=* :name=vertex ]}
                     :text=":gothparrot:"
+                    :period=(2024-01-01, ?)
+                    :status=active
+                    :url=https://vertex.link/emotes/gothparrot
                 ]
             ''')
             self.nn(nodes[0].get('about'))
-            self.nn(nodes[0].get('actor'))
+            self.nn(nodes[0].get('creator'))
             self.propeq(nodes[0], 'text', ':gothparrot:')
+            self.propeq(nodes[0], 'status', 'active')
+            self.propeq(nodes[0], 'url', 'https://vertex.link/emotes/gothparrot')
+            self.propeq(nodes[0], 'period', (1704067200000000, 9223372036854775807, 0xffffffffffffffff))
             self.len(1, await core.nodes('inet:service:emote :about -> it:dev:repo +:name=vertex'))
+            self.len(1, await core.nodes('inet:service:emote :creator -> inet:service:account +:username=visi'))
+
+            emote = core.model.form('inet:service:emote')
+            self.true(emote.implements('inet:service:action'))
+            self.true(emote.implements('inet:service:object'))
+            self.true(emote.implements('inet:service:creatable'))
+            self.true(emote.implements('inet:service:removable'))
+
+            ifaces = dict(emote.type.info.get('interfaces'))
+            self.eq({'deprecated': {'eoldate': '2027-04-01'}}, ifaces.get('inet:service:action'))
+            self.eq({}, ifaces.get('inet:service:object'))
+
+            # props emotes only have from inet:service:action are deprecated but keep their type
+            message = core.model.form('inet:service:message')
+            for name in ('actor', 'actor:name', 'time', 'activity', 'session', 'client',
+                         'client:host', 'client:software', 'server', 'server:host'):
+                prop = emote.prop(name)
+                self.eq({'eoldate': '2027-04-01'}, prop.deprecated, msg=name)
+                self.eq(message.prop(name).typedef, prop.typedef, msg=name)
+
+            self.eq('Deprecated. Please use :creator.', emote.prop('actor').info.get('doc'))
+            self.eq('Deprecated. Please use :creator:name.', emote.prop('actor:name').info.get('doc'))
+            self.eq('Deprecated. Please use :period.', emote.prop('time').info.get('doc'))
+            self.eq('Deprecated.', emote.prop('session').info.get('doc'))
+
+            for name in ('id', 'platform', 'seen', 'url', 'status', 'period', 'creator', 'creator:name', 'remover'):
+                self.false(emote.prop(name).deprecated, msg=name)
+
+            msgs = await core.stormlist('''
+                inet:service:emote:text=":gothparrot:"
+                [ :actor={ inet:service:account:username=visi } :time=2024 ]
+            ''')
+            self.stormHasNoErr(msgs)
+            self.stormIsInWarn('The property inet:service:emote:actor is deprecated and will be removed on or after 2027-04-01.', msgs)
+            self.stormIsInWarn('The property inet:service:emote:time is deprecated and will be removed on or after 2027-04-01.', msgs)
             self.len(1, await core.nodes('inet:service:emote :actor -> inet:service:account +:username=visi'))
+
+            nodes = await core.nodes('''
+                inet:service:emote:text=":gothparrot:"
+                [ :creator={ inet:service:account:username=visi }
+                  :creator:name=visi
+                  :remover={ inet:service:account:username=visi } ]
+            ''')
+            self.eq('inet:service:account', nodes[0].get('creator')[0])
+            self.eq('inet:service:account', nodes[0].get('remover')[0])
+            self.propeq(nodes[0], 'creator:name', 'visi')
+            self.len(1, await core.nodes('inet:service:emote:text=":gothparrot:" :creator -> inet:service:account +:username=visi'))
+            self.len(1, await core.nodes('inet:service:emote:text=":gothparrot:" :remover -> inet:service:account +:username=visi'))
+
+            with self.raises(s_exc.BadTypeValu):
+                await core.nodes('inet:service:emote:text=":gothparrot:" [ :creator={[ ou:org=* ]} ]')
 
             # inet:service:comment uses the inet:service:commentable interface for :about
             nodes = await core.nodes('''
@@ -4112,6 +4211,89 @@ class InetModelTest(s_t_utils.SynTest):
             self.eq('inet:service:agent', nodes[0].get('remover')[0])
             self.len(1, await core.nodes('inet:service:channel:id=C1234 :creator -> inet:service:agent'))
             self.len(1, await core.nodes('inet:service:channel:id=C1234 :remover -> inet:service:agent'))
+
+            # service objects implement the creatable and removable interfaces
+            chan = core.model.form('inet:service:channel')
+            self.true(chan.implements('inet:service:creatable'))
+            self.true(chan.implements('inet:service:removable'))
+            self.true(chan.implements('entity:creatable'))
+            self.true(chan.implements('entity:removable'))
+
+            for form in ('inet:service:created', 'inet:service:removed'):
+                self.true(core.model.form(form).implements('inet:service:action'))
+
+            self.true(core.model.form('inet:service:created').implements('entity:activity'))
+            self.true(core.model.form('inet:service:removed').implements('entity:event'))
+
+            nodes = await core.nodes('''
+                [ inet:service:created=*
+                    :actor={ inet:service:account | limit 1 }
+                    :time=20250102
+                    :period=(20250102, 20250103)
+                    :item={ inet:service:channel:id=C1234 }
+                    :client=tcp://1.2.3.4
+                    :session={[ inet:service:session=* ]}
+                    :platform={ inet:service:platform | limit 1 }
+                ]
+            ''')
+            self.len(1, nodes)
+            self.eq('inet:service:account', nodes[0].get('actor')[0])
+            self.eq('inet:service:channel', nodes[0].get('item')[0])
+            self.propeq(nodes[0], 'time', 1735776000000000)
+            self.propeq(nodes[0], 'client', 'tcp://1.2.3.4')
+            self.nn(nodes[0].get('period'))
+            self.nn(nodes[0].get('session'))
+            self.nn(nodes[0].get('platform'))
+            self.len(1, await core.nodes('inet:service:created :item -> inet:service:channel +:id=C1234'))
+            self.len(1, await core.nodes('inet:service:created :actor -> inet:service:account'))
+            self.len(1, await core.nodes('inet:service:created :session -> inet:service:session'))
+            self.len(1, await core.nodes('entity:created +inet:service:created'))
+
+            nodes = await core.nodes('''
+                [ inet:service:removed=*
+                    :actor={ inet:service:agent | limit 1 }
+                    :time=20250104
+                    :item={ inet:service:channel:id=C1234 }
+                    :client=tcp://1.2.3.4
+                    :session={ inet:service:session | limit 1 }
+                    :platform={ inet:service:platform | limit 1 }
+                ]
+            ''')
+            self.len(1, nodes)
+            self.eq('inet:service:agent', nodes[0].get('actor')[0])
+            self.eq('inet:service:channel', nodes[0].get('item')[0])
+            self.propeq(nodes[0], 'time', 1735948800000000)
+            self.propeq(nodes[0], 'client', 'tcp://1.2.3.4')
+            self.nn(nodes[0].get('session'))
+            self.nn(nodes[0].get('platform'))
+            self.len(1, await core.nodes('inet:service:removed :item -> inet:service:channel +:id=C1234'))
+            self.len(1, await core.nodes('inet:service:removed :actor -> inet:service:agent'))
+            self.len(1, await core.nodes('entity:removed +inet:service:removed'))
+
+            # the service forms only accept service accounts or agents as the actor
+            with self.raises(s_exc.BadTypeValu):
+                await core.nodes('[ inet:service:created=* :actor={[ ou:org=* ]} ]')
+
+            with self.raises(s_exc.BadTypeValu):
+                await core.nodes('[ inet:service:removed=* :actor={[ ou:org=* ]} ]')
+
+            # the service forms only accept service objects as the item
+            with self.raises(s_exc.BadTypeValu):
+                await core.nodes('[ inet:service:created=* :item={[ ou:org=* ]} ]')
+
+            with self.raises(s_exc.BadTypeValu):
+                await core.nodes('[ inet:service:removed=* :item={[ ou:org=* ]} ]')
+
+            # emotes are service items which can be created and removed
+            q = 'inet:service:emote:text=":gothparrot:"'
+            nodes = await core.nodes(f'[ inet:service:created=* :item={{ {q} }} ]')
+            self.eq('inet:service:emote', nodes[0].get('item')[0])
+
+            nodes = await core.nodes(f'[ inet:service:removed=* :item={{ {q} }} ]')
+            self.eq('inet:service:emote', nodes[0].get('item')[0])
+
+            self.len(1, await core.nodes('inet:service:created :item -> inet:service:emote +:text=":gothparrot:"'))
+            self.len(1, await core.nodes('inet:service:removed :item -> inet:service:emote +:text=":gothparrot:"'))
 
     async def test_ipv4_fallback(self):
 

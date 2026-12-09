@@ -84,6 +84,7 @@ class PlanModelTest(s_t_utils.SynTest):
                     ]}
 
                     :firststep={[ plan:procedure:step=*
+                        :id=step001
                         :title="Are there vulnerable services?"
                         :desc="Scan the target network and identify available services."
                         :procedure=$guid as plan:procedure
@@ -126,6 +127,7 @@ class PlanModelTest(s_t_utils.SynTest):
 
             nodes = await core.nodes('plan:procedure :firststep -> plan:procedure:step')
             self.len(1, nodes)
+            self.propeq(nodes[0], 'id', 'step001')
             self.propeq(nodes[0], 'title', 'Are there vulnerable services?')
             self.propeq(nodes[0], 'desc', 'Scan the target network and identify available services.')
             self.nn(nodes[0].get('procedure'))

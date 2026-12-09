@@ -430,6 +430,10 @@ class LibHttp(s_stormtypes.Lib):
 
         if fields:
             if any(['sha256' in field for field in fields]):
+
+                # the request sends a file from the Axon, which requires
+                # what $lib.axon.wput() does: reading it and sending it out
+                self.runt.confirm(('axon', 'get'))
                 self.runt.confirm(('axon', 'wput'))
 
                 kwargs = {

@@ -3681,7 +3681,7 @@ Ingest a MITRE ATT&CK Flow diagram in JSON format.
 
 
 **Returns:**
-The it:mitre:attack:flow node representing the ingested attack flow diagram. The return type may be one of the following: [`node`](stormtypes_prims.md#stormprims-node-f527), `null`.
+The plan:procedure node representing the ingested attack flow diagram. The return type may be one of the following: [`node`](stormtypes_prims.md#stormprims-node-f527), `null`.
 
 <a id="stormlibs-lib-infosec-mitre-attack-flow-norm"></a>
 
@@ -7648,11 +7648,11 @@ This deployment's Vertex Hub registration info.
 Requires admin privileges.
 
 **Returns:**
-A dict with the deployment `iden` and `pubkey`, or null if not registered. The return type is [`dict`](stormtypes_prims.md#stormprims-dict-f527).
+A dict with the deployment `iden` (null when registered for offline use), its PEM encoded `pubkey` and an `offline` boolean, or null if not registered. The return type is [`dict`](stormtypes_prims.md#stormprims-dict-f527).
 
 <a id="stormlibs-lib-vertex-register"></a>
 
-### $lib.vertex.register(email, name=(null), reset=(false))
+### $lib.vertex.register(email=(null), name=(null), reset=(false), offline=(false))
 
 Register this deployment with the Vertex Hub.
 
@@ -7661,19 +7661,28 @@ deployment's cryptographic identity. The returned deployment iden is
 used to authenticate subsequent Vertex Hub requests. The email address
 must belong to an existing Vertex Hub account.
 
+Passing `offline` generates and stores the keypair without contacting
+the Vertex Hub, for a Cortex which cannot reach it, and returns the PEM
+encoded public key to send to Vertex support. The `$lib.vertex.packages`
+functions raise a `BadState` error on a Cortex registered for offline use.
+
 If this deployment is already registered, this raises unless `reset`
 is set. Passing `reset` creates a NEW deployment which may have
 different available power-ups.
 
+Registering, including with `offline` or `reset`, requires the
+`vertex.register` permission.
+
 **Args:**
 
-- `email` (`str`): The email address of the Vertex Hub account to register under.
+- `email` (`str`): The email address of the Vertex Hub account to register under. Required unless `offline` is set.
 - `name` (`str`): An optional name for the deployment. The Vertex Hub generates a default if not provided.
 - `reset` (`boolean`): Re-register even if already registered, creating a new deployment.
+- `offline` (`boolean`): Generate and store a keypair without contacting the Vertex Hub.
 
 
 **Returns:**
-The new deployment iden, or null if no Vertex Hub account exists for the email. The return type is [`str`](stormtypes_prims.md#stormprims-str-f527).
+The new deployment iden, null if no Vertex Hub account exists for the email, or with `offline` the PEM encoded public key to send to Vertex support. The return type is [`str`](stormtypes_prims.md#stormprims-str-f527).
 
 <a id="stormlibs-lib-vertex-packages"></a>
 

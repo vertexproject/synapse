@@ -6,6 +6,7 @@ import synapse.exc as s_exc
 
 import synapse.lib.cmd as s_cmd
 import synapse.lib.json as s_json
+import synapse.lib.const as s_const
 import synapse.lib.output as s_output
 import synapse.lib.httpapi as s_httpapi
 import synapse.lib.schemas as s_schemas
@@ -17,8 +18,7 @@ PKGS_PATH = '/api/v3/hub/packages'
 
 APIKEY_ENVAR = 'VERTEX_HUB_APIKEY'
 
-# the same hub a Cortex installs from ( see Cortex._vertex_hub_url )
-HUB_URL = 'https://hub.vertex.link'
+HUB_URL = s_const.VERTEX_HUB_URL
 
 def getRestData(byts):
     '''

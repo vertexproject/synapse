@@ -93,6 +93,70 @@ def reqTeleOpts(opts):
             mesg = f'The {name} option may only be used with an https:// Cortex URL.'
             raise s_exc.BadArg(mesg=mesg, arg=name)
 
+def getSslCtx(cadir=None, verify=True):
+    '''
+    Get the SSL context a CLI tool uses to verify an https:// server.
+
+    Args:
+        cadir (str): A directory of CAs to add to the TLS CA chain.
+        verify (bool): Verify the TLS certificate of the server.
+
+    Returns:
+        ssl.SSLContext: The SSL context.
+    '''
+    if cadir is None:
+        sslctx = ssl.create_default_context(purpose=ssl.Purpose.SERVER_AUTH)
+
+    else:
+
+        if not os.path.isdir(cadir):
+            mesg = f'The TLS CA directory does not exist: {cadir}'
+            raise s_exc.BadArg(mesg=mesg, arg='tls-ca-dir')
+
+        sslctx = s_common.getSslCtx(cadir, purpose=ssl.Purpose.SERVER_AUTH)
+
+    sslctx.verify_flags &= ~ssl.VERIFY_X509_STRICT
+
+    if not verify:
+        sslctx.check_hostname = False
+        sslctx.verify_mode = ssl.CERT_NONE
+
+    return sslctx
+
+async def getRestBody(resp):
+    '''
+    Get the parsed JSON body of a REST response.
+
+    Args:
+        resp (aiohttp.ClientResponse): The response.
+
+    Returns:
+        The parsed JSON body, or None if it is not JSON.
+    '''
+    try:
+        return s_json.loads(await resp.read())
+    except s_exc.BadJsonText:
+        return None
+
+async def getRestRetn(resp):
+    '''
+    Get the result from a REST response envelope.
+
+    Note:
+        The envelope only carries the exception name and message, so the errinfo
+        of the original exception cannot be recovered.
+
+    Args:
+        resp (aiohttp.ClientResponse): The response.
+
+    Returns:
+        The result from a successful response.
+
+    Raises:
+        synapse.exc.SynErr: The exception the envelope names, for any other response.
+    '''
+    return s_httpapi.result(resp.status, await getRestBody(resp))
+
 async def openurl(url, cadir=None, proxy=None, verify=True):
     '''
     Open a Cortex HTTP API client which duck types the Telepath CoreApi.
@@ -177,7 +241,7 @@ class HttpUpload(s_base.Base):
         url = self.core._getUrl('/api/v3/axon/files/put')
 
         async with self.core.sess.put(url, data=self._genrBytes(), **self.core.reqinfo) as resp:
-            return await self.core._getRestRetn(resp)
+            return await getRestRetn(resp)
 
     def _initUpload(self):
         self.queue = asyncio.Queue(maxsize=UPLOAD_QSIZE)
@@ -266,7 +330,7 @@ class HttpCortex(s_base.Base):
         # URL must never be logged. The s_urlhelp.sanitizeUrl() helper only masks a passwd.
         self.baseurl = getBaseUrl(info)
 
-        self.sslctx = self._initSslCtx(cadir, verify)
+        self.sslctx = getSslCtx(cadir=cadir, verify=verify)
 
         # NOTE: the kwargs used by every request. aiohttp only strips Authorization,
         # Cookie, and Proxy-Authorization from a cross origin redirect, so the X-API-KEY
@@ -309,50 +373,10 @@ class HttpCortex(s_base.Base):
         body = {'prop': 'meta:source:name', 'value': 'stormcli'}
 
         async with self.sess.post(self._getUrl('/api/v3/model/norm'), json=body, **self.reqinfo) as resp:
-            await self._getRestRetn(resp)
-
-    def _initSslCtx(self, cadir, verify):
-
-        if cadir is None:
-            sslctx = ssl.create_default_context(purpose=ssl.Purpose.SERVER_AUTH)
-
-        else:
-
-            if not os.path.isdir(cadir):
-                mesg = f'The TLS CA directory does not exist: {cadir}'
-                raise s_exc.BadArg(mesg=mesg, arg='tls-ca-dir')
-
-            sslctx = s_common.getSslCtx(cadir, purpose=ssl.Purpose.SERVER_AUTH)
-
-        sslctx.verify_flags &= ~ssl.VERIFY_X509_STRICT
-
-        if not verify:
-            sslctx.check_hostname = False
-            sslctx.verify_mode = ssl.CERT_NONE
-
-        return sslctx
+            await getRestRetn(resp)
 
     def _getUrl(self, path):
         return f'{self.baseurl}{path}'
-
-    async def _getRestBody(self, resp):
-        '''
-        Return the parsed JSON body of a response, or None if it is not JSON.
-        '''
-        try:
-            return s_json.loads(await resp.read())
-        except s_exc.BadJsonText:
-            return None
-
-    async def _getRestRetn(self, resp):
-        '''
-        Return the result from a REST response envelope.
-
-        Note:
-            The envelope only carries the exception name and message, so the errinfo
-            of the original exception cannot be recovered.
-        '''
-        return s_httpapi.result(resp.status, await self._getRestBody(resp))
 
     async def _reqRestOk(self, resp):
         '''
@@ -361,7 +385,7 @@ class HttpCortex(s_base.Base):
         if resp.status == 200:
             return
 
-        s_httpapi.result(resp.status, await self._getRestBody(resp))
+        s_httpapi.result(resp.status, await getRestBody(resp))
 
     async def storm(self, text, *, opts=None):
 
@@ -399,7 +423,7 @@ class HttpCortex(s_base.Base):
             body['opts'] = opts
 
         async with self.sess.post(self._getUrl('/api/v3/storm/call'), json=body, **self.reqinfo) as resp:
-            return await self._getRestRetn(resp)
+            return await getRestRetn(resp)
 
     async def exportStorm(self, text, *, opts=None):
 
@@ -443,7 +467,7 @@ class HttpCortex(s_base.Base):
     async def getCoreInfoV2(self):
 
         async with self.sess.get(self._getUrl('/api/v3/core/info'), **self.reqinfo) as resp:
-            return await self._getRestRetn(resp)
+            return await getRestRetn(resp)
 
     async def getAxonBytes(self, sha256):
 
@@ -453,7 +477,7 @@ class HttpCortex(s_base.Base):
 
             if resp.status != 200:
 
-                item = await self._getRestBody(resp)
+                item = await getRestBody(resp)
 
                 # normalize the HTTP message to match the Telepath API
                 if isinstance(item, dict) and item.get('code') == 'NoSuchFile':

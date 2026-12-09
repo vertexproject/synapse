@@ -1643,14 +1643,42 @@ class RuntNode(NodeBase):
 
         self.nid = nid
 
-    def get(self, name, defv=None, virts=None):
-        return self.pode[1]['props'].get(name, defv)
+    def get(self, name, defv=None, getr=None):
+
+        if name.startswith('#'):
+            return defv
+
+        if '.' in name:
+            (name, vname) = name.split('.', 1)
+
+            if not name:
+                if vname in self.view.core.model.metatypes:
+                    return defv
+
+                return self.valu(getr=self.form.type.getVirtGetr(vname))
+
+            if (prop := self.form.props.get(name)) is None:
+                raise s_exc.NoSuchProp.init(name)
+
+            getr = prop.type.getVirtGetr(vname)
+
+        if (valu := self.pode[1]['props'].get(name)) is None:
+            return defv
+
+        if getr is not None:
+            return getr((valu, None, None))
+
+        return valu
 
     def getWithVirts(self, name, defv=None, virts=None):
         return self.pode[1]['props'].get(name, defv), None
 
-    def has(self, name, virts=None):
-        return self.pode[1]['props'].get(name) is not None
+    def has(self, name, getr=None):
+
+        if (valu := self.pode[1]['props'].get(name)) is None:
+            return False
+
+        return getr is None or getr((valu, None, None)) is not None
 
     def _getStorProps(self):
         '''

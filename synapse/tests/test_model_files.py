@@ -9,6 +9,20 @@ class FileTest(s_t_utils.SynTest):
 
         async with self.getTestCore() as core:
 
+            cols = {
+                'file:exemplar:entry': ['file::sha256', 'path'],
+                'file:subfile:entry': ['parent::sha256', 'file::sha256', 'path'],
+                'file:stored:entry': ['file::sha256', 'path', 'created'],
+                'file:system:entry': ['host::name', 'file::sha256', 'path', 'created'],
+                'file:system:posix:entry': ['host::name', 'file::sha256', 'path', 'created'],
+                'file:archive:entry': ['parent::sha256', 'file::sha256', 'path', 'archived:size'],
+                'file:mime:rar:entry': ['parent::sha256', 'file::sha256', 'path', 'archived:size'],
+                'file:mime:zip:entry': ['parent::sha256', 'file::sha256', 'path', 'archived:size'],
+            }
+            for form, names in cols.items():
+                display = core.model.type(form).info.get('display')
+                self.eq(names, [col['opts']['name'] for col in display['columns']])
+
             iface = core.model.ifaces.get('file:entry')
             self.nn(iface)
             propnames = {p[0] for p in iface['props']}
@@ -252,6 +266,18 @@ class FileTest(s_t_utils.SynTest):
         # test to make sure pe metadata is well formed
         async with self.getTestCore() as core:
 
+            cols = {
+                'file:mime:pe': ['file::sha256', 'compiled', 'imphash', 'exports:libname', 'pdbpath'],
+                'file:mime:pe:export': ['file::sha256', 'name'],
+                'file:mime:pe:resource': ['file::sha256', 'type', 'langid', 'sha256'],
+                'file:mime:pe:section': ['file::sha256', 'name', 'sha256'],
+                'file:mime:elf': ['file::sha256', 'compiler:name', 'packer:name'],
+                'file:mime:macho': ['file::sha256', 'compiler:name', 'packer:name'],
+            }
+            for form, names in cols.items():
+                display = core.model.type(form).info.get('display')
+                self.eq(names, [col['opts']['name'] for col in display['columns']])
+
             fileiden = s_common.guid()
             exp_time = '201801010233'
 
@@ -387,6 +413,17 @@ class FileTest(s_t_utils.SynTest):
 
     async def test_model_filebytes_macho(self):
         async with self.getTestCore() as core:
+
+            cols = {
+                'file:mime:macho:loadcmd': ['file::sha256', 'file:offs', 'file:size', 'type'],
+                'file:mime:macho:section': ['file::sha256', 'file:offs', 'file:size', 'type', 'name', 'segment'],
+                'file:mime:macho:segment': ['file::sha256', 'file:offs', 'file:size', 'type', 'name', 'memsize'],
+                'file:mime:macho:uuid': ['file::sha256', 'file:offs', 'file:size', 'type', 'uuid'],
+                'file:mime:macho:version': ['file::sha256', 'file:offs', 'file:size', 'type', 'version'],
+            }
+            for form, names in cols.items():
+                display = core.model.type(form).info.get('display')
+                self.eq(names, [col['opts']['name'] for col in display['columns']])
 
             fileguid = s_common.guid()
             opts = {'vars': {'file': fileguid}}
@@ -585,6 +622,15 @@ class FileTest(s_t_utils.SynTest):
 
         async with self.getTestCore() as core:
 
+            cols = {
+                'file:mime:msdoc': ['file::sha256', 'created', 'lastsaved', 'author:name'],
+                'file:mime:msxls': ['file::sha256', 'created', 'lastsaved', 'author:name'],
+                'file:mime:msppt': ['file::sha256', 'created', 'lastsaved', 'author:name'],
+            }
+            for form, names in cols.items():
+                display = core.model.type(form).info.get('display')
+                self.eq(names, [col['opts']['name'] for col in display['columns']])
+
             fileguid = s_common.guid()
             opts = {'vars': {'fileguid': fileguid}}
 
@@ -657,6 +703,10 @@ class FileTest(s_t_utils.SynTest):
 
         async with self.getTestCore() as core:
 
+            display = core.model.type('file:mime:rtf').info.get('display')
+            self.eq(['file::sha256'],
+                    [col['opts']['name'] for col in display['columns']])
+
             fileguid = s_common.guid()
             opts = {'vars': {'fileguid': fileguid}}
 
@@ -677,6 +727,16 @@ class FileTest(s_t_utils.SynTest):
     async def test_model_file_meta_exif(self):
 
         async with self.getTestCore() as core:
+
+            cols = {
+                'file:mime:gif': ['file::sha256', 'text'],
+                'file:mime:jpg': ['file::sha256', 'text'],
+                'file:mime:png': ['file::sha256', 'text'],
+                'file:mime:tif': ['file::sha256', 'text'],
+            }
+            for form, names in cols.items():
+                display = core.model.type(form).info.get('display')
+                self.eq(names, [col['opts']['name'] for col in display['columns']])
 
             fileguid = s_common.guid()
             conguid = s_common.guid()
@@ -786,6 +846,11 @@ class FileTest(s_t_utils.SynTest):
     async def test_model_file_lnk(self):
 
         async with self.getTestCore() as core:
+
+            display = core.model.type('file:mime:lnk').info.get('display')
+            self.eq(['file::sha256', 'driveserial', 'entry:primary', 'arguments'],
+                    [col['opts']['name'] for col in display['columns']])
+
             nodes = await core.nodes(r'''[
                 file:mime:lnk=*
                     :entry:primary="c:\\some\\stuff\\prog~2\\cmd.exe"
@@ -855,6 +920,10 @@ class FileTest(s_t_utils.SynTest):
 
         async with self.getTestCore() as core:
 
+            display = core.model.type('file:attachment').info.get('display')
+            self.eq(['file::sha256', 'path'],
+                    [col['opts']['name'] for col in display['columns']])
+
             nodes = await core.nodes('''
                 [ file:attachment=*
                     :path=Foo/Bar.exe
@@ -875,6 +944,10 @@ class FileTest(s_t_utils.SynTest):
     async def test_model_file_mime_pdf(self):
 
         async with self.getTestCore() as core:
+
+            display = core.model.type('file:mime:pdf').info.get('display')
+            self.eq(['file::sha256', 'created', 'updated', 'title', 'author:name', 'tool:name'],
+                    [col['opts']['name'] for col in display['columns']])
 
             nodes = await core.nodes('''
                 [ file:mime:pdf=*

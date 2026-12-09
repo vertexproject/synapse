@@ -3117,6 +3117,28 @@ class View(s_nexus.Pusher):  # type: ignore
                 count += await self.getPropCount(prop.full, valu=valu, norm=False)
         return count
 
+    async def getPropVirtCount(self, prop, valu, virt, maxsize=None):
+        '''
+        Return the number of nodes an exact lift by a virtual prop of a polymorphic
+        property would yield. valu must be normalized in advance. If maxsize is set,
+        counting may stop once the count reaches it.
+        '''
+        cmprvals = await prop.type.getStorCmprs('=', valu, virt=virt)
+        typenames = [ntyp.name for ntyp in prop.type.getTypeSet()]
+
+        count = 0
+        for layr in self.layers:
+
+            size = None
+            if maxsize is not None:
+                size = maxsize - count
+                if size <= 0:
+                    break
+
+            count += await layr.countByPropVirt(prop.form.name, prop.name, cmprvals, virt, typenames, maxsize=size)
+
+        return count
+
     async def nodesByPropAlts(self, prop, cmpr, valu, norm=True, virt=None):
         prophash = prop.type.typehash
         for prop in prop.getAlts():
@@ -3142,8 +3164,14 @@ class View(s_nexus.Pusher):  # type: ignore
 
         tagnode = await self.getNodeByNdef(('syn:tag', tagnorm))
         if tagnode is not None:
+            seen = {tagnorm}
             isnow = tagnode.get('isnow')
             while isnow is not None:
+                if isnow[1] in seen:
+                    mesg = f'Tag redirection cycle detected while resolving {tagnorm}.'
+                    raise s_exc.BadTag(mesg=mesg, tag=tagnorm)
+
+                seen.add(isnow[1])
                 tagnode = await self.getNodeByNdef(('syn:tag', isnow[1]))
                 isnow = tagnode.get('isnow')
 
@@ -3770,7 +3798,7 @@ class View(s_nexus.Pusher):  # type: ignore
             raise s_exc.NoSuchProp(mesg=mesg)
 
         if prop.isrunt:
-            async for node in self.getRuntNodes(prop):
+            async for node in self.getRuntNodes(prop, virt=virt):
                 yield node
             return
 
@@ -3804,6 +3832,12 @@ class View(s_nexus.Pusher):  # type: ignore
             cmprvals = ((cmpr, valu, prop.type.stortype),)
 
         if prop.isrunt:
+            if virt is not None:
+                # storage cmprs are layer specific, so compare the virtual value with the caller's own
+                async for node in self.getRuntNodes(prop, cmprvalu=(cmpr, valu), virt=virt):
+                    yield node
+                return
+
             for storcmpr, storvalu, _ in cmprvals:
                 async for node in self.getRuntNodes(prop, cmprvalu=(storcmpr, storvalu), norm=norm):
                     yield node
@@ -3904,7 +3938,13 @@ class View(s_nexus.Pusher):  # type: ignore
             cmprvals = ((cmpr, valu, prop.type.arraytype.stortype),)
 
         if prop.isrunt:
-            ctor = prop.type.arraytype.getCmprCtor(cmpr)
+            etype = prop.type.arraytype
+            getr = None
+
+            if virt is not None:
+                (etype, getr) = etype.getVirtCmprInfo(virt)
+
+            ctor = etype.getCmprCtor(cmpr)
             filt = await ctor(valu)
 
             async for pode in self.getRuntPodes(prop):
@@ -3915,6 +3955,9 @@ class View(s_nexus.Pusher):  # type: ignore
                     continue
 
                 for elem in aval:
+                    if getr is not None:
+                        elem = getr((elem, None, None))
+
                     if await filt(elem):
                         yield s_node.RuntNode(self, pode)
                         break
@@ -4079,11 +4122,17 @@ class View(s_nexus.Pusher):  # type: ignore
             if node is not None:
                 yield node
 
-    async def getRuntNodes(self, prop, cmprvalu=None, norm=True):
+    async def getRuntNodes(self, prop, cmprvalu=None, norm=True, virt=None):
 
         now = s_common.now()
 
         filt = None
+        getr = None
+        ctype = prop.type
+
+        if virt is not None:
+            (ctype, getr) = prop.type.getVirtCmprInfo(virt)
+
         if cmprvalu is not None:
 
             cmpr, valu = cmprvalu
@@ -4092,37 +4141,38 @@ class View(s_nexus.Pusher):  # type: ignore
                 valu = valu[1]
                 cmprvalu = (cmpr, valu)
 
-            elif prop.type.ispoly:
+            elif virt is None and prop.type.ispoly:
                 # a normed poly cmpr value is (valu, (typenames,)) from getStorCmprs
                 # while an un-normed one is a poly value of (typename, valu).
                 valu = valu[0] if norm else valu[1]
                 cmprvalu = (cmpr, valu)
 
-            ctor = prop.type.getCmprCtor(cmpr)
+            ctor = ctype.getCmprCtor(cmpr)
             if ctor is None:
-                mesg = f'Bad comparison ({cmpr}) for type {prop.type.name}.'
+                mesg = f'Bad comparison ({cmpr}) for type {ctype.name}.'
                 raise s_exc.BadTypeValu(mesg=mesg, valu=valu, cmpr=cmpr)
 
             filt = await ctor(valu)
 
-        async for pode in self.getRuntPodes(prop, cmprvalu=cmprvalu):
+        # lift funcs only use it for form =
+        lift = cmprvalu if virt is None else None
 
-            # filter based on any specified prop / cmpr / valu
-            if filt is None:
-                if not prop.isform:
-                    pval = pode[1]['props'].get(prop.name, s_common.novalu)
-                    if pval == s_common.novalu:
-                        await asyncio.sleep(0)
-                        continue
+        async for pode in self.getRuntPodes(prop, cmprvalu=lift):
+
+            if prop.isform:
+                nval = pode[0][1]
             else:
+                nval = pode[1]['props'].get(prop.name, s_common.novalu)
 
-                if prop.isform:
-                    nval = pode[0][1]
-                else:
-                    nval = pode[1]['props'].get(prop.name, s_common.novalu)
+            if nval is s_common.novalu:
+                await asyncio.sleep(0)
+                continue
 
-                if nval is s_common.novalu or not await filt(nval):
-                    await asyncio.sleep(0)
-                    continue
+            if getr is not None:
+                nval = getr((nval, None, None))
+
+            if filt is not None and not await filt(nval):
+                await asyncio.sleep(0)
+                continue
 
             yield s_node.RuntNode(self, pode)

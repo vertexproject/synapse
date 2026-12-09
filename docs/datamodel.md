@@ -2530,6 +2530,25 @@ A hierarchical taxonomy of entity relationship types.
 | `:parent` | `entity:relationship:type:taxonomy` | The taxonomy parent. |
 | `:sort` | `int` | A display sort order for siblings. |
 
+### `entity:removed`
+
+An event where an actor removed an item.
+
+| Interface |
+|-----------|
+| `base:event` |
+| `entity:action` |
+| `entity:event` |
+| `meta:causal` |
+
+| Property | Type | Doc |
+|----------|------|-----|
+| `:activity` | `base:activity` | A parent activity which includes this removal. |
+| `:actor` | `entity:actor` | The actor who carried out the removal. |
+| `:actor:name` | `entity:name` | The name of the actor who carried out the removal. |
+| `:item` | `entity:removable` | The item removed by the actor. |
+| `:time` | `time` | The time that the removal occurred. |
+
 ### `entity:revoked`
 
 An event where an actor revoked an item.
@@ -3530,6 +3549,7 @@ An Autonomous System Number (ASN).
 
 | Property | Type | Doc |
 |----------|------|-----|
+| `:created` | `time` | The date the ASN was allocated. |
 | `:registrant` | `entity:actor` | The entity which registered the ASN. |
 | `:registrant:name` | `entity:name` | The name of the entity which registered the ASN. |
 | `:seen` | `ival` | The ASN was observed during the time interval. |
@@ -3545,6 +3565,7 @@ An Autonomous System Number (ASN) and its associated IP address range.
 | Property | Type | Doc |
 |----------|------|-----|
 | `:asn` | `inet:asn` | The Autonomous System Number (ASN) of the netblock. |
+| `:created` | `time` | The date the subnet was allocated. |
 | `:net` | `inet:net` | The IP address range assigned to the ASN. |
 | `:net:max` | `inet:ip` | The last IP in the range assigned to the ASN. |
 | `:net:min` | `inet:ip` | The first IP in the range assigned to the ASN. |
@@ -4388,9 +4409,13 @@ An account within a service platform. Accounts may be instance specific.
 |-----------|
 | `econ:pay:instrument` |
 | `entity:actor` |
+| `entity:creatable` |
+| `entity:removable` |
 | `entity:resolvable` |
 | `inet:service:base` |
+| `inet:service:creatable` |
 | `inet:service:object` |
+| `inet:service:removable` |
 | `inet:service:subscriber` |
 | `meta:observable` |
 | `meta:usable` |
@@ -4401,6 +4426,7 @@ An account within a service platform. Accounts may be instance specific.
 |----------|------|-----|
 | `:account` | `econ:account` | The account that contains the funds used by the account. |
 | `:creator` | `inet:service:account`, `inet:service:agent` | The service account or agent which created the account. |
+| `:creator:name` | `entity:name` | The name of the primary actor which created the account. |
 | `:creds` | `array of auth:credential` | An array of non-ephemeral credentials. |
 | `:email` | `inet:email` | The email address of the account. |
 | `:id` | `base:id` | A platform specific ID which identifies the account. |
@@ -4425,13 +4451,18 @@ An instance of a deployed agent or software integration which is part of the ser
 | Interface |
 |-----------|
 | `entity:actor` |
+| `entity:creatable` |
+| `entity:removable` |
 | `inet:service:base` |
+| `inet:service:creatable` |
 | `inet:service:object` |
+| `inet:service:removable` |
 | `meta:observable` |
 
 | Property | Type | Doc |
 |----------|------|-----|
 | `:creator` | `inet:service:account`, `inet:service:agent` | The service account or agent which created the object. |
+| `:creator:name` | `entity:name` | The name of the primary actor which created the item. |
 | `:desc` | `text` | A description of the deployed service agent instance. |
 | `:id` | `base:id` | A platform specific ID which identifies the node. |
 | `:name` | `base:name` | The name of the service agent instance. |
@@ -4450,14 +4481,19 @@ A file/blob storage object within a service architecture.
 
 | Interface |
 |-----------|
+| `entity:creatable` |
+| `entity:removable` |
 | `inet:service:base` |
+| `inet:service:creatable` |
 | `inet:service:object` |
+| `inet:service:removable` |
 | `meta:observable` |
 | `risk:exploitable` |
 
 | Property | Type | Doc |
 |----------|------|-----|
 | `:creator` | `inet:service:account`, `inet:service:agent` | The service account or agent which created the bucket. |
+| `:creator:name` | `entity:name` | The name of the primary actor which created the bucket. |
 | `:desc` | `text` | A description of the service resource. |
 | `:id` | `base:id` | A platform specific ID which identifies the bucket. |
 | `:name` | `base:name` | The name of the service resource. |
@@ -4475,8 +4511,12 @@ An individual file stored within a bucket.
 
 | Interface |
 |-----------|
+| `entity:creatable` |
+| `entity:removable` |
 | `inet:service:base` |
+| `inet:service:creatable` |
 | `inet:service:object` |
+| `inet:service:removable` |
 | `meta:observable` |
 | `risk:exploitable` |
 
@@ -4484,6 +4524,7 @@ An individual file stored within a bucket.
 |----------|------|-----|
 | `:bucket` | `inet:service:bucket` | The bucket which contains the item. |
 | `:creator` | `inet:service:account`, `inet:service:agent` | The service account or agent which created the bucket item. |
+| `:creator:name` | `entity:name` | The name of the primary actor which created the bucket item. |
 | `:desc` | `text` | A description of the service resource. |
 | `:file` | `file:bytes` | The bytes stored within the bucket item. |
 | `:file:name` | `file:path` | The name of the file stored in the bucket item. |
@@ -4503,14 +4544,19 @@ A channel used to distribute messages.
 
 | Interface |
 |-----------|
+| `entity:creatable` |
+| `entity:removable` |
 | `inet:service:base` |
+| `inet:service:creatable` |
 | `inet:service:joinable` |
 | `inet:service:object` |
+| `inet:service:removable` |
 | `meta:observable` |
 
 | Property | Type | Doc |
 |----------|------|-----|
 | `:creator` | `inet:service:account`, `inet:service:agent` | The service account or agent which created the channel. |
+| `:creator:name` | `entity:name` | The name of the primary actor which created the channel. |
 | `:id` | `base:id` | A platform specific ID which identifies the channel. |
 | `:name` | `base:name` | The name of the channel. |
 | `:period` | `it:lifespan` | The time period where the channel was available. |
@@ -4528,8 +4574,12 @@ A comment about a node created by an account.
 
 | Interface |
 |-----------|
+| `entity:creatable` |
+| `entity:removable` |
 | `inet:service:base` |
+| `inet:service:creatable` |
 | `inet:service:object` |
+| `inet:service:removable` |
 | `meta:observable` |
 
 | Property | Type | Doc |
@@ -4539,6 +4589,7 @@ A comment about a node created by an account.
 | `:client:software` | `it:software` | The client software version used to send the comment. |
 | `:client:software:name` | `it:softwarename` | The name of the client software used to send the comment. |
 | `:creator` | `inet:service:account`, `inet:service:agent` | The service account or agent which created the comment. |
+| `:creator:name` | `entity:name` | The name of the primary actor which created the comment. |
 | `:hashtags` | `array of lang:hashtag` | An array of hashtags mentioned within the comment. |
 | `:id` | `base:id` | A platform specific ID which identifies the comment. |
 | `:line` | `int` | The line number within the target which the comment is about. |
@@ -4557,6 +4608,39 @@ A comment about a node created by an account.
 | `:title` | `title` | The comment title. |
 | `:url` | `inet:url` | The primary URL associated with the comment. |
 
+### `inet:service:created`
+
+An event where a service account or agent created a service object.
+
+| Interface |
+|-----------|
+| `base:activity` |
+| `base:event` |
+| `entity:action` |
+| `entity:activity` |
+| `entity:event` |
+| `inet:service:action` |
+| `inet:service:base` |
+| `meta:causal` |
+
+| Property | Type | Doc |
+|----------|------|-----|
+| `:activity` | `base:activity` | A parent activity which includes this activity. |
+| `:actor` | `inet:service:account`, `inet:service:agent` | The service account or agent which created the object. |
+| `:actor:name` | `entity:name` | The name of the actor who carried out the action. |
+| `:client` | `inet:client` | The network address of the client which initiated the action. |
+| `:client:host` | `it:host` | The client host which initiated the action. |
+| `:client:software` | `it:software` | The client software used to initiate the action. |
+| `:id` | `base:id` | A platform specific ID which identifies the node. |
+| `:item` | `inet:service:creatable` | The service object which the actor created. |
+| `:period` | `activity` | The period over which the activity occurred. |
+| `:platform` | `inet:service:platform` | The platform where the action was initiated. |
+| `:role` | `entity:title` | The role which the actor played in creating the item. |
+| `:server` | `inet:server` | The network address of the server which handled the action. |
+| `:server:host` | `it:host` | The server host which handled the action. |
+| `:session` | `inet:service:session` | The session which initiated the action. |
+| `:time` | `time` | The time that the actor initiated the action. |
+
 ### `inet:service:emote`
 
 An emote or reaction by an account.
@@ -4565,27 +4649,40 @@ An emote or reaction by an account.
 |-----------|
 | `base:event` |
 | `entity:action` |
+| `entity:creatable` |
 | `entity:event` |
+| `entity:removable` |
 | `inet:service:action` |
 | `inet:service:base` |
+| `inet:service:creatable` |
+| `inet:service:object` |
+| `inet:service:removable` |
 | `meta:causal` |
+| `meta:observable` |
 
 | Property | Type | Doc |
 |----------|------|-----|
 | `:about` | `inet:service:object` | The node that the emote is about. |
-| `:activity` | `base:activity` | A parent activity which includes this emote. |
-| `:actor` | `inet:service:account`, `inet:service:agent` | The service account or agent which performed the action. |
-| `:actor:name` | `entity:name` | The name of the actor who posted the emote. |
-| `:client` | `inet:client` | The network address of the client which initiated the action. |
-| `:client:host` | `it:host` | The client host which initiated the action. |
-| `:client:software` | `it:software` | The client software used to initiate the action. |
+| `:activity` | `base:activity` | Deprecated. Deprecated: removed on or after 2027-04-01. |
+| `:actor` | `inet:service:account`, `inet:service:agent` | Deprecated. Please use :creator. Deprecated: removed on or after 2027-04-01. |
+| `:actor:name` | `entity:name` | Deprecated. Please use :creator:name. Deprecated: removed on or after 2027-04-01. |
+| `:client` | `inet:client` | Deprecated. Deprecated: removed on or after 2027-04-01. |
+| `:client:host` | `it:host` | Deprecated. Deprecated: removed on or after 2027-04-01. |
+| `:client:software` | `it:software` | Deprecated. Deprecated: removed on or after 2027-04-01. |
+| `:creator` | `inet:service:account`, `inet:service:agent` | The service account or agent which created the emote. |
+| `:creator:name` | `entity:name` | The name of the primary actor which created the emote. |
 | `:id` | `base:id` | A platform specific ID which identifies the emote. |
+| `:period` | `it:lifespan` | The period when the emote existed. |
 | `:platform` | `inet:service:platform` | The platform where the action was initiated. |
-| `:server` | `inet:server` | The network address of the server which handled the action. |
-| `:server:host` | `it:host` | The server host which handled the action. |
-| `:session` | `inet:service:session` | The session which initiated the action. |
+| `:remover` | `inet:service:account`, `inet:service:agent` | The service account or agent which removed or decommissioned the emote. |
+| `:seen` | `ival` | The emote was observed during the time interval. |
+| `:server` | `inet:server` | Deprecated. Deprecated: removed on or after 2027-04-01. |
+| `:server:host` | `it:host` | Deprecated. Deprecated: removed on or after 2027-04-01. |
+| `:session` | `inet:service:session` | Deprecated. Deprecated: removed on or after 2027-04-01. |
+| `:status` | `title` | The status of the emote. |
 | `:text` | `str` | The unicode or emote text of the reaction. |
-| `:time` | `time` | The time that the actor initiated the action. |
+| `:time` | `time` | Deprecated. Please use :period. Deprecated: removed on or after 2027-04-01. |
+| `:url` | `inet:url` | The primary URL associated with the emote. |
 
 ### `inet:service:error`
 
@@ -4604,13 +4701,18 @@ A label which may be applied to objects within a service platform.
 
 | Interface |
 |-----------|
+| `entity:creatable` |
+| `entity:removable` |
 | `inet:service:base` |
+| `inet:service:creatable` |
 | `inet:service:object` |
+| `inet:service:removable` |
 | `meta:observable` |
 
 | Property | Type | Doc |
 |----------|------|-----|
 | `:creator` | `inet:service:account`, `inet:service:agent` | The service account or agent which created the label. |
+| `:creator:name` | `entity:name` | The name of the primary actor which created the label. |
 | `:desc` | `text` | The description of the label. |
 | `:id` | `base:id` | A platform specific ID which identifies the label. |
 | `:name` | `title` | The name of the label. |
@@ -4627,14 +4729,19 @@ Records a label applied to an object within a service platform.
 
 | Interface |
 |-----------|
+| `entity:creatable` |
+| `entity:removable` |
 | `inet:service:base` |
+| `inet:service:creatable` |
 | `inet:service:object` |
+| `inet:service:removable` |
 | `meta:observable` |
 
 | Property | Type | Doc |
 |----------|------|-----|
 | `:about` | `inet:service:labelable` | The node which the label was applied to. |
 | `:creator` | `inet:service:account`, `inet:service:agent` | The service account or agent which applied the label. |
+| `:creator:name` | `entity:name` | The name of the primary actor which created the label application. |
 | `:id` | `base:id` | A platform specific ID which identifies the label application. |
 | `:label` | `inet:service:label` | The label which was applied. |
 | `:period` | `it:lifespan` | The period during which the label was applied to the object. |
@@ -4714,14 +4821,19 @@ Represents a service account being a member of a channel or group.
 
 | Interface |
 |-----------|
+| `entity:creatable` |
+| `entity:removable` |
 | `inet:service:base` |
+| `inet:service:creatable` |
 | `inet:service:object` |
+| `inet:service:removable` |
 | `meta:observable` |
 
 | Property | Type | Doc |
 |----------|------|-----|
 | `:account` | `inet:service:account` | The account that was a member of the channel or group. |
 | `:creator` | `inet:service:account`, `inet:service:agent` | The service account or agent which created the membership. |
+| `:creator:name` | `entity:name` | The name of the primary actor which created the membership. |
 | `:id` | `base:id` | A platform specific ID which identifies the membership. |
 | `:of` | `inet:service:joinable` | The channel or group that the account was a member of. |
 | `:period` | `it:lifespan` | The time period where the account was a member. |
@@ -4800,13 +4912,18 @@ A permission which may be granted to a service account or role.
 
 | Interface |
 |-----------|
+| `entity:creatable` |
+| `entity:removable` |
 | `inet:service:base` |
+| `inet:service:creatable` |
 | `inet:service:object` |
+| `inet:service:removable` |
 | `meta:observable` |
 
 | Property | Type | Doc |
 |----------|------|-----|
 | `:creator` | `inet:service:account`, `inet:service:agent` | The service account or agent which created the permission. |
+| `:creator:name` | `entity:name` | The name of the primary actor which created the permission. |
 | `:id` | `base:id` | A platform specific ID which identifies the permission. |
 | `:name` | `base:name` | The name of the permission. |
 | `:period` | `it:lifespan` | The period when the permission existed. |
@@ -4891,13 +5008,18 @@ A relationship between two service objects.
 
 | Interface |
 |-----------|
+| `entity:creatable` |
+| `entity:removable` |
 | `inet:service:base` |
+| `inet:service:creatable` |
 | `inet:service:object` |
+| `inet:service:removable` |
 | `meta:observable` |
 
 | Property | Type | Doc |
 |----------|------|-----|
 | `:creator` | `inet:service:account`, `inet:service:agent` | The service account or agent which created the relationship. |
+| `:creator:name` | `entity:name` | The name of the primary actor which created the relationship. |
 | `:id` | `base:id` | A platform specific ID which identifies the relationship. |
 | `:period` | `it:lifespan` | The period when the relationship existed. |
 | `:platform` | `inet:service:platform` | The platform which defines the relationship. |
@@ -4926,20 +5048,54 @@ A service object relationship type taxonomy.
 | `:parent` | `inet:service:relationship:type:taxonomy` | The taxonomy parent. |
 | `:sort` | `int` | A display sort order for siblings. |
 
+### `inet:service:removed`
+
+An event where a service account or agent removed a service object.
+
+| Interface |
+|-----------|
+| `base:event` |
+| `entity:action` |
+| `entity:event` |
+| `inet:service:action` |
+| `inet:service:base` |
+| `meta:causal` |
+
+| Property | Type | Doc |
+|----------|------|-----|
+| `:activity` | `base:activity` | A parent activity which includes this removal. |
+| `:actor` | `inet:service:account`, `inet:service:agent` | The service account or agent which removed the object. |
+| `:actor:name` | `entity:name` | The name of the actor who carried out the removal. |
+| `:client` | `inet:client` | The network address of the client which initiated the action. |
+| `:client:host` | `it:host` | The client host which initiated the action. |
+| `:client:software` | `it:software` | The client software used to initiate the action. |
+| `:id` | `base:id` | A platform specific ID which identifies the removal. |
+| `:item` | `inet:service:removable` | The service object which the actor removed. |
+| `:platform` | `inet:service:platform` | The platform where the action was initiated. |
+| `:server` | `inet:server` | The network address of the server which handled the action. |
+| `:server:host` | `it:host` | The server host which handled the action. |
+| `:session` | `inet:service:session` | The session which initiated the action. |
+| `:time` | `time` | The time that the removal occurred. |
+
 ### `inet:service:resource`
 
 A generic resource provided by the service architecture.
 
 | Interface |
 |-----------|
+| `entity:creatable` |
+| `entity:removable` |
 | `inet:service:base` |
+| `inet:service:creatable` |
 | `inet:service:object` |
+| `inet:service:removable` |
 | `meta:observable` |
 | `risk:exploitable` |
 
 | Property | Type | Doc |
 |----------|------|-----|
 | `:creator` | `inet:service:account`, `inet:service:agent` | The service account or agent which created the resource. |
+| `:creator:name` | `entity:name` | The name of the primary actor which created the resource. |
 | `:desc` | `text` | A description of the service resource. |
 | `:id` | `base:id` | A platform specific ID which identifies the resource. |
 | `:name` | `base:name` | The name of the service resource. |
@@ -4974,14 +5130,19 @@ A role which contains member accounts.
 
 | Interface |
 |-----------|
+| `entity:creatable` |
+| `entity:removable` |
 | `inet:service:base` |
+| `inet:service:creatable` |
 | `inet:service:joinable` |
 | `inet:service:object` |
+| `inet:service:removable` |
 | `meta:observable` |
 
 | Property | Type | Doc |
 |----------|------|-----|
 | `:creator` | `inet:service:account`, `inet:service:agent` | The service account or agent which created the service role. |
+| `:creator:name` | `entity:name` | The name of the primary actor which created the service role. |
 | `:id` | `base:id` | A platform specific ID which identifies the service role. |
 | `:name` | `base:name` | The name of the role on this platform. |
 | `:period` | `it:lifespan` | The period when the service role existed. |
@@ -4999,13 +5160,18 @@ A rule which grants or denies a permission to a service account or role.
 
 | Interface |
 |-----------|
+| `entity:creatable` |
+| `entity:removable` |
 | `inet:service:base` |
+| `inet:service:creatable` |
 | `inet:service:object` |
+| `inet:service:removable` |
 | `meta:observable` |
 
 | Property | Type | Doc |
 |----------|------|-----|
 | `:creator` | `inet:service:account`, `inet:service:agent` | The service account or agent which created the rule. |
+| `:creator:name` | `entity:name` | The name of the primary actor which created the rule. |
 | `:denied` | `bool` | Set to true to denote that the rule is an explicit deny. |
 | `:grantee` | `inet:service:account`, `inet:service:role` | The user or role which is granted the permission. |
 | `:id` | `base:id` | A platform specific ID which identifies the rule. |
@@ -5025,9 +5191,13 @@ An authenticated session.
 | Interface |
 |-----------|
 | `base:activity` |
+| `entity:creatable` |
+| `entity:removable` |
 | `inet:proto:session` |
 | `inet:service:base` |
+| `inet:service:creatable` |
 | `inet:service:object` |
+| `inet:service:removable` |
 | `meta:causal` |
 | `meta:observable` |
 
@@ -5037,6 +5207,7 @@ An authenticated session.
 | `:client` | `inet:client` | The socket address of the client which initiated the session. |
 | `:client:host` | `it:host` | The host which initiated the session. |
 | `:creator` | `inet:service:account`, `inet:service:agent` | The account or agent which authenticated to create the session. |
+| `:creator:name` | `entity:name` | The name of the primary actor which created the session. |
 | `:http:session` | `inet:http:session` | The HTTP session associated with the service session. |
 | `:id` | `base:id` | A platform specific ID which identifies the session. |
 | `:period` | `activity` | The period where the session was valid. |
@@ -5054,13 +5225,18 @@ A subscription to a service platform or instance.
 
 | Interface |
 |-----------|
+| `entity:creatable` |
+| `entity:removable` |
 | `inet:service:base` |
+| `inet:service:creatable` |
 | `inet:service:object` |
+| `inet:service:removable` |
 | `meta:observable` |
 
 | Property | Type | Doc |
 |----------|------|-----|
 | `:creator` | `inet:service:account`, `inet:service:agent` | The service account or agent which created the subscription. |
+| `:creator:name` | `entity:name` | The name of the primary actor which created the subscription. |
 | `:id` | `base:id` | A platform specific ID which identifies the subscription. |
 | `:level` | `inet:service:subscription:level:taxonomy` | A platform specific subscription level. |
 | `:pay:instrument` | `econ:pay:instrument` | The primary payment instrument used to pay for the subscription. |
@@ -5095,14 +5271,19 @@ A tenant which groups accounts and instances.
 
 | Interface |
 |-----------|
+| `entity:creatable` |
+| `entity:removable` |
 | `inet:service:base` |
+| `inet:service:creatable` |
 | `inet:service:object` |
+| `inet:service:removable` |
 | `inet:service:subscriber` |
 | `meta:observable` |
 
 | Property | Type | Doc |
 |----------|------|-----|
 | `:creator` | `inet:service:account`, `inet:service:agent` | The service account or agent which created the tenant. |
+| `:creator:name` | `entity:name` | The name of the primary actor which created the tenant. |
 | `:creds` | `array of auth:credential` | An array of non-ephemeral credentials. |
 | `:email` | `inet:email` | The email address of the tenant. |
 | `:id` | `base:id` | A platform specific ID which identifies the tenant. |
@@ -5886,9 +6067,12 @@ A virtual host instance which runs within a cloud service platform.
 | Interface |
 |-----------|
 | `entity:creatable` |
+| `entity:removable` |
 | `geo:locatable` |
 | `inet:service:base` |
+| `inet:service:creatable` |
 | `inet:service:object` |
+| `inet:service:removable` |
 | `it:component` |
 | `meta:havable` |
 | `meta:observable` |
@@ -6004,13 +6188,18 @@ A version control system instance.
 
 | Interface |
 |-----------|
+| `entity:creatable` |
+| `entity:removable` |
 | `inet:service:base` |
+| `inet:service:creatable` |
 | `inet:service:object` |
+| `inet:service:removable` |
 | `meta:observable` |
 
 | Property | Type | Doc |
 |----------|------|-----|
 | `:creator` | `inet:service:account`, `inet:service:agent` | The service account or agent which created the object. |
+| `:creator:name` | `entity:name` | The name of the primary actor which created the item. |
 | `:desc` | `text` | A free-form description of the repository. |
 | `:id` | `base:id` | A platform specific ID which identifies the node. |
 | `:name` | `title` | The name of the repository. |
@@ -6029,13 +6218,18 @@ A branch in a version control system instance.
 
 | Interface |
 |-----------|
+| `entity:creatable` |
+| `entity:removable` |
 | `inet:service:base` |
+| `inet:service:creatable` |
 | `inet:service:object` |
+| `inet:service:removable` |
 | `meta:observable` |
 
 | Property | Type | Doc |
 |----------|------|-----|
 | `:creator` | `inet:service:account`, `inet:service:agent` | The service account or agent which created the object. |
+| `:creator:name` | `entity:name` | The name of the primary actor which created the item. |
 | `:id` | `base:id` | A platform specific ID which identifies the node. |
 | `:merged` | `time` | The time this branch was merged back into its parent. |
 | `:name` | `base:name` | The name of the branch. |
@@ -6054,14 +6248,19 @@ A commit to a repository.
 
 | Interface |
 |-----------|
+| `entity:creatable` |
+| `entity:removable` |
 | `inet:service:base` |
+| `inet:service:creatable` |
 | `inet:service:object` |
+| `inet:service:removable` |
 | `meta:observable` |
 
 | Property | Type | Doc |
 |----------|------|-----|
 | `:branch` | `it:dev:repo:branch` | The name of the branch the commit was made to. |
 | `:creator` | `inet:service:account`, `inet:service:agent` | The service account or agent which created the object. |
+| `:creator:name` | `entity:name` | The name of the primary actor which created the item. |
 | `:id` | `base:id` | The version control system specific commit identifier. |
 | `:mesg` | `text` | The commit message describing the changes in the commit. |
 | `:parents` | `array of it:dev:repo:commit` | The commit or commits this commit is immediately based on. |
@@ -6110,11 +6309,15 @@ An issue raised in a repository.
 | Interface |
 |-----------|
 | `base:activity` |
+| `entity:creatable` |
 | `entity:participable` |
+| `entity:removable` |
 | `inet:service:base` |
 | `inet:service:commentable` |
+| `inet:service:creatable` |
 | `inet:service:labelable` |
 | `inet:service:object` |
+| `inet:service:removable` |
 | `meta:causal` |
 | `meta:observable` |
 | `meta:task` |
@@ -6125,6 +6328,7 @@ An issue raised in a repository.
 | `:assignee` | `entity:actor` | The actor who is assigned to complete the issue. |
 | `:created` | `time` | The time the issue was created. |
 | `:creator` | `inet:service:account`, `inet:service:agent` | The service account or agent which created the issue. |
+| `:creator:name` | `entity:name` | The name of the primary actor which created the issue. |
 | `:desc` | `text` | The text describing the issue. |
 | `:due` | `time` | The time the issue must be complete. |
 | `:id` | `base:id` | The ID of the issue in the repository system. |
@@ -7849,13 +8053,18 @@ The base image used to create a container or OS.
 
 | Interface |
 |-----------|
+| `entity:creatable` |
+| `entity:removable` |
 | `inet:service:base` |
+| `inet:service:creatable` |
 | `inet:service:object` |
+| `inet:service:removable` |
 | `meta:observable` |
 
 | Property | Type | Doc |
 |----------|------|-----|
 | `:creator` | `inet:service:account`, `inet:service:agent` | The service account or agent which created the object. |
+| `:creator:name` | `entity:name` | The name of the primary actor which created the item. |
 | `:id` | `base:id` | A platform specific ID which identifies the node. |
 | `:name` | `it:softwarename` | The name of the image. |
 | `:parents` | `array of it:software:image` | An array of parent images in precedence order. |
@@ -9411,6 +9620,7 @@ A step within a procedure.
 | Property | Type | Doc |
 |----------|------|-----|
 | `:desc` | `text` | A description of the tasks executed within the step. |
+| `:id` | `base:id` | The ID of the step, unique within the procedure. |
 | `:links` | `array of plan:procedure:link` | An array of links to subsequent steps. |
 | `:outputs` | `array of plan:procedure:variable` | An array of variables defined in this step. |
 | `:phase` | `plan:phase` | The phase that the step belongs within. |
@@ -11822,6 +12032,7 @@ A stop made by a vehicle on a trip.
 | `risk:attack` | `ledto` | `risk:outage` | The attack led to the outage. |
 | `risk:extortion` | `ledto` | `econ:payment` | The extortion led to the payment. |
 | `risk:extortion` | `leveraged` | `meta:observable` | The extortion event was based on attacker access to the target node. |
+| `risk:leak` | `leaked` | `meta:aggregate` | The target node counts the items disclosed in the leak. |
 | `risk:leak` | `leaked` | `meta:observable` | The leak included the disclosure of the target node. |
 | `risk:loss:data` | `had` | `file:attachment` | The loss of data included the file. |
 | `risk:loss:funds` | `had` | `econ:payment` | The loss of funds included the payment. |
@@ -12160,6 +12371,7 @@ Properties common to activity carried out by an actor.
 | `entity:said` |
 | `entity:studied` |
 | `entity:supported` |
+| `inet:service:created` |
 | `inet:tunnel` |
 | `it:cmd:session` |
 | `it:installed` |
@@ -12268,8 +12480,10 @@ Properties common to events carried out by an actor.
 | `entity:destroyed` |
 | `entity:discovered` |
 | `entity:registered` |
+| `entity:removed` |
 | `entity:revoked` |
 | `entity:signed` |
+| `inet:service:removed` |
 | `risk:leak` |
 | `risk:theft` |
 | `sci:observation` |
@@ -12322,6 +12536,10 @@ An interface implemented by activities which an actor may participate in.
 | `ou:meeting` |
 | `ou:preso` |
 | `proj:project` |
+
+### `entity:removable`
+
+An interface implemented by forms which represent things which can be removed.
 
 ### `entity:resolvable`
 
@@ -12671,8 +12889,10 @@ Properties common to events within a service platform.
 | Form |
 |------|
 | `inet:search:query` |
+| `inet:service:created` |
 | `inet:service:emote` |
 | `inet:service:message` |
+| `inet:service:removed` |
 | `tel:txtmesg` |
 
 ### `inet:service:action:authorized`
@@ -12709,6 +12929,14 @@ An interface common to service objects which can have comments made about them.
 | `it:dev:repo:diff` |
 | `it:dev:repo:issue` |
 
+### `inet:service:creatable`
+
+An interface common to service objects which can be created by a service account or agent.
+
+| Property | Type | Doc |
+|----------|------|-----|
+| `:creator` | `inet:service:account`, `inet:service:agent` | The service account or agent which created the object. |
+
 ### `inet:service:joinable`
 
 An interface common to nodes which can have accounts as members.
@@ -12732,9 +12960,7 @@ Properties common to objects within a service platform.
 
 | Property | Type | Doc |
 |----------|------|-----|
-| `:creator` | `inet:service:account`, `inet:service:agent` | The service account or agent which created the object. |
 | `:period` | `it:lifespan` | The period when the object existed. |
-| `:remover` | `inet:service:account`, `inet:service:agent` | The service account or agent which removed or decommissioned the object. |
 | `:status` | `title` | The status of the object. |
 | `:url` | `inet:url` | The primary URL associated with the object. |
 
@@ -12745,6 +12971,7 @@ Properties common to objects within a service platform.
 | `inet:service:bucket:item` |
 | `inet:service:channel` |
 | `inet:service:comment` |
+| `inet:service:emote` |
 | `inet:service:label` |
 | `inet:service:labeled` |
 | `inet:service:member` |
@@ -12761,6 +12988,14 @@ Properties common to objects within a service platform.
 | `it:dev:repo:commit` |
 | `it:dev:repo:issue` |
 | `it:software:image` |
+
+### `inet:service:removable`
+
+An interface common to service objects which can be removed by a service account or agent.
+
+| Property | Type | Doc |
+|----------|------|-----|
+| `:remover` | `inet:service:account`, `inet:service:agent` | The service account or agent which removed or decommissioned the object. |
 
 ### `inet:service:subscriber`
 

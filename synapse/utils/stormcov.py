@@ -415,6 +415,7 @@ class StormcovPlugin:
             getattr(config.option, 'dist', 'no') != 'no'
         ) and not self.isworker
 
+        self.cov = None
         self.config = config
         self.handlers = {
             'ast.py': self.handleAst,
@@ -590,7 +591,8 @@ class StormcovPlugin:
 
         self.cov = coverage.Coverage()
 
-        if not self.append:
+        # A worker must not erase, which also removes the fragments of the other workers
+        if not self.append and not self.isworker:
             self.cov.erase()
 
         self._startSysmon()
@@ -598,20 +600,33 @@ class StormcovPlugin:
         self._stopSysmon()
         self.finalizeArcs()
 
-        self.cov.load()
-
-        data = self.cov.get_data()
-
         # Bail if there's no coverage. This could be because of a xdist worker
         # that didn't have any work
         if not self.lines_hit and not self.arcs_hit:
             return
+
+        data = self.getHitData()
 
         # Add our stormcov data based on coverage mode
         usearcs = (self.pycov and self.cov.config.branch) or (not self.pycov and self.stormbranch)
         hits = self.arcs_hit if usearcs else self.lines_hit
 
         self.saveHits(data, hits, usearcs)
+
+        if self.isworker:
+            data.close()
+
+    def getHitData(self):
+        '''
+        Get the data to add the hits to.
+
+        A xdist worker gets its own suffixed fragment so workers never write the same file.
+        '''
+        if self.isworker:
+            return coverage.CoverageData(basename=os.path.abspath(self.cov.config.data_file), suffix=True)
+
+        self.cov.load()
+        return self.cov.get_data()
 
     def saveHits(self, data, hits, usearcs):
         mainhits = {fn: valu for fn, valu in hits.items() if not self.isEmbedHost(fn)}
@@ -653,6 +668,24 @@ class StormcovPlugin:
             return
 
         self.combineEmbedData()
+
+        if self.cov is not None:
+            self.combineMainData()
+
+    def combineMainData(self):
+        '''
+        Combine the per worker data files into the main data file.
+        '''
+        basename = os.path.abspath(self.cov.config.data_file)
+        if not glob.glob(f'{basename}.*'):
+            return
+
+        # The main file may already hold data combined by pytest-cov, so it is read to merge into it
+        data = coverage.CoverageData(basename=basename)
+        data.read()
+
+        combine_parallel_data(data)
+        data.close()
 
     def combineEmbedData(self):
         '''
@@ -709,6 +742,7 @@ class StormcovPlugin:
             return
 
         try:
+            self.cov.load()
             self.cov.report(skip_covered=False, skip_empty=False, include=[f'*.{ext}' for ext in self.extensions])
         except coverage.exceptions.NoDataError:
             logger.warning('No storm coverage data was found.')
