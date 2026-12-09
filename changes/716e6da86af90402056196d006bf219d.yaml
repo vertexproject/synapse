@@ -1,0 +1,7 @@
+---
+desc: Deprecated the `it:prod:softver:cves` property. Please use `risk:vulnerable`
+  nodes instead.
+desc:literal: false
+prs: []
+type: deprecation
+...
