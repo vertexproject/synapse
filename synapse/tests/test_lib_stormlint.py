@@ -98,7 +98,7 @@ class StormLintTest(s_t_utils.SynTest):
             self.false(s_stormlint.rules['T001'].v3)
             self.false(s_stormlint.rules['S001'].v3)
 
-            rrules = ['R001', 'R002', 'R003', 'R004', 'R005', 'R006', 'R007', 'R008']
+            rrules = ['R001', 'R002', 'R003', 'R004', 'R005', 'R006', 'R007', 'R008', 'R009']
             v3rules = ['M001', 'M002', 'M003', 'M004'] + [i for i in rrules if i != 'R004']
             self.false(s_stormlint.rules['R004'].v3)
             self.eq([iden for iden, r in s_stormlint.rules.items() if r.v3], v3rules)
@@ -120,7 +120,7 @@ class StormLintTest(s_t_utils.SynTest):
             self.eq(idens(s_stormlint.StormLinter(select=('R',))), rrules)
             self.eq(idens(s_stormlint.StormLinter(select=('M',))), ['M001', 'M002', 'M003', 'M004'])
             self.eq(idens(s_stormlint.StormLinter(select=('R00',), ignore=('R004',))),
-                    ['R001', 'R002', 'R003', 'R005', 'R006', 'R007', 'R008'])
+                    ['R001', 'R002', 'R003', 'R005', 'R006', 'R007', 'R008', 'R009'])
             self.eq(idens(s_stormlint.StormLinter(enable=('R004',))), defaults)
             self.eq(idens(s_stormlint.StormLinter(enable=('R001',))), sorted(defaults + ['R001']))
             self.eq(idens(s_stormlint.StormLinter(enable=('M001', 'R006'))), sorted(defaults + ['M001', 'R006']))
@@ -272,7 +272,7 @@ class StormLintTest(s_t_utils.SynTest):
             return [f[2:] for f in s_stormlint.StormLinter(select=(iden,)).lint(text)]
 
         for iden in ('E002', 'E003', 'M001', 'M002', 'M003', 'M004', 'R001', 'R002', 'R003', 'R004', 'R005', 'R006',
-                     'R007', 'R008', 'P001', 'P002', 'S001', 'S002', 'S003', 'S004', 'S005', 'S006', 'S008', 'S010',
+                     'R007', 'R008', 'R009', 'P001', 'P002', 'S001', 'S002', 'S003', 'S004', 'S005', 'S006', 'S008', 'S010',
                      'S011', 'S012', 'S014', 'S015', 'S016'):
             self.true(s_stormlint.rules[iden].doc)
 
@@ -489,6 +489,95 @@ class StormLintTest(s_t_utils.SynTest):
             (3, 2, 'The .x in inet:fqdn:zone.x is read as a virtual property in 3.x.'),
             (3, 24, 'The .newp in inet:fqdn.newp is read as a virtual property in 3.x.'),
         ))
+
+        # R009 changed API arguments: the 2.x TLS arguments of the HTTP, Axon, IMAP and JWT calls
+        self.eq(lint('R009', '''
+            $lib.inet.http.get($u, ssl=({"verify": (false)})) $lib.inet.http.post($u, ssl=$opts)
+            $lib.axon.wget($u, ssl=({"verify": (false)})) $lib.axon.wput($s, $u, ssl=$v) $lib.axon.urlfile($u, ssl=$opts)
+            $lib.inet.imap.connect(h, ssl=$s) $lib.jwt.verify($t, ssl_opts=$o) $lib.jwt.verify($t, ssl_opts=({"verify": (false)}))
+            $foo.get($u, ssl_verify=(false)) $lib.inet.http.urlencode($u) $lib.inet.smtp.message()
+            $lib.inet.http.$meth($u, ssl_verify=(false)) $lib.inet.http.get($u, (null), (false))
+        '''), [])
+
+        self.eq(lint('R009', '$lib.inet.http.get($u, ssl_verify=(false))\n'
+                             '$lib.inet.http.post($u, ssl_opts=$o)\n'
+                             '$lib.inet.http.head($u, ssl_verify=(true))\n'
+                             '$lib.inet.http.request(GET, $u, ssl_verify=$v)\n'
+                             '$lib.inet.http.connect($u, ssl_opts=({"ca_cert": $c}))\n'
+                             '$lib.inet.http.get($u, ssl_opts=$o, ssl_verify=$v)\n'
+                             '$lib.inet.http.post($u, ssl_verify=(null))\n'
+                             '$lib.inet.http.head($u, ssl_verify=$lib.null, ssl_opts=$o)'), (
+            (1, 24, 'ssl_verify is replaced by ssl in 3.x, use ssl=({"verify": (false)}).'),
+            (2, 25, 'ssl_opts is replaced by ssl in 3.x, use ssl=$o. A verify key in it is used in 3.x, 2.x ignores it '
+                    'unless ssl_verify=(null) is passed.'),
+            (3, 25, 'ssl_verify is replaced by ssl in 3.x, drop ssl_verify=(true), 3.x verifies by default.'),
+            (4, 33, 'ssl_verify is replaced by ssl in 3.x, use ssl=({"verify": $v}).'),
+            (5, 28, 'ssl_opts is replaced by ssl in 3.x, use ssl=({"ca_cert": $c}). A verify key in it is used in 3.x, '
+                    '2.x ignores it unless ssl_verify=(null) is passed.'),
+            (6, 24, 'ssl_verify and ssl_opts are replaced by ssl in 3.x, use ssl=$o with its verify key set to $v, since '
+                    'ssl_verify overrides it in 2.x.'),
+            (7, 25, 'ssl_verify is replaced by ssl in 3.x, drop ssl_verify=(null).'),
+            (8, 25, 'ssl_verify and ssl_opts are replaced by ssl in 3.x, use ssl=$o and drop ssl_verify=(null).'),
+        ))
+
+        self.eq(lint('R009', '$lib.axon.wget($u, ssl=(false))\n'
+                             '$lib.axon.wput($s, $u, ssl=(true))\n'
+                             '$lib.axon.urlfile($u, ssl=$lib.false)\n'
+                             '$lib.axon.wget($u, ssl_opts=$o)\n'
+                             '$lib.axon.wput($s, $u, ssl_opts=$o)\n'
+                             '$lib.axon.urlfile($u, ssl_opts=({"verify": (false)}))\n'
+                             '$lib.axon.wget($u, ssl_opts=$o, ssl=(false))'), (
+            (1, 20, 'ssl is a dict in 3.x and a bool raises an error, use ssl=({"verify": (false)}).'),
+            (2, 24, 'ssl is a dict in 3.x and a bool raises an error, drop ssl=(true), 3.x verifies by default.'),
+            (3, 23, 'ssl is a dict in 3.x and a bool raises an error, use ssl=({"verify": (false)}).'),
+            (4, 20, 'ssl_opts is replaced by ssl in 3.x, use ssl=$o. A verify key in it is used in 3.x, 2.x ignores it '
+                    'on Axon calls.'),
+            (5, 24, 'ssl_opts is replaced by ssl in 3.x, use ssl=$o. A verify key in it is used in 3.x, 2.x ignores it '
+                    'on Axon calls.'),
+            (6, 23, 'ssl_opts is replaced by ssl in 3.x, use ssl=({"verify": (false)}). A verify key in it is used in '
+                    '3.x, 2.x ignores it on Axon calls.'),
+            (7, 20, 'ssl_opts is replaced by ssl in 3.x, use ssl=$o with its verify key set to (false), since ssl '
+                    'overrides it in 2.x.'),
+        ))
+
+        self.eq(lint('R009', '$lib.inet.imap.connect(h, ssl=(false))\n'
+                             '$lib.inet.imap.connect(h, ssl_verify=(false), ssl=(false))\n'
+                             '$lib.inet.imap.connect(h, port=143, ssl_verify=$v)\n'
+                             '$lib.inet.imap.connect(h, ssl=$s, ssl_verify=(true))\n'
+                             '$lib.inet.imap.connect(h, ssl=$lib.true)\n'
+                             '$lib.jwt.verify($t, ssl_verify=(false))\n'
+                             '$lib.jwt.verify($t, ssl_verify=(true))\n'
+                             '$lib.jwt.verify($t, ssl_opts=$o, ssl_verify=$v)'), (
+            (1, 27, 'ssl is a dict in 3.x and a bool raises an error on port 993, drop ssl=(false). 3.x connects '
+                    'without TLS on any port other than 993.'),
+            (2, 27, 'ssl is a dict in 3.x and a bool raises an error on port 993, drop ssl=(false) and ssl_verify. 3.x '
+                    'connects without TLS on any port other than 993.'),
+            (3, 37, 'ssl_verify is replaced by ssl in 3.x, use ssl=({"verify": $v}), which uses TLS on any port.'),
+            (4, 27, 'ssl_verify is replaced by ssl in 3.x, use ssl=({"verify": (true)}), which uses TLS on any port. '
+                    'Drop both when ssl is (false).'),
+            (5, 27, 'ssl is a dict in 3.x and a bool raises an error, use ssl=({"verify": (true)}), which uses TLS on '
+                    'any port.'),
+            (6, 21, 'ssl_verify is removed in 3.x, use ssl_opts=({"verify": (false)}).'),
+            (7, 21, 'ssl_verify is removed in 3.x, drop ssl_verify=(true), 3.x verifies by default.'),
+            (8, 21, 'ssl_verify is removed in 3.x, use ssl_opts=$o with its verify key set to $v, since ssl_verify '
+                    'overrides it in 2.x.'),
+        ))
+
+        # the finding is on the line of the argument, so noqa works on a call split across lines
+        self.eq(lint('R009', '$lib.inet.http.get($u,\n'
+                             '    ssl_verify=(false), // noqa: R009\n'
+                             '    ssl_opts=$o\n'
+                             ')\n'
+                             '$lib.axon.wget($u,\n'
+                             '    ssl=(false)\n'
+                             ')'), (
+            (6, 5, 'ssl is a dict in 3.x and a bool raises an error, use ssl=({"verify": (false)}).'),
+        ))
+
+        # R009 is a v3 rule, so it only runs with v3ready
+        text = '$lib.inet.http.get($u, ssl_verify=(false))'
+        self.eq(s_stormlint.StormLinter().lint(text), [])
+        self.eq([f[:2] for f in s_stormlint.StormLinter(v3ready=True).lint(text)], [('R009', 'high')])
 
         # M001 renamed forms
         self.eq(lint('M001', 'inet:ip inet:fqdn [ inet:fqdn=x ] -> inet:dns:a $lib.cast(inet:ipv4, $x) inet:dns:a:ipv4 hash:newp inet:* *$form\n'
