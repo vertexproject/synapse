@@ -3987,7 +3987,7 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
 
         yield ('print', 'Checking for nodes left in model migration queues...')
 
-        for (name, forms, fix) in s_modelrev.V3_MIGR_QUEUES:
+        for (name, forms, fix) in s_const.V3_MIGR_QUEUES:
 
             if not self.multiqueue.exists(name):
                 continue

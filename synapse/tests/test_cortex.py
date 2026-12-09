@@ -31,7 +31,6 @@ import synapse.lib.output as s_output
 import synapse.lib.msgpack as s_msgpack
 import synapse.lib.version as s_version
 import synapse.lib.jsonstor as s_jsonstor
-import synapse.lib.modelrev as s_modelrev
 import synapse.lib.stormsvc as s_stormsvc
 import synapse.lib.stormlint as s_stormlint
 
@@ -608,7 +607,7 @@ class CortexTest(s_t_utils.SynTest):
                 self.stormIsInPrint('Checking for nodes left in model migration queues...', msgs)
                 self.stormHasNoWarnErr(msgs)
 
-                names = [q[0] for q in s_modelrev.V3_MIGR_QUEUES]
+                names = [q[0] for q in s_const.V3_MIGR_QUEUES]
                 self.eq(names, ['model_0_2_31:nodes', 'model_0_2_35:nodes', 'model_0_2_37:nodes',
                                 'model_0_2_38:nodes'])
 
