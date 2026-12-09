@@ -494,7 +494,7 @@ class StormLintTest(s_t_utils.SynTest):
         self.eq(lint('R009', '''
             $lib.inet.http.get($u, ssl=({"verify": (false)})) $lib.inet.http.post($u, ssl=$opts)
             $lib.axon.wget($u, ssl=({"verify": (false)})) $lib.axon.wput($s, $u, ssl=$v) $lib.axon.urlfile($u, ssl=$opts)
-            $lib.inet.imap.connect(h, ssl=$s) $lib.jwt.verify($t, ssl_opts=$o) $lib.jwt.verify($t, ssl_opts=({"verify": (false)}))
+            $lib.inet.imap.connect(h, ssl=$s) $lib.crypto.jwt.verify($t, ssl=$o) $lib.jwt.verify($t, ssl_verify=(false), ssl_opts=$o)
             $foo.get($u, ssl_verify=(false)) $lib.inet.http.urlencode($u) $lib.inet.smtp.message()
             $lib.inet.http.$meth($u, ssl_verify=(false)) $lib.inet.http.get($u, (null), (false))
         '''), [])
@@ -544,10 +544,7 @@ class StormLintTest(s_t_utils.SynTest):
                              '$lib.inet.imap.connect(h, ssl_verify=(false), ssl=(false))\n'
                              '$lib.inet.imap.connect(h, port=143, ssl_verify=$v)\n'
                              '$lib.inet.imap.connect(h, ssl=$s, ssl_verify=(true))\n'
-                             '$lib.inet.imap.connect(h, ssl=$lib.true)\n'
-                             '$lib.jwt.verify($t, ssl_verify=(false))\n'
-                             '$lib.jwt.verify($t, ssl_verify=(true))\n'
-                             '$lib.jwt.verify($t, ssl_opts=$o, ssl_verify=$v)'), (
+                             '$lib.inet.imap.connect(h, ssl=$lib.true)'), (
             (1, 27, 'ssl is a dict in 3.x and a bool raises an error on port 993, drop ssl=(false). 3.x connects '
                     'without TLS on any port other than 993.'),
             (2, 27, 'ssl is a dict in 3.x and a bool raises an error on port 993, drop ssl=(false) and ssl_verify. 3.x '
@@ -557,10 +554,20 @@ class StormLintTest(s_t_utils.SynTest):
                     'Drop both when ssl is (false).'),
             (5, 27, 'ssl is a dict in 3.x and a bool raises an error, use ssl=({"verify": (true)}), which uses TLS on '
                     'any port.'),
-            (6, 21, 'ssl_verify is removed in 3.x, use ssl_opts=({"verify": (false)}).'),
-            (7, 21, 'ssl_verify is removed in 3.x, drop ssl_verify=(true), 3.x verifies by default.'),
-            (8, 21, 'ssl_verify is removed in 3.x, use ssl_opts=$o with its verify key set to $v, since ssl_verify '
-                    'overrides it in 2.x.'),
+        ))
+
+        self.eq(lint('R009', '$lib.crypto.jwt.verify($t, ssl_verify=(false))\n'
+                             '$lib.crypto.jwt.verify($t, ssl_verify=(true))\n'
+                             '$lib.crypto.jwt.verify($t, ssl_opts=$o)\n'
+                             '$lib.crypto.jwt.verify($t, ssl_opts=$o, ssl_verify=$v)\n'
+                             '$lib.crypto.jwt.verify($t, ssl_verify=(null), ssl_opts=$o)'), (
+            (1, 28, 'ssl_verify is replaced by ssl in 3.x, use ssl=({"verify": (false)}).'),
+            (2, 28, 'ssl_verify is replaced by ssl in 3.x, drop ssl_verify=(true), 3.x verifies by default.'),
+            (3, 28, 'ssl_opts is replaced by ssl in 3.x, use ssl=$o. A verify key in it is used in 3.x, 2.x ignores it '
+                    'unless ssl_verify=(null) is passed.'),
+            (4, 28, 'ssl_verify and ssl_opts are replaced by ssl in 3.x, use ssl=$o with its verify key set to $v, '
+                    'since ssl_verify overrides it in 2.x.'),
+            (5, 28, 'ssl_verify and ssl_opts are replaced by ssl in 3.x, use ssl=$o and drop ssl_verify=(null).'),
         ))
 
         # the finding is on the line of the argument, so noqa works on a call split across lines

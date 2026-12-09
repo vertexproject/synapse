@@ -1057,7 +1057,8 @@ def _optsMesg(ctx, opts, names, ignored):
 
 def _changedHttpSsl(ctx, kwargs):
     '''
-    $lib.inet.http calls take ssl_verify (bool) and ssl_opts (dict) in 2.x, and one ssl dict in 3.x.
+    $lib.inet.http calls and $lib.crypto.jwt.verify() take ssl_verify (bool) and ssl_opts (dict) in 2.x, and one ssl
+    dict in 3.x.
     '''
     verify = kwargs.get('ssl_verify')
     opts = kwargs.get('ssl_opts')
@@ -1125,17 +1126,6 @@ def _changedImapSsl(ctx, kwargs):
         yield ssl, ('ssl is a dict in 3.x and a bool raises an error, use ssl=({"verify": (true)}), which uses TLS on '
                     'any port.')
 
-def _changedJwtSsl(ctx, kwargs):
-    '''
-    $lib.jwt.verify() takes ssl_verify (bool) and ssl_opts (dict) in 2.x, and only ssl_opts in 3.x.
-    '''
-    verify = kwargs.get('ssl_verify')
-    if verify is None:
-        return
-
-    opts = kwargs.get('ssl_opts')
-    yield _firstKwarg(verify, opts), _verifyMesg(ctx, verify, opts, 'ssl_opts', 'ssl_verify is removed in 3.x')
-
 # calls whose arguments change in 3.x: path -> (argument names, handler which yields (node, mesg) for the
 # CallKwarg nodes of those arguments in a call)
 changedcalls = {
@@ -1144,21 +1134,20 @@ changedcalls = {
     **{p: (('ssl', 'ssl_opts'), _changedAxonSsl)
        for p in httpcalls | {('lib', 'axon', 'urlfile')} if p[:2] == ('lib', 'axon')},
     ('lib', 'inet', 'imap', 'connect'): (('ssl', 'ssl_verify'), _changedImapSsl),
-    ('lib', 'jwt', 'verify'): (('ssl_verify', 'ssl_opts'), _changedJwtSsl),
+    ('lib', 'crypto', 'jwt', 'verify'): (('ssl_verify', 'ssl_opts'), _changedHttpSsl),
 }
 
 @rule('R009', 'changed-api', 'high', v3=True)
 def _ruleChangedApi(ctx):
     '''
     A $lib API which takes different arguments in 3.x is called with its 2.x arguments. The message
-    gives the 3.x form.
+    gives the 3.x form. The calls and arguments checked are listed in the changedcalls table.
 
-    The TLS arguments of the $lib.inet.http and $lib.axon request calls, $lib.inet.imap.connect()
-    and $lib.jwt.verify() change in 3.x. The ssl_verify and ssl_opts arguments are replaced by one
-    ssl dict, and a literal bool passed as ssl to an Axon or IMAP call raises an error. In 2.x
-    ssl_verify (ssl on Axon calls) overrides the verify key of ssl_opts, and 3.x uses that key, so
-    the message notes when a conversion would change verification. $lib.jwt.verify() keeps
-    ssl_opts in 3.x and only drops ssl_verify.
+    The table covers the TLS arguments of the $lib.inet.http and $lib.axon request calls,
+    $lib.inet.imap.connect() and $lib.crypto.jwt.verify(). The ssl_verify and ssl_opts arguments
+    are replaced by one ssl dict, and a literal bool passed as ssl to an Axon or IMAP call raises an
+    error. In 2.x ssl_verify (ssl on Axon calls) overrides the verify key of ssl_opts, and 3.x uses
+    that key, so the message notes when a conversion would change verification.
 
     Only keyword arguments to a direct $lib call are checked, and a bool held in a variable can not
     be told from a dict.
