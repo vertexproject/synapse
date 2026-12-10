@@ -412,7 +412,8 @@ class PsModule(s_module.CoreModule):
                         'doc': 'The listed org/company name for this contact.',
                     }),
                     ('orgfqdn', ('inet:fqdn', {}), {
-                        'doc': 'The listed org/company FQDN for this contact.',
+                        'deprecated': True,
+                        'doc': 'Deprecated. Please use :org.',
                     }),
                     ('user', ('inet:user', {}), {
                         'alts': ('users',),
@@ -513,7 +514,8 @@ class PsModule(s_module.CoreModule):
                         'doc': 'An array of associated names/aliases for the person.',
                     }),
                     ('orgnames', ('array', {'type': 'ou:name', 'uniq': True, 'sorted': True}), {
-                        'doc': 'An array of associated names/aliases for the organization.',
+                        'deprecated': True,
+                        'doc': 'Deprecated. Please use :orgname.',
                     }),
                     ('emails', ('array', {'type': 'inet:email', 'uniq': True, 'sorted': True}), {
                         'doc': 'An array of secondary/associated email addresses.',

@@ -250,6 +250,15 @@ class PsModelTest(s_t_utils.SynTest):
             self.len(1, await core.nodes('ps:contact :death:place -> geo:place'))
             self.len(2, await core.nodes('ps:contact :service:accounts -> inet:service:account'))
 
+            self.true(core.model.prop('ps:contact:orgfqdn').deprecated)
+            self.true(core.model.prop('ps:contact:orgnames').deprecated)
+
+            msgs = await core.stormlist('ps:contact [ :orgfqdn=vertex.link ]')
+            self.stormIsInWarn('The property ps:contact:orgfqdn is deprecated', msgs)
+
+            msgs = await core.stormlist('ps:contact [ :orgnames+=stark ]')
+            self.stormIsInWarn('The property ps:contact:orgnames is deprecated', msgs)
+
             opts = {
                 'vars': {
                     'ctor': {
