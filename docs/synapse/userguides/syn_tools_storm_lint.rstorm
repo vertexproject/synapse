@@ -357,6 +357,18 @@ Synapse 3.x. The ``M`` rules and every ``R`` rule other than ``R004`` are off by
       - v3
       - A prop name with a dotted segment which is not a universal prop, such as ``:foo.bar`` or
         ``inet:dns:a.newp``. 3.x reads the dotted segment as a virtual property.
+    * - ``R009``
+      - ``changed-api``
+      - high
+      - v3
+      - A ``$lib`` API which takes different arguments in 3.x is called with its 2.x arguments. The message gives
+        the 3.x form. The rule currently covers the TLS arguments of the ``$lib.inet.http`` and ``$lib.axon``
+        request calls, ``$lib.inet.imap.connect()`` and ``$lib.crypto.jwt.verify()``. The ``ssl_verify`` and
+        ``ssl_opts`` arguments are replaced by one ``ssl`` dict, and a literal bool passed as ``ssl`` to an Axon or
+        IMAP call raises an error. In 2.x ``ssl_verify`` (``ssl`` on Axon calls) overrides the ``verify`` key of
+        ``ssl_opts``, and 3.x uses that key, so the message notes when a conversion would change verification.
+        Only keyword arguments to a direct ``$lib`` call are checked, and a bool held in a variable can not be
+        told from a dict.
     * - ``M001``
       - ``renamed-form``
       - high
