@@ -16,6 +16,7 @@ import synapse.datamodel as s_datamodel
 import synapse.lib.ast as s_ast
 import synapse.lib.auth as s_auth
 import synapse.lib.base as s_base
+import synapse.lib.cell as s_cell
 import synapse.lib.chop as s_chop
 import synapse.lib.coro as s_coro
 import synapse.lib.node as s_node
@@ -27,6 +28,7 @@ import synapse.lib.autodoc as s_autodoc
 import synapse.lib.msgpack as s_msgpack
 import synapse.lib.schemas as s_schemas
 import synapse.lib.spooled as s_spooled
+import synapse.lib.urlhelp as s_urlhelp
 import synapse.lib.hashitem as s_hashitem
 import synapse.lib.stormctrl as s_stormctrl
 import synapse.lib.stormtypes as s_stormtypes
@@ -6046,3 +6048,195 @@ class ColorizeCmd(Cmd):
                 path.display = {'color': color}
 
             yield (node, path)
+
+class V3PrepareCmd(Cmd):
+    '''
+    Prepare the Cortex, its Storm services, and its Axon and JSONStor for the
+    upgrade to Synapse 3.x.
+
+    Each one is checked first, and only prepared if its check has no errors.
+    The check of the Cortex prints an error for each deprecated form,
+    property, or type which is still in use in any layer, installed Power-Up
+    which is below the minimum version that supports Synapse 3.x, installed
+    Vertex Power-Up which is not yet available for Synapse 3.x, layer model
+    migration or Power-Up init which has not completed yet, and embedded
+    Axon or JSONStor, and a warning for an Axon or JSONStor directory left
+    behind in the Cortex storage, for each installed Power-Up which is
+    retired and has no Synapse 3.x release, which the Synapse 3.x migration
+    removes along with its vaults, variables, and package data, for each
+    enabled layer push or pull configuration, which the Synapse 3.x
+    migration disables, for each model migration queue which still holds
+    nodes that a model migration could not migrate, which the Synapse 3.x
+    migration drops along with its nodes, and for each lint finding in
+    stored Storm (cron jobs, triggers, macros, dmons, Extended HTTP APIs,
+    view hooks, and graph projections) which must change for Synapse 3.x.
+    Each Storm service, such as Optic, and then the Axon and JSONStor which
+    the Cortex is configured to use, is checked and prepared in a section of
+    its own, and those which are not ready are named. The check of the Cortex and of
+    each service also prints a warning for each user with a password in a
+    deprecated format, which the Synapse 3.x migration removes. Have the
+    user log in before migrating, which updates it, or set a new password.
+    A locked or archived user cannot log in, so set a new password for them.
+
+    Errors block the upgrade and must be fixed by hand, so they also skip the
+    preparation of the Cortex or service which has them. Warnings do not. Use
+    --dry-run first to see what to fix, and run it again once it is fixed.
+    The command waits for each check and preparation to finish, however long
+    it takes. Cancel the command to stop it.
+
+    Run it on the Cortex leader, with each Storm service added, and the axon
+    and jsonstor config options set, by the AHA name of its leader. The Cortex
+    and each service record the result for their Synapse 3.x migration, unless
+    --dry-run is given. A dry run with errors clears the recorded result.
+
+    NOTE: This command requires admin privileges.
+
+    Examples:
+
+        // Check the Cortex and its services, without preparing them or recording anything.
+        v3.prepare --dry-run
+
+        // Check the Cortex and its services, and prepare those with no errors.
+        v3.prepare
+    '''
+
+    name = 'v3.prepare'
+
+    def getArgParser(self):
+        pars = Cmd.getArgParser(self)
+        pars.add_argument('--dry-run', default=False, action='store_true',
+                          help='Only check the Cortex and its services, without preparing them.')
+        return pars
+
+    async def execStormCmd(self, runt, genr):
+
+        runt.reqAdmin(mesg='The v3.prepare command requires admin privileges.')
+
+        core = runt.snap.core
+        dryrun = self.opts.dry_run
+
+        ready = await self._printMesgs(runt, core.prepareV3(dryrun=dryrun))
+
+        busy = []
+        notready = []
+        for ssvc in sorted(core.getStormSvcs(), key=lambda s: s.name):
+
+            async def getproxy(ssvc=ssvc):
+                if ssvc.ready.is_set():
+                    return await ssvc.proxy.proxy()
+
+            url = ssvc.sdef.get('url')
+            fix = "add it by its leader's name"
+            await self._runCell(runt, ssvc.name, f'service {ssvc.name}', getproxy, url, fix, dryrun, notready, busy)
+
+        # an embedded Axon or JSONStor is an error in the check of the Cortex, and is never prepared itself
+        if (url := core.conf.get('axon')) is not None:
+
+            async def getproxy():
+                if core.axready.is_set():
+                    return await core.axon.proxy()
+
+            fix = "set the axon config option to its leader's name"
+            await self._runCell(runt, 'Axon', 'the Axon', getproxy, url, fix, dryrun, notready, busy)
+
+        if (url := core.conf.get('jsonstor')) is not None:
+
+            async def getproxy():
+                if core.jsonready.is_set():
+                    return await core.jsonstor.proxy()
+
+            fix = "set the jsonstor config option to its leader's name"
+            await self._runCell(runt, 'JSONStor', 'the JSONStor', getproxy, url, fix, dryrun, notready, busy)
+
+        await runt.printf(s_cell.getV3Summary('Your Cortex', ready, dryrun))
+
+        if notready:
+            if dryrun:
+                await runt.printf(f'These services have errors blocking Synapse 3.x: {", ".join(notready)}.')
+            else:
+                await runt.printf(f'These services are not ready for Synapse 3.x: {", ".join(notready)}.')
+
+        if busy:
+            names = ', '.join(busy)
+            await runt.printf(f'These services are already being prepared, so run it again once they finish: {names}.')
+
+        if dryrun:
+            await runt.printf(s_cell.V3_DRYRUN_MESG)
+
+        async for item in genr:
+            yield item
+
+    async def _runCell(self, runt, name, desc, getproxy, url, fix, dryrun, notready, busy):
+        '''
+        Check, and unless dryrun prepare, a cell of the Cortex such as a Storm service, adding its name to notready or
+        busy if it is not ready.
+        '''
+        title = desc[0].upper() + desc[1:]
+
+        proxy = await self._getCellProxy(runt, title, getproxy, url, fix)
+        if proxy is None:
+            notready.append(name)
+            return
+
+        if dryrun:
+            await runt.printf(f'Checking {desc}...')
+        else:
+            await runt.printf(f'Checking and preparing {desc}...')
+
+        try:
+            # a check or preparation may take as long as it needs, since cancelling the command stops it
+            if not await self._printMesgs(runt, proxy.prepareV3(dryrun=dryrun)):
+                notready.append(name)
+
+        except Exception as e:
+            verb = 'checked' if dryrun else 'prepared'
+            mesg = e.get('mesg') if isinstance(e, s_exc.SynErr) else str(e)
+            if isinstance(e, s_exc.SynErr) and e.get('running'):
+                await runt.printf(f'{title} could not be {verb}: {mesg}')
+                busy.append(name)
+                return
+
+            await runt.printf(f'ERROR: {title} could not be {verb}: {mesg or e.__class__.__name__}')
+            notready.append(name)
+
+    async def _getCellProxy(self, runt, title, getproxy, url, fix):
+        '''
+        Return the proxy of a cell which can be prepared for Synapse 3.x, or print an error and return None.
+        '''
+        info = None
+        try:
+            proxy = await getproxy()
+            if proxy is not None and proxy._hasTeleMeth('prepareV3'):
+                info = await proxy.getCellInfo()
+
+        except (TimeoutError, s_exc.IsFini, s_exc.LinkErr):
+            proxy = None
+
+        if proxy is None:
+            await runt.printf(f'ERROR: {title} is not connected.')
+            return None
+
+        if info is None:
+            await runt.printf(f'ERROR: {title} must be upgraded to a Synapse 2.x release which can '
+                              'prepare it for Synapse 3.x.')
+            return None
+
+        # the Cortex reaches the leader by its AHA leader name, a mirror only if configured with its own
+        if not info['cell']['active']:
+            await runt.printf(f'ERROR: {title} is connected to a mirror ({s_urlhelp.sanitizeUrl(url)}); {fix}.')
+            return None
+
+        return proxy
+
+    async def _printMesgs(self, runt, genr):
+        '''
+        Print the messages of a Synapse 3.x preparation as they arrive, returning whether it had no errors.
+        '''
+        ok = True
+        # closing the generator when the command is cancelled stops the run in the cell
+        async with contextlib.aclosing(genr) as genr:
+            async for name, info in genr:
+                ok = ok and name != 'error'
+                await runt.printf(s_cell.getV3MesgLine(name, info))
+
+        return ok

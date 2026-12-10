@@ -58,5 +58,48 @@ AXON_READY_TIMEOUT = 300  # seconds
 # Socket constants
 UNIX_SOCKET_PATH_MAX = 103
 
+# Minimum Power-Up versions which are ready for Synapse 3.x
+V3_READY_PKG_VERSIONS = {
+    'synapse-assemblyline': '1.0.0',
+    'synapse-blockchain': '1.0.0',
+    'synapse-censys': '8.0.0',
+    'synapse-jira': '4.0.0',
+    'synapse-malwarebazaar': '4.0.0',
+    'synapse-psl': '1.0.0',
+    'synapse-tor': '5.0.0',
+    'synapse-urlscan': '4.0.0',
+    'synapse-us-cisa': '3.0.0',
+    'synapse-zetalytics': '1.2.1',
+}
+
+# Power-Ups which are retired and have no Synapse 3.x release. They are not
+# held to the 3.x readiness checks, and the 3.x migration removes them along
+# with their state. Keep in step with CORTEX_PKG_RETIRED in the 3.x migrator.
+V3_RETIRED_PKGS = frozenset((
+    'synapse-google-ct',
+    'synapse-mandiant',
+    'synapse-mitre-cve',
+    'synapse-passivetotal',
+    'synapse-utils',
+    'vertex',
+    'vertex-threat-intel',
+    'vertex-triage',
+))
+
+# The 2.x model migration queues of nodes which could not be migrated automatically. The Synapse 3.x migration drops
+# every Cortex queue, so v3.prepare warns about each of these which still holds nodes. Keep in step with the
+# cortex:queue:* rule of the carry plan in the 3.x migrator.
+V3_MIGR_QUEUES = (
+    ('model_0_2_31:nodes', 'it:sec:cpe', 'Review or repair them with $lib.model.migration.s.model_0_2_31'),
+    ('model_0_2_35:nodes', 'inet:server, inet:client and inet:url',
+     'Review them with $lib.queue.get(model_0_2_35:nodes)'),
+    ('model_0_2_37:nodes', 'econ:bank:aba:rtn, econ:bank:iban and econ:bank:swift:bic',
+     'Review or repair them with $lib.model.migration.s.model_0_2_37'),
+    ('model_0_2_38:nodes', 'inet:url', 'Review or repair them with $lib.model.migration.s.model_0_2_38'),
+)
+
+# Author URL of Power-Ups published by The Vertex Project
+VERTEX_PKG_AUTHOR_URL = 'https://vertex.link'
+
 # The maximum nesting depth of view hooks.
 VIEW_HOOK_MAX_DEPTH = 256

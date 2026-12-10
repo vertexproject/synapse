@@ -2,6 +2,7 @@ import os
 import copy
 import http
 import time
+import shutil
 import asyncio
 import hashlib
 import inspect
@@ -13,6 +14,7 @@ import regex
 from unittest.mock import patch
 
 import synapse.exc as s_exc
+import synapse.axon as s_axon
 import synapse.common as s_common
 import synapse.cortex as s_cortex
 import synapse.telepath as s_telepath
@@ -28,7 +30,9 @@ import synapse.lib.storm as s_storm
 import synapse.lib.output as s_output
 import synapse.lib.msgpack as s_msgpack
 import synapse.lib.version as s_version
+import synapse.lib.jsonstor as s_jsonstor
 import synapse.lib.stormsvc as s_stormsvc
+import synapse.lib.stormlint as s_stormlint
 
 import synapse.tools.service.backup as s_tools_backup
 import synapse.tools.service.promote as s_tools_promote
@@ -37,6 +41,13 @@ import synapse.tests.utils as s_t_utils
 from synapse.tests.utils import alist
 
 logger = logging.getLogger(__name__)
+
+class OldV3Cell:
+    '''
+    An Axon or JSONStor on a release which can not be prepared for Synapse 3.x.
+    '''
+    async def getCellInfo(self):
+        return {'cell': {}}
 
 class CortexTest(s_t_utils.SynTest):
     '''
@@ -347,10 +358,81 @@ class CortexTest(s_t_utils.SynTest):
             conf = {'jsonstor': jsonstor.getLocalUrl()}
             async with self.getTestCore(conf=conf) as core:
                 await testCoreJson(core)
+                self.true(core.jsonready.is_set())
+
+                # the JSONStor is checked and prepared through the Cortex
+                msgs = await core.stormlist('v3.prepare --dry-run')
+                self.stormIsInPrint('Checking the JSONStor...', msgs)
+                self.stormIsInPrint('This jsonstorcell has no other Synapse 3.x readiness checks.', msgs)
+                self.stormNotInPrint('These services', msgs)
+                self.none(await jsonstor.getV3Value('preflight', 'result', defval=None))
+
+                msgs = await core.stormlist('v3.prepare')
+                self.stormIsInPrint('Checking and preparing the JSONStor...', msgs)
+                self.stormIsInPrint('This jsonstorcell has nothing to prepare for Synapse 3.x.', msgs)
+                self.stormNotInPrint('These services', msgs)
+                self.true((await jsonstor.getV3Value('preflight', 'result'))['ok'])
+
+                with patch.object(core.jsonstor, 'proxy', side_effect=TimeoutError()):
+                    msgs = await core.stormlist('v3.prepare --dry-run')
+                self.stormIsInPrint('ERROR: The JSONStor is not connected.', msgs)
+                self.stormIsInPrint('These services have errors blocking Synapse 3.x: JSONStor.', msgs)
+
+            self.false(core.jsonready.is_set())
+
+        # a JSONStor which is down is not connected, without waiting out the telepath timeout
+        async with self.getTestCore(conf={'jsonstor': 'tcp://127.0.0.1:1/newp'}) as core:
+            msgs = await asyncio.wait_for(core.stormlist('v3.prepare --dry-run'), timeout=5)
+            self.stormIsInPrint('ERROR: The JSONStor is not connected.', msgs)
+            self.stormIsInPrint('These services have errors blocking Synapse 3.x: JSONStor.', msgs)
+
+        # an Axon or JSONStor on a release which can not be prepared for 3.x is not ready
+        async with self.getTestDmon() as dmon:
+            dmon.share('oldcell', OldV3Cell())
+            url = f'tcp://127.0.0.1:{dmon.addr[1]}/oldcell'
+            async with self.getTestCore(conf={'axon': url, 'jsonstor': url}) as core:
+                await core.axready.wait()
+                await core.jsonready.wait()
+
+                msgs = await core.stormlist('v3.prepare --dry-run')
+                self.stormIsInPrint('ERROR: The Axon must be upgraded to a Synapse 2.x release which can prepare it '
+                                    'for Synapse 3.x.', msgs)
+                self.stormIsInPrint('ERROR: The JSONStor must be upgraded to a Synapse 2.x release which can prepare '
+                                    'it for Synapse 3.x.', msgs)
+                self.stormIsInPrint('These services have errors blocking Synapse 3.x: Axon, JSONStor.', msgs)
 
         # test a local jsonstor
         async with self.getTestCore() as core:
             await testCoreJson(core)
+            self.true(core.jsonready.is_set())
+
+            # an embedded JSONStor blocks the 3.x upgrade, and is never prepared itself
+            path = os.path.join(core.dirn, 'jsonstor')
+            msgs = await core.stormlist('v3.prepare --dry-run')
+            self.stormIsInPrint(f'ERROR: The Cortex has an embedded JSONStor in {path}. Move it to a standalone '
+                                'JSONStor service and set the jsonstor config option on the Cortex.', msgs)
+            self.stormIsInPrint('Your Cortex has errors blocking Synapse 3.x.', msgs)
+            self.stormNotInPrint('Checking the JSONStor...', msgs)
+
+        # a JSONStor directory left behind once the Cortex uses a standalone JSONStor is a warning
+        with self.getTestDir() as dirn:
+
+            async with self.getTestCore(dirn=dirn) as core:
+                pass
+
+            async with self.getTestJsonStor() as jsonstor:
+                async with self.getTestCore(dirn=dirn, conf={'jsonstor': jsonstor.getLocalUrl()}) as core:
+
+                    path = os.path.join(dirn, 'jsonstor')
+                    msgs = await core.stormlist('v3.prepare --dry-run')
+                    self.stormIsInPrint(f'WARNING: The Cortex no longer uses the JSONStor in {path}, since the '
+                                        'jsonstor config option is set. Remove the directory.', msgs)
+                    self.stormNotInPrint('ERROR: The Cortex no longer uses', msgs)
+
+                    shutil.rmtree(path)
+
+                    msgs = await core.stormlist('v3.prepare --dry-run')
+                    self.stormNotInPrint(' JSONStor in ', msgs)
 
         # test a local jsonstor and mirror writeback
         with self.getTestDir() as dirn:
@@ -505,6 +587,491 @@ class CortexTest(s_t_utils.SynTest):
 
                 layr = core01.getLayer(layr01iden)
                 await layr.storNodeEdits((), {'user': s_common.guid()})
+
+    async def test_cortex_v3_migr_queues(self):
+
+        async with self.getTestAxon() as axon, self.getTestJsonStor() as jsonstor:
+
+            conf = {'axon': axon.getLocalUrl(), 'jsonstor': jsonstor.getLocalUrl()}
+
+            async with self.getTestCore(conf=conf) as core:
+
+                def getWarns(msgs):
+                    return [m[1]['mesg'] for m in msgs
+                            if m[0] == 'print' and m[1]['mesg'].startswith('WARNING: ')]
+
+                tail = ('model migration could not migrate. The Synapse 3.x migration drops the queue along with its '
+                        'nodes.')
+
+                msgs = await core.stormlist('v3.prepare --dry-run')
+                self.stormIsInPrint('Checking for nodes left in model migration queues...', msgs)
+                self.stormHasNoWarnErr(msgs)
+
+                names = [q[0] for q in s_const.V3_MIGR_QUEUES]
+                self.eq(names, ['model_0_2_31:nodes', 'model_0_2_35:nodes', 'model_0_2_37:nodes',
+                                'model_0_2_38:nodes'])
+
+                # an empty queue is not a warning
+                for name in names:
+                    await core.addCoreQueue(name, {})
+
+                msgs = await core.stormlist('v3.prepare --dry-run')
+                self.len(0, getWarns(msgs))
+                self.stormHasNoWarnErr(msgs)
+
+                for size, name in enumerate(names, start=1):
+                    await core.coreQueuePuts(name, [{'formname': 'test:str', 'formvalu': str(i)} for i in range(size)])
+
+                mesgs = (
+                    'WARNING: The model_0_2_31:nodes queue holds 1 node which the it:sec:cpe ' + tail +
+                    ' Review or repair them with $lib.model.migration.s.model_0_2_31 before migrating.',
+                    'WARNING: The model_0_2_35:nodes queue holds 2 nodes which the inet:server, inet:client and '
+                    'inet:url ' + tail + ' Review them with $lib.queue.get(model_0_2_35:nodes) before migrating.',
+                    'WARNING: The model_0_2_37:nodes queue holds 3 nodes which the econ:bank:aba:rtn, '
+                    'econ:bank:iban and econ:bank:swift:bic ' + tail +
+                    ' Review or repair them with $lib.model.migration.s.model_0_2_37 before migrating.',
+                    'WARNING: The model_0_2_38:nodes queue holds 4 nodes which the inet:url ' + tail +
+                    ' Review or repair them with $lib.model.migration.s.model_0_2_38 before migrating.',
+                )
+
+                msgs = await core.stormlist('v3.prepare --dry-run')
+                self.eq(list(mesgs), getWarns(msgs))
+                self.stormNotInPrint('ERROR: ', msgs)
+                self.stormIsInPrint('Your Cortex has no errors blocking Synapse 3.x.', msgs)
+
+                # the warnings do not block the preparation
+                msgs = await core.stormlist('v3.prepare')
+                self.eq(list(mesgs), getWarns(msgs))
+                self.stormNotInPrint('ERROR: ', msgs)
+                self.stormIsInPrint('Your Cortex is ready for Synapse 3.x.', msgs)
+
+                result = await core.getV3Value('preflight', 'result')
+                self.true(result['ok'])
+
+                # repairing a queued node removes it from the queue and the count
+                await core.coreQueuePop('model_0_2_38:nodes', 0)
+
+                msgs = await core.stormlist('v3.prepare --dry-run')
+                self.isin(mesgs[3].replace('holds 4 nodes', 'holds 3 nodes'), getWarns(msgs))
+
+                # an emptied queue is not a warning
+                for name in names:
+                    await core.coreQueueCull(name, 10)
+
+                msgs = await core.stormlist('v3.prepare --dry-run')
+                self.len(0, getWarns(msgs))
+                self.stormHasNoWarnErr(msgs)
+
+    async def test_cortex_v3_layers(self):
+
+        async with self.getTestAxon() as axon, self.getTestJsonStor() as jsonstor:
+
+            conf = {'axon': axon.getLocalUrl(), 'jsonstor': jsonstor.getLocalUrl()}
+
+            async with self.getTestCore(conf=conf) as core:
+
+                def getWarns(msgs):
+                    return [m[1]['mesg'] for m in msgs
+                            if m[0] == 'print' and m[1]['mesg'].startswith('WARNING: ')]
+
+                tail = ('Synapse 3.x keeps the layer and its data but drops the {} setting, so it stops syncing. Set up'
+                        ' layer push or pull again after migrating.')
+
+                msgs = await core.stormlist('v3.prepare --dry-run')
+                self.stormIsInPrint('Checking for mirror and upstream layers, and layer push and pull configurations...',
+                                    msgs)
+                self.len(0, getWarns(msgs))
+                self.stormHasNoWarnErr(msgs)
+
+                url00 = 'tcp://root:secret@127.0.0.1:1/*/layer/mirr'
+                url01 = 'tcp://root:secret@127.0.0.1:1/*/layer/up00'
+                url02 = 'tcp://root:secret@127.0.0.1:1/*/layer/up01'
+
+                mirr = await core.addLayer({'name': 'mirrlayr', 'mirror': url00})
+                mirrs = await core.addLayer({'mirror': [url01, url02]})
+                uplayr = await core.addLayer({'upstream': [url01, url02]})
+                strlayr = await core.addLayer({'upstream': url01})
+
+                urls = 'tcp://root:****@127.0.0.1:1/*/layer/up00, tcp://root:****@127.0.0.1:1/*/layer/up01'
+
+                msgs = await core.stormlist('v3.prepare --dry-run')
+                warns = getWarns(msgs)
+                self.len(4, warns)
+
+                mesg = (f"WARNING: Layer {mirr['iden']} (mirrlayr) mirrors tcp://root:****@127.0.0.1:1/*/layer/mirr. "
+                        + tail.format('mirror'))
+                self.isin(mesg, warns)
+
+                mesg = f"WARNING: Layer {mirrs['iden']} mirrors {urls}. " + tail.format('mirror')
+                self.isin(mesg, warns)
+
+                mesg = f"WARNING: Layer {uplayr['iden']} pulls from upstream layers {urls}. " + tail.format('upstream')
+                self.isin(mesg, warns)
+
+                mesg = (f"WARNING: Layer {strlayr['iden']} pulls from upstream layers"
+                        f" tcp://root:****@127.0.0.1:1/*/layer/up00. " + tail.format('upstream'))
+                self.isin(mesg, warns)
+
+                self.stormNotInPrint(f'Layer {core.getLayer().iden}', msgs)
+                self.stormNotInPrint('secret', msgs)
+                self.stormNotInPrint('ERROR: ', msgs)
+                self.stormIsInPrint('Your Cortex has no errors blocking Synapse 3.x.', msgs)
+
+                for ldef in (mirr, mirrs, uplayr, strlayr):
+                    await core.delLayer(ldef['iden'])
+
+                # layer definitions do not validate mirror or upstream, so any stored value must render safely
+                layr = core.getLayer()
+                layr.layrinfo['mirror'] = [
+                    {'host': '127.0.0.1', 'port': 1, 'user': 'root', 'passwd': 'secret'},
+                    'mirralias',
+                    10,
+                ]
+                layr.layrinfo['upstream'] = ('tcp://127.0.0.1:1/', ['nested', 'secret'])
+
+                msgs = await core.stormlist('v3.prepare --dry-run')
+                warns = getWarns(msgs)
+                self.len(2, warns)
+
+                info = "{'host': '127.0.0.1', 'port': 1, 'user': 'root', 'passwd': '****'}"
+                mesg = (f'WARNING: Layer {layr.iden} (default) mirrors {info}, mirralias, <int>. '
+                        + tail.format('mirror'))
+                self.isin(mesg, warns)
+
+                mesg = (f'WARNING: Layer {layr.iden} (default) pulls from upstream layers tcp://127.0.0.1:1/, <list>. '
+                        + tail.format('upstream'))
+                self.isin(mesg, warns)
+
+                self.stormNotInPrint('secret', msgs)
+                self.stormIsInPrint('Your Cortex has no errors blocking Synapse 3.x.', msgs)
+
+                layr.layrinfo['mirror'] = {'host': '127.0.0.1', 'port': 1}
+                layr.layrinfo['upstream'] = 10
+
+                msgs = await core.stormlist('v3.prepare --dry-run')
+                warns = getWarns(msgs)
+                self.len(2, warns)
+
+                info = "{'host': '127.0.0.1', 'port': 1}"
+                mesg = f'WARNING: Layer {layr.iden} (default) mirrors {info}. ' + tail.format('mirror')
+                self.isin(mesg, warns)
+
+                mesg = (f'WARNING: Layer {layr.iden} (default) pulls from upstream layers <int>. '
+                        + tail.format('upstream'))
+                self.isin(mesg, warns)
+
+                layr.layrinfo.pop('mirror')
+                layr.layrinfo.pop('upstream')
+
+                msgs = await core.stormlist('v3.prepare --dry-run')
+                self.len(0, getWarns(msgs))
+                self.stormHasNoWarnErr(msgs)
+
+    async def test_cortex_v3_layers_pushpull(self):
+
+        async with self.getTestAxon() as axon, self.getTestJsonStor() as jsonstor:
+
+            conf = {'axon': axon.getLocalUrl(), 'jsonstor': jsonstor.getLocalUrl()}
+
+            async with self.getTestCore(conf=conf) as core:
+
+                def getWarns(msgs):
+                    return [m[1]['mesg'] for m in msgs
+                            if m[0] == 'print' and m[1]['mesg'].startswith('WARNING: ')]
+
+                tail = ('The Synapse 3.x migration disables it. Once both Cortexes are on 3.x, re-create it with '
+                        'layer.{}.add rather than re-enabling it, so it does not resume from a 2.x offset.')
+
+                await core.auth.rootuser.setPasswd('secret')
+                host, port = await core.dmon.listen('tcp://127.0.0.1:0/')
+
+                pushlayr = await core.addLayer({'name': 'pushlayr'})
+                pulllayr = await core.addLayer({'name': 'pulllayr'})
+                offlayr = await core.addLayer({'name': 'offlayr'})
+                plainlayr = await core.addLayer()
+
+                url = f'tcp://root:secret@127.0.0.1:{port}/*/layer/{plainlayr["iden"]}'
+                masked = f'tcp://root:****@127.0.0.1:{port}/*/layer/{plainlayr["iden"]}'
+
+                opts = {'vars': {'url': url, 'push': pushlayr['iden'], 'pull': pulllayr['iden'],
+                                 'off': offlayr['iden']}}
+
+                push = await core.callStorm('return($lib.layer.get($push).addPush($url))', opts=opts)
+                pull = await core.callStorm('return($lib.layer.get($pull).addPull($url))', opts=opts)
+                offpush = await core.callStorm('return($lib.layer.get($off).addPush($url))', opts=opts)
+                offpull = await core.callStorm('return($lib.layer.get($off).addPull($url))', opts=opts)
+
+                self.none(await core.modLayrPush(offlayr['iden'], offpush['iden'], {'enabled': False}))
+                self.none(await core.modLayrPull(offlayr['iden'], offpull['iden'], {'enabled': False}))
+
+                pushmesg = (f"WARNING: Layer {pushlayr['iden']} (pushlayr) pushes to {masked} (layer push "
+                            f"{push['iden']}). " + tail.format('push'))
+                pullmesg = (f"WARNING: Layer {pulllayr['iden']} (pulllayr) pulls from {masked} (layer pull "
+                            f"{pull['iden']}). " + tail.format('pull'))
+
+                msgs = await core.stormlist('v3.prepare --dry-run')
+                warns = getWarns(msgs)
+                self.len(2, warns)
+                self.isin(pushmesg, warns)
+                self.isin(pullmesg, warns)
+
+                # disabled configurations, a layer without any, and the default layer get no warning
+                self.stormNotInPrint(f"Layer {offlayr['iden']}", msgs)
+                self.stormNotInPrint(f"Layer {plainlayr['iden']}", msgs)
+                self.stormNotInPrint(f'Layer {core.getLayer().iden}', msgs)
+                self.stormNotInPrint('secret', msgs)
+                self.stormNotInPrint('ERROR: ', msgs)
+                self.stormIsInPrint('Your Cortex has no errors blocking Synapse 3.x.', msgs)
+
+                # the check reads the current state of each configuration
+                self.none(await core.modLayrPush(offlayr['iden'], offpush['iden'], {'enabled': True}))
+
+                msgs = await core.stormlist('v3.prepare --dry-run')
+                warns = getWarns(msgs)
+                self.len(3, warns)
+                self.isin(pushmesg, warns)
+                self.isin(pullmesg, warns)
+                self.isin(f"WARNING: Layer {offlayr['iden']} (offlayr) pushes to {masked} (layer push "
+                          f"{offpush['iden']}). " + tail.format('push'), warns)
+
+                self.none(await core.modLayrPush(offlayr['iden'], offpush['iden'], {'enabled': False}))
+
+                # any stored url renders safely
+                layr = core.getLayer(plainlayr['iden'])
+                layr.layrinfo['pushs'] = {'newp': {'url': 10}}
+                layr.layrinfo['pulls'] = {'nope': {}}
+
+                msgs = await core.stormlist('v3.prepare --dry-run')
+                warns = getWarns(msgs)
+                self.len(4, warns)
+                self.isin(f"WARNING: Layer {plainlayr['iden']} pushes to <int> (layer push newp). "
+                          + tail.format('push'), warns)
+                self.isin(f"WARNING: Layer {plainlayr['iden']} pulls from <NoneType> (layer pull nope). "
+                          + tail.format('pull'), warns)
+
+                layr.layrinfo.pop('pushs')
+                layr.layrinfo.pop('pulls')
+
+                for ldef in (pushlayr, pulllayr, offlayr):
+                    await core.delLayer(ldef['iden'])
+
+                msgs = await core.stormlist('v3.prepare --dry-run')
+                self.len(0, getWarns(msgs))
+                self.stormHasNoWarnErr(msgs)
+
+    async def test_cortex_v3_storm(self):
+
+        # standalone services so the result is ok when the only findings are warnings
+        async with self.getTestAxon() as axon, self.getTestJsonStor() as jsonstor:
+
+            conf = {'axon': axon.getLocalUrl(), 'jsonstor': jsonstor.getLocalUrl()}
+
+            async with self.getTestCore(conf=conf) as core:
+
+                def getWarns(msgs):
+                    return [m[1]['mesg'] for m in msgs
+                            if m[0] == 'print' and m[1]['mesg'].startswith('WARNING: ')]
+
+                msgs = await core.stormlist('v3.prepare --dry-run')
+                self.stormIsInPrint('Checking stored Storm for changes Synapse 3.x requires...', msgs)
+                self.len(0, getWarns(msgs))
+                self.stormHasNoWarnErr(msgs)
+
+                fork = await core.callStorm('return($lib.view.get().fork().iden)')
+
+                good = '$x = (true)'
+                opts = {'vars': {'q': good}}
+
+                await core.callStorm('cron.add --name goodcron --minute 30 { $x = (true) }')
+                await core.callStorm('$lib.trigger.add(({"cond": "node:add", "form": "inet:ipv4", "storm": $q}))',
+                                     opts={'view': fork, 'vars': {'q': good}})
+                await core.callStorm('$lib.macro.set(goodmacro, $q)', opts=opts)
+                await core.callStorm('$lib.dmon.add($q, name=gooddmon)', opts=opts)
+                await core.callStorm('$api = $lib.cortex.httpapi.add(good) $api.methods.get = $q', opts=opts)
+                await core.callStorm('$lib.view.hook.add(goodhook, created, $q)', opts=opts)
+                await core.addStormGraph({
+                    'name': 'goodgraph',
+                    'filters': ['+#foo'],
+                    'pivots': ['-> inet:dns:a'],
+                    'forms': {'inet:fqdn': {'filters': ['+#bar'], 'pivots': ['-> *']}},
+                })
+                await core.addStormGraph({'name': 'baregraph'})
+
+                msgs = await core.stormlist('v3.prepare --dry-run')
+                self.stormIsInPrint('Checking stored Storm for changes Synapse 3.x requires...', msgs)
+                self.len(0, getWarns(msgs))
+                self.stormHasNoWarnErr(msgs)
+
+                bad = '$y = (1)\n  $x = $lib.true'
+                opts = {'vars': {'q': bad}}
+
+                await core.callStorm('cron.add --name mycron --minute 30 { $x = $lib.true }')
+                await core.callStorm('cron.add --minute 30 { $y = (1)\n  $x = $lib.true }')
+                crons = {appt.name: iden for iden, appt in core.agenda.list()}
+
+                trig00 = await core.callStorm('''
+                    $tdef = ({"cond": "node:add", "form": "inet:ipv4", "storm": $q, "name": "mytrig"})
+                    return($lib.trigger.add($tdef).iden)
+                ''', opts={'view': fork, 'vars': {'q': bad}})
+                trig01 = await core.callStorm('''
+                    return($lib.trigger.add(({"cond": "node:add", "form": "inet:ipv4", "storm": $q})).iden)
+                ''', opts=opts)
+
+                await core.callStorm('$lib.macro.set(mymacro, $q)', opts=opts)
+                await core.addStormMacro({'name': 'badmacro', 'storm': '$x = (('})
+
+                dmon00 = await core.callStorm('return($lib.dmon.add($q, name=mydmon).iden)', opts=opts)
+                dmon01 = await core.callStorm('return($lib.dmon.add($q).iden)', opts=opts)
+
+                http = await core.callStorm('''
+                    $api = $lib.cortex.httpapi.add(mypath)
+                    $api.methods.get = $q
+                    return($api.iden)
+                ''', opts=opts)
+
+                hook = await core.callStorm('return($lib.view.hook.add(myhook, created, $q).iden)', opts=opts)
+
+                gdef = await core.addStormGraph({
+                    'name': 'mygraph',
+                    'filters': ['+#foo', '+inet:fqdn:zone=$lib.true'],
+                    'pivots': ['-> inet:ipv4'],
+                    'forms': {
+                        '*': {'pivots': ['-> inet:ipv4']},
+                        'inet:fqdn': {'filters': ['+:zone=$lib.true'], 'pivots': ['-> inet:dns:a', '-> inet:ipv4']},
+                    },
+                })
+                graph = gdef['iden']
+
+                # noqa lines are skipped
+                noqa = {'vars': {'q': '$x = $lib.true // noqa'}}
+                await core.callStorm('$lib.macro.set(noqamacro, $q)', opts=noqa)
+
+                # Power-Up dmons are linted from the Power-Up source
+                pkgdmon = s_common.guid()
+                await core.addStormPkg({
+                    'name': 'v3dmonpkg',
+                    'version': '0.0.1',
+                    'dmons': [{'iden': pkgdmon, 'name': 'pkgdmon', 'storm': '$x = $lib.true'}],
+                    'graphs': [{'name': 'pkggraph', 'pivots': ['-> inet:ipv4']}],
+                })
+                q = '$lib.dmon.add(${ $x = $lib.true }, ddef=({"iden": $iden, "name": "pkgdmon"}))'
+                await core.callStorm(q, opts={'vars': {'iden': pkgdmon}})
+                self.nn(core.stormdmondefs.get(pkgdmon))
+
+                pkggraph = s_common.guid(('v3dmonpkg', 'pkggraph'))
+                self.nn(core.pkggraphs.get(pkggraph))
+
+                tail = 'line 2, column 8: R001 $lib.true was removed, use (true).'
+
+                msgs = await core.stormlist('v3.prepare --dry-run')
+                self.stormIsInPrint('Your Cortex has no errors blocking Synapse 3.x.', msgs)
+
+                warns = getWarns(msgs)
+                self.len(15, warns)
+
+                mycron = crons['mycron']
+                mesg = f'WARNING: Cron job {mycron} (mycron) line 1, column 6: R001 $lib.true was removed, use (true).'
+                self.isin(mesg, warns)
+
+                self.isin(f'WARNING: Cron job {crons[""]} {tail}', warns)
+                self.isin(f'WARNING: Trigger {trig00} (mytrig) in view {fork} {tail}', warns)
+                self.isin(f'WARNING: Trigger {trig01} in view {core.view.iden} {tail}', warns)
+                self.isin(f'WARNING: Macro mymacro {tail}', warns)
+                self.isin(f'WARNING: Dmon {dmon00} (mydmon) {tail}', warns)
+                self.isin(f'WARNING: Dmon {dmon01} (noname) {tail}', warns)
+                self.isin(f'WARNING: Extended HTTP API {http} (mypath) GET method {tail}', warns)
+                self.isin(f'WARNING: View hook {hook} (myhook) {tail}', warns)
+
+                gtail = 'line 1, column 4: M001 inet:ipv4 is renamed to inet:ip in 3.x.'
+                self.isin(f'WARNING: Graph projection {graph} (mygraph) pivot 0 {gtail}', warns)
+                self.isin(f'WARNING: Graph projection {graph} (mygraph) form * pivot 0 {gtail}', warns)
+                self.isin(f'WARNING: Graph projection {graph} (mygraph) form inet:fqdn pivot 1 {gtail}', warns)
+
+                mesg = (f'WARNING: Graph projection {graph} (mygraph) filter 1 line 1, column 17: R001 $lib.true was'
+                        ' removed, use (true).')
+                self.isin(mesg, warns)
+
+                mesg = (f'WARNING: Graph projection {graph} (mygraph) form inet:fqdn filter 0 line 1, column 8: R001'
+                        ' $lib.true was removed, use (true).')
+                self.isin(mesg, warns)
+
+                mesg = "WARNING: Macro badmacro line 1, column 7: E001 Unexpected token 'end of input' at line 1"
+                self.len(1, [w for w in warns if w.startswith(mesg)])
+
+                self.stormNotInPrint('noqamacro', msgs)
+                self.stormNotInPrint(pkgdmon, msgs)
+                self.stormNotInPrint(pkggraph, msgs)
+                self.stormNotInPrint('good', msgs)
+
+                # stored Storm without a name omits it from the warning
+                core.viewhooks[hook].pop('name')
+                ddef = core.stormdmondefs.get(dmon01)
+                ddef.pop('name')
+                core.stormdmondefs.set(dmon01, ddef)
+
+                msgs = await core.stormlist('v3.prepare --dry-run')
+                warns = getWarns(msgs)
+                self.isin(f'WARNING: Dmon {dmon01} {tail}', warns)
+                self.isin(f'WARNING: View hook {hook} {tail}', warns)
+
+                # warnings alone still record an ok result
+                msgs = await core.stormlist('v3.prepare')
+                self.stormIsInPrint('Checking stored Storm for changes Synapse 3.x requires...', msgs)
+
+                info = await core.getV3Value('preflight', 'result')
+                self.true(info['ok'])
+                self.len(0, info['errors'])
+                self.len(15, info['warnings'])
+                self.isin(f'Macro mymacro {tail}', info['warnings'])
+
+                # stored Storm is collected before it is linted
+                lint = s_stormlint.lintAsync
+                trig = core.getView(fork).triggers.get(trig00)
+
+                async def lintAndEdit(text, **kwargs):
+                    if trig.get('storm') != good:
+                        await trig.set('storm', good)
+                        await core.view.delTrigger(trig01)
+
+                    return await lint(text, **kwargs)
+
+                with patch('synapse.lib.stormlint.lintAsync', lintAndEdit):
+                    msgs = await core.stormlist('v3.prepare --dry-run')
+
+                warns = getWarns(msgs)
+                self.len(15, warns)
+                self.isin(f'WARNING: Trigger {trig00} (mytrig) in view {fork} {tail}', warns)
+                self.isin(f'WARNING: Trigger {trig01} in view {core.view.iden} {tail}', warns)
+
+                self.none(core.view.triggers.get(trig01))
+
+                msgs = await core.stormlist('v3.prepare --dry-run')
+                self.len(13, getWarns(msgs))
+
+                # an item that fails to lint is reported and the rest are still linted
+                async def lintOrFail(text, **kwargs):
+                    if text == bad:
+                        raise RecursionError('lint failed')
+
+                    return await lint(text, **kwargs)
+
+                with patch('synapse.lib.stormlint.lintAsync', lintOrFail):
+                    with self.getLoggerStream('synapse.cortex') as stream:
+                        msgs = await core.stormlist('v3.prepare --dry-run')
+
+                stream.seek(0)
+                self.isin('Error linting stored Storm for v3.prepare: Macro mymacro', stream.read())
+
+                self.stormHasNoErr(msgs)
+                self.stormIsInPrint('Your Cortex has no errors blocking Synapse 3.x.', msgs)
+
+                warns = getWarns(msgs)
+                self.len(13, warns)
+                self.isin('WARNING: Macro mymacro could not be linted: lint failed', warns)
+                self.isin(f'WARNING: Cron job {crons[""]} could not be linted: lint failed', warns)
+                self.isin(f'WARNING: Cron job {mycron} (mycron) line 1, column 6: R001 $lib.true was removed, use (true).',
+                          warns)
+                self.isin(f'WARNING: Graph projection {graph} (mygraph) pivot 0 {gtail}', warns)
 
     async def test_cortex_must_upgrade(self):
 
@@ -7109,8 +7676,44 @@ class CortexBasicTest(s_t_utils.SynTest):
             info = await core.getCellInfo()
             self.true(info['cell']['axon:ready'])
             self.notin('axon:version', info['cell'])
+
+            # an embedded Axon blocks the 3.x upgrade, and is never prepared itself
+            path = os.path.join(core.dirn, 'axon')
+            msgs = await core.stormlist('v3.prepare --dry-run')
+            self.stormIsInPrint('Checking for an embedded Axon or JSONStor...', msgs)
+            self.stormIsInPrint(f'ERROR: The Cortex has an embedded Axon in {path}. Move it to a standalone Axon '
+                                'service and set the axon config option on the Cortex.', msgs)
+            self.stormIsInPrint('Your Cortex has errors blocking Synapse 3.x.', msgs)
+            self.stormNotInPrint('Checking the Axon...', msgs)
+
+            await core.stormlist('v3.prepare')
+            self.false((await core.getV3Value('preflight', 'result'))['ok'])
+
         self.true(core.axon.isfini)
         self.false(core.axready.is_set())
+
+        # an Axon directory left behind once the Cortex uses a standalone Axon is a warning
+        with self.getTestDir() as dirn:
+
+            async with self.getTestCore(dirn=dirn) as core:
+                pass
+
+            async with self.getTestAxon() as axon:
+                async with self.getTestCore(dirn=dirn, conf={'axon': axon.getLocalUrl()}) as core:
+
+                    await core.axready.wait()
+
+                    path = os.path.join(dirn, 'axon')
+                    msgs = await core.stormlist('v3.prepare --dry-run')
+                    self.stormIsInPrint(f'WARNING: The Cortex no longer uses the Axon in {path}, since the axon config '
+                                        'option is set. Remove the directory.', msgs)
+                    self.stormNotInPrint('ERROR: The Cortex no longer uses', msgs)
+                    self.stormIsInPrint('Checking the Axon...', msgs)
+
+                    shutil.rmtree(path)
+
+                    msgs = await core.stormlist('v3.prepare --dry-run')
+                    self.stormNotInPrint(' Axon in ', msgs)
 
         with self.getTestDir() as dirn:
 
@@ -7131,6 +7734,73 @@ class CortexBasicTest(s_t_utils.SynTest):
                     self.true(await core.callStorm('return( $lib.axon.has($hash) )',
                                                    {'vars': {'hash': asdfhash_h}}))
 
+                    # the Axon is checked and prepared through the Cortex
+                    msgs = await core.stormlist('v3.prepare --dry-run')
+                    self.stormIsInPrint('Checking the Axon...', msgs)
+                    self.stormIsInPrint('This axon has no other Synapse 3.x readiness checks.', msgs)
+                    self.stormNotInPrint('These services', msgs)
+                    self.none(await axon.getV3Value('preflight', 'result', defval=None))
+
+                    msgs = await core.stormlist('v3.prepare')
+                    self.stormIsInPrint('Checking and preparing the Axon...', msgs)
+                    self.stormIsInPrint('This axon has nothing to prepare for Synapse 3.x.', msgs)
+                    self.stormNotInPrint('These services', msgs)
+                    self.true((await axon.getV3Value('preflight', 'result'))['ok'])
+
+                    axon.isactive = False
+                    msgs = await core.stormlist('v3.prepare --dry-run')
+                    axon.isactive = True
+                    self.stormIsInPrint('ERROR: The Axon is connected to a mirror (cell://', msgs)
+                    self.stormIsInPrint("set the axon config option to its leader's name.", msgs)
+                    self.stormNotInPrint('Checking the Axon...', msgs)
+                    self.stormIsInPrint('These services have errors blocking Synapse 3.x: Axon.', msgs)
+
+                    with patch.object(core.axon, 'proxy', side_effect=TimeoutError()):
+                        msgs = await core.stormlist('v3.prepare --dry-run')
+                    self.stormIsInPrint('ERROR: The Axon is not connected.', msgs)
+
+                    axon.v3running = True
+                    try:
+                        msgs = await core.stormlist('v3.prepare --dry-run')
+                    finally:
+                        axon.v3running = False
+
+                    self.stormIsInPrint('The Axon could not be checked: This axon is already being prepared for '
+                                        'Synapse 3.x.', msgs)
+                    self.stormIsInPrint('These services are already being prepared, so run it again once they '
+                                        'finish: Axon.', msgs)
+
+                    async def nope():
+                        raise s_exc.BadArg(mesg='Nope.')
+                        yield None  # pragma: no cover
+
+                    with patch.object(axon, '_checkV3Ready', nope):
+                        msgs = await core.stormlist('v3.prepare')
+                    self.stormIsInPrint('ERROR: The Axon could not be prepared: Nope.', msgs)
+                    self.stormIsInPrint('These services are not ready for Synapse 3.x: Axon.', msgs)
+
+                    async def hang():
+                        yield ('print', 'Hanging...')
+                        await asyncio.sleep(60)
+
+                    # cancelling a dry run stops the check of the Axon, however long it takes
+                    with patch.object(axon, '_checkV3Ready', hang):
+                        task = core.schedCoro(core.stormlist('v3.prepare --dry-run'))
+
+                        async def busy():
+                            while not axon.v3running:
+                                await asyncio.sleep(0.01)
+
+                        async def idle():
+                            while axon.v3running:
+                                await asyncio.sleep(0.01)
+
+                        await s_common.wait_for(busy(), timeout=10)
+
+                        task.cancel()
+                        await asyncio.gather(task, return_exceptions=True)
+                        await s_common.wait_for(idle(), timeout=10)
+
                 unset = False
                 for _ in range(20):
                     aset = core.axready.is_set()
@@ -7145,6 +7815,53 @@ class CortexBasicTest(s_t_utils.SynTest):
                     # ensure we can use the proxy
                     self.eq(await axon.metrics(),
                             await core.axon.metrics())
+
+    async def test_cortex_v3_carve_out(self):
+
+        # the procedure in the devops guide to move an embedded Axon and JSONStor to standalone services
+        with self.getTestDir() as dirn:
+
+            coredirn = s_common.gendir(dirn, 'core')
+            async with self.getTestCore(dirn=coredirn) as core:
+                size, sha256 = await core.axon.put(b'visi')
+                await core.setJsonObj('foo/bar', {'hehe': 'haha'})
+                axiden = core.axon.iden
+                jsiden = core.jsonstor.iden
+
+            axdirn = s_common.gendir(dirn, 'axon')
+            jsdirn = s_common.gendir(dirn, 'jsonstor')
+            s_tools_backup.backup(os.path.join(coredirn, 'axon'), axdirn)
+            s_tools_backup.backup(os.path.join(coredirn, 'jsonstor'), jsdirn)
+
+            async with self.getTestAha() as aha:
+                async with self.addSvcToAha(aha, '00.axon', s_axon.Axon, dirn=axdirn) as axon:
+                    async with self.addSvcToAha(aha, '00.jsonstor', s_jsonstor.JsonStorCell, dirn=jsdirn) as jsonstor:
+
+                        self.eq(axiden, axon.iden)
+                        self.eq(jsiden, jsonstor.iden)
+
+                        shutil.rmtree(os.path.join(coredirn, 'axon'))
+                        shutil.rmtree(os.path.join(coredirn, 'jsonstor'))
+
+                        conf = {'axon': 'aha://axon...', 'jsonstor': 'aha://jsonstor...'}
+                        async with self.addSvcToAha(aha, '00.cortex', s_cortex.Cortex, dirn=coredirn,
+                                                    conf=conf) as core:
+
+                            await core.axready.wait()
+                            self.true(await core.axon.has(sha256))
+                            self.eq(b'visi', b''.join([byts async for byts in core.axon.get(sha256)]))
+                            self.eq({'hehe': 'haha'}, await core.getJsonObj('foo/bar'))
+
+                            msgs = await core.stormlist('v3.prepare')
+                            self.stormNotInPrint('ERROR: ', msgs)
+                            self.stormIsInPrint('Checking and preparing the Axon...', msgs)
+                            self.stormIsInPrint('Checking and preparing the JSONStor...', msgs)
+                            self.stormIsInPrint('Your Cortex is ready for Synapse 3.x.', msgs)
+                            self.stormNotInPrint('These services', msgs)
+
+                            self.true((await core.getV3Value('preflight', 'result'))['ok'])
+                            self.true((await axon.getV3Value('preflight', 'result'))['ok'])
+                            self.true((await jsonstor.getV3Value('preflight', 'result'))['ok'])
 
     async def test_cortex_axon_ready_timeout(self):
 

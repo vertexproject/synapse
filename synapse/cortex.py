@@ -51,6 +51,7 @@ import synapse.lib.modelrev as s_modelrev
 import synapse.lib.nodefuse as s_nodefuse
 import synapse.lib.stormsvc as s_stormsvc
 import synapse.lib.lmdbslab as s_lmdbslab
+import synapse.lib.stormlint as s_stormlint
 
 import synapse.lib.crypto.rsa as s_rsa
 
@@ -1214,6 +1215,7 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
         self.axon = None  # type: s_axon.AxonApi
         self.jsonstor = None  # type: s_jsonstor.JsonStorApi
         self.axready = asyncio.Event()
+        self.jsonready = asyncio.Event()
         self.axoninfo = {}
 
         self.nodeeditwindows = set()
@@ -3741,6 +3743,334 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
     def getStormSvcs(self):
         return list(self.svcsbyiden.values())
 
+    async def _checkV3Ready(self):
+        async for mesg in self._checkV3Model():
+            yield mesg
+
+        pkgdefs = sorted(await self.getStormPkgs(), key=lambda p: p['name'])
+
+        async for mesg in self._checkV3Pkgs(pkgdefs):
+            yield mesg
+
+        async for mesg in self._checkV3Migrations(pkgdefs):
+            yield mesg
+
+        async for mesg in self._checkV3MigrQueues():
+            yield mesg
+
+        async for mesg in self._checkV3SubCells():
+            yield mesg
+
+        async for mesg in self._checkV3Layers():
+            yield mesg
+
+        async for mesg in self._checkV3Storm(pkgdefs):
+            yield mesg
+
+    async def _checkV3Storm(self, pkgdefs):
+
+        yield ('print', 'Checking stored Storm for changes Synapse 3.x requires...')
+
+        mdef = self.model.getModelDict()
+
+        # collect the defs before linting since they can change while it awaits
+        todo = []
+
+        for iden, appt in self.agenda.list():
+
+            desc = f'Cron job {iden}'
+            if appt.name:
+                desc = f'{desc} ({appt.name})'
+
+            todo.append((desc, appt.query))
+
+        for view in self.views.values():
+
+            for iden, trig in view.triggers.list():
+
+                desc = f'Trigger {iden}'
+
+                name = trig.tdef.get('name')
+                if name:
+                    desc = f'{desc} ({name})'
+
+                desc = f'{desc} in view {view.iden}'
+
+                todo.append((desc, trig.tdef['storm']))
+
+        for _, byts in self.slab.scanByFull(db=self.macrodb):
+
+            info = s_msgpack.un(byts)
+            todo.append((f'Macro {info["name"]}', info['storm']))
+
+        # Power-Ups add these dmons on load, and their Storm is linted from the Power-Up source
+        pkgdmons = {d.get('iden') for p in pkgdefs for d in p.get('dmons', ())}
+
+        for iden, ddef in self.stormdmondefs.items():
+
+            if iden in pkgdmons:
+                continue
+
+            desc = f'Dmon {iden}'
+
+            name = ddef.get('name')
+            if name:
+                desc = f'{desc} ({name})'
+
+            todo.append((desc, ddef['storm']))
+
+        for adef in self._exthttpapis.values():
+
+            for verb, storm in adef['methods'].items():
+
+                desc = f'Extended HTTP API {adef["iden"]} ({adef["path"]}) {verb.upper()} method'
+                todo.append((desc, storm))
+
+        for hdef in self.viewhooks.values():
+
+            desc = f'View hook {hdef["iden"]}'
+
+            name = hdef.get('name')
+            if name:
+                desc = f'{desc} ({name})'
+
+            todo.append((desc, hdef['storm']))
+
+        # Power-Up graphs are in pkggraphs and come from the Power-Up, so only user graphs are checked
+        for _, gdef in self.graphs.items():
+
+            desc = f'Graph projection {gdef["iden"]} ({gdef["name"]})'
+
+            for name in ('filters', 'pivots'):
+
+                texts = gdef.get(name)
+                if texts is None:
+                    continue
+
+                for i, text in enumerate(texts):
+                    todo.append((f'{desc} {name[:-1]} {i}', text))
+
+            forms = gdef.get('forms')
+            if forms is not None:
+
+                for form, rule in forms.items():
+                    for name in ('filters', 'pivots'):
+
+                        texts = rule.get(name)
+                        if texts is None:
+                            continue
+
+                        for i, text in enumerate(texts):
+                            todo.append((f'{desc} form {form} {name[:-1]} {i}', text))
+
+        for desc, text in todo:
+
+            try:
+                infos = await s_stormlint.lintAsync(text, model=mdef, v3ready=True)
+
+            except asyncio.CancelledError:  # pragma: no cover
+                raise
+
+            except Exception as e:
+                logger.exception(f'Error linting stored Storm for v3.prepare: {desc}')
+                yield ('warning', f'{desc} could not be linted: {e}')
+                continue
+
+            for info in infos:
+                yield ('warning', f'{desc} line {info["line"]}, column {info["column"]}: {info["rule"]} {info["mesg"]}')
+
+    async def _checkV3SubCells(self):
+
+        yield ('print', 'Checking for an embedded Axon or JSONStor...')
+
+        for name, title in (('axon', 'Axon'), ('jsonstor', 'JSONStor')):
+
+            path = os.path.join(self.dirn, name)
+            if not os.path.isdir(path):
+                continue
+
+            if self.conf.get(name) is None:
+                yield ('error', f'The Cortex has an embedded {title} in {path}. Move it to a standalone {title} '
+                                f'service and set the {name} config option on the Cortex.')
+                continue
+
+            # the Synapse 3.x migration drops an unused directory
+            yield ('warning', f'The Cortex no longer uses the {title} in {path}, since the {name} config option is '
+                              'set. Remove the directory.')
+
+    async def _checkV3Model(self):
+
+        yield ('print', 'Checking for deprecated model elements in use...')
+
+        for prop in list(self.model.props.values()):
+
+            if not (prop.deprecated or prop.type.deprecated):
+                continue
+
+            # Skip universal properties on other forms
+            if not prop.isform and prop.univ is not None:
+                continue
+
+            for layr in self.layers.values():
+
+                if prop.isform:
+                    count = await layr.getPropCount(prop.name, maxsize=1)
+                elif prop.isuniv:
+                    count = await layr.getUnivPropCount(prop.name, maxsize=1)
+                else:
+                    count = await layr.getPropCount(prop.form.name, prop.name, maxsize=1)
+
+                if count:
+                    yield ('error', f'Layer {layr.iden} contains deprecated model element {prop.full}')
+
+    async def _checkV3Pkgs(self, pkgdefs):
+
+        yield ('print', 'Checking Power-Up versions...')
+
+        for pkgdef in pkgdefs:
+
+            name = pkgdef['name']
+
+            if name in s_const.V3_RETIRED_PKGS:
+                mesg = (f'Power-Up {name} is retired and has no Synapse 3.x release. The 3.x migration removes it, '
+                        'along with its vaults, variables and package data.')
+                yield ('warning', mesg)
+                continue
+
+            minv = s_const.V3_READY_PKG_VERSIONS.get(name)
+            if minv is None:
+
+                author = pkgdef.get('author')
+                if author is not None and author.get('url') == s_const.VERTEX_PKG_AUTHOR_URL:
+                    yield ('error', f'Power-Up {name} is not yet available for Synapse 3.x.')
+
+                continue
+
+            vers = pkgdef.get('version')
+            if self._semvTuple(vers) < self._semvTuple(minv):
+                mesg = f'Power-Up {name} version {vers} is not 3.x ready; upgrade to {minv} or later.'
+                yield ('error', mesg)
+
+    async def _checkV3Migrations(self, pkgdefs):
+
+        yield ('print', 'Checking for incomplete migrations...')
+
+        if self.migration:
+            yield ('error', 'The layer model migration is still running.')
+
+        maxvers = s_common.verstr(s_modelrev.maxvers)
+        for layr in self.layers.values():
+
+            vers = await layr.getModelVers()
+            if vers < s_modelrev.maxvers:
+                curv = s_common.verstr(vers)
+                mesg = f'Layer {layr.iden} has not completed model migrations yet (version {curv}, expected {maxvers}).'
+                yield ('error', mesg)
+
+        for pkgdef in pkgdefs:
+
+            inits = pkgdef.get('inits')
+            if inits is None:
+                continue
+
+            name = pkgdef['name']
+            if name in s_const.V3_RETIRED_PKGS:
+                continue
+
+            maxv = max(i['version'] for i in inits['versions'])
+            curv = await self.getStormPkgVar(name, 'storage:version', default=-1)
+            if curv < maxv:
+                mesg = f'Power-Up {name} has not completed its inits yet (version {curv}, expected {maxv}).'
+                yield ('error', mesg)
+
+    async def _checkV3MigrQueues(self):
+
+        yield ('print', 'Checking for nodes left in model migration queues...')
+
+        for (name, forms, fix) in s_const.V3_MIGR_QUEUES:
+
+            if not self.multiqueue.exists(name):
+                continue
+
+            size = self.multiqueue.size(name)
+            if not size:
+                continue
+
+            noun = 'node' if size == 1 else 'nodes'
+            mesg = (f'The {name} queue holds {size} {noun} which the {forms} model migration could not migrate. The '
+                    f'Synapse 3.x migration drops the queue along with its nodes. {fix} before migrating.')
+            yield ('warning', mesg)
+
+    async def _checkV3Layers(self):
+
+        yield ('print', 'Checking for mirror and upstream layers, and layer push and pull configurations...')
+
+        for layr in self.layers.values():
+
+            desc = f'Layer {layr.iden}'
+
+            name = layr.layrinfo.get('name')
+            if name is not None:
+                desc = f'{desc} ({name})'
+
+            mirror = layr.layrinfo.get('mirror')
+            if mirror is not None:
+                urls = self._getV3LayerUrls(mirror)
+                mesg = (f'{desc} mirrors {urls}. Synapse 3.x keeps the layer and its data but drops the mirror '
+                        'setting, so it stops syncing. Set up layer push or pull again after migrating.')
+                yield ('warning', mesg)
+
+            upstream = layr.layrinfo.get('upstream')
+            if upstream is not None:
+                urls = self._getV3LayerUrls(upstream)
+                mesg = (f'{desc} pulls from upstream layers {urls}. Synapse 3.x keeps the layer and its data but '
+                        'drops the upstream setting, so it stops syncing. Set up layer push or pull again after '
+                        'migrating.')
+                yield ('warning', mesg)
+
+            # the Synapse 3.x migration disables every layer push and pull, so warn about each one still running
+            for (key, kind, verb) in (('pushs', 'push', 'pushes to'), ('pulls', 'pull', 'pulls from')):
+
+                for (iden, pdef) in (layr.layrinfo.get(key) or {}).items():
+
+                    if not pdef.get('enabled', True):
+                        continue
+
+                    url = self._getV3LayerUrls(pdef.get('url'))
+                    mesg = (f'{desc} {verb} {url} (layer {kind} {iden}). The Synapse 3.x migration disables it. '
+                            f'Once both Cortexes are on 3.x, re-create it with layer.{kind}.add rather than '
+                            're-enabling it, so it does not resume from a 2.x offset.')
+                    yield ('warning', mesg)
+
+    def _getV3LayerUrls(self, valu):
+
+        # layer definitions do not validate these, so render any value without raising or leaking it
+        if not isinstance(valu, (list, tuple)):
+            valu = (valu,)
+
+        urls = []
+        for item in valu:
+
+            if isinstance(item, str):
+                urls.append(s_urlhelp.sanitizeUrl(item))
+                continue
+
+            if isinstance(item, dict):
+                info = dict(item)
+                if info.get('passwd') is not None:
+                    info['passwd'] = '****'
+
+                urls.append(repr(info))
+                continue
+
+            urls.append(f'<{type(item).__name__}>')
+
+        return ', '.join(urls)
+
+    def _semvTuple(self, text):
+        info = s_version.parseSemver(text)
+        return (info['major'], info['minor'], info['patch'])
+
     # Global stormvars APIs
 
     async def getStormVar(self, name, default=None):
@@ -4898,6 +5228,12 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
             async def onlink(proxy: s_telepath.Proxy):
                 logger.debug(f'Connected to remote jsonstor {s_urlhelp.sanitizeUrl(self.jsonurl)}')
 
+                async def fini():
+                    self.jsonready.clear()
+
+                proxy.onfini(fini)
+                self.jsonready.set()
+
             self.jsonstor = await s_telepath.Client.anit(self.jsonurl, onlink=onlink)
         else:
             path = os.path.join(self.dirn, 'jsonstor')
@@ -4918,6 +5254,8 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
             # Disable sysctl checks for embedded jsonstor server
             conf = {'cell:guid': jsoniden, 'health:sysctl:checks': False}
             self.jsonstor = await s_jsonstor.JsonStorCell.anit(path, conf=conf, parent=self)
+            self.jsonstor.onfini(self.jsonready.clear)
+            self.jsonready.set()
 
     async def getJsonObj(self, path):
         if self.jsonurl is not None:
@@ -5060,6 +5398,7 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
         self.addStormCmd(s_storm.IntersectCmd)
         self.addStormCmd(s_storm.MoveNodesCmd)
         self.addStormCmd(s_storm.BackgroundCmd)
+        self.addStormCmd(s_storm.V3PrepareCmd)
         self.addStormCmd(s_stormlib_macro.MacroExecCmd)
         self.addStormCmd(s_stormlib_storm.StormExecCmd)
         self.addStormCmd(s_stormlib_storm.StormLintCmd)
