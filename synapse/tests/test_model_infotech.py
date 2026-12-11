@@ -939,6 +939,22 @@ class InfotechModelTest(s_t_utils.SynTest):
             self.len(1, nodes := await core.nodes('[ it:prod:softver=({"name": "clowns inc"}) ]'))
             self.eq(node.ndef, nodes[0].ndef)
 
+            prop = core.model.prop('it:prod:softver:cves')
+            self.true(prop.deprecated)
+            self.true(prop.info.get('doc').startswith('Deprecated.'))
+            self.isin('risk:vulnerable', prop.info.get('doc'))
+
+            q = 'it:prod:softver=$valu [ :cves=(CVE-2024-0001, cve-2024-0002) ]'
+            msgs = await core.stormlist(q, opts={'vars': {'valu': ver0}})
+            self.stormIsInWarn('The property it:prod:softver:cves is deprecated', msgs)
+
+            nodes = await core.nodes('it:prod:softver=$valu', opts={'vars': {'valu': ver0}})
+            self.eq(nodes[0].get('cves'), ('cve-2024-0001', 'cve-2024-0002'))
+
+            layr = core.getLayer().iden
+            msgs = await core.stormlist('model.deprecated.check')
+            self.stormIsInWarn(f'Layer {layr} still contains it:prod:softver:cves', msgs)
+
             # callback node creation checks
             self.len(1, await core.nodes('it:dev:str=V1.0.1-beta+exp.sha.5114f85'))
             self.len(1, await core.nodes('it:dev:str=amd64'))

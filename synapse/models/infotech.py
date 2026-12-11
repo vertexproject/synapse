@@ -2339,7 +2339,8 @@ class ItModule(s_module.CoreModule):
                         'doc': 'The NIST CPE 2.3 string specifying this software version.',
                     }),
                     ('cves', ('array', {'type': 'it:sec:cve', 'uniq': True, 'sorted': True}), {
-                        'doc': 'A list of CVEs that apply to this software version.',
+                        'deprecated': True,
+                        'doc': 'Deprecated. Please use risk:vulnerable.',
                     }),
                     ('vers', ('it:dev:str', {}), {
                         'doc': 'Version string associated with this version instance.',
