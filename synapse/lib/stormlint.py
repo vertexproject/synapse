@@ -994,6 +994,183 @@ def _ruleDottedProp(ctx):
         virt = name.split('.', 1)[1]
         ctx.report(node, f'The .{virt} in {name} is read as a virtual property in 3.x.')
 
+def _constBool(ctx, node):
+    '''
+    Return the value of a literal bool such as (false) or $lib.false, or None.
+    '''
+    node = _unparen(node)
+    if isinstance(node, s_ast.Bool):
+        return node.valu
+
+    if ctx.isDeref(node, 'lib', 'true'):
+        return True
+
+    if ctx.isDeref(node, 'lib', 'false'):
+        return False
+
+    return None
+
+def _isNull(ctx, node):
+    '''
+    Return True if node is the literal (null) or $lib.null.
+    '''
+    node = _unparen(node)
+    if type(node) is s_ast.Const and node.valu is None:
+        return True
+
+    return ctx.isDeref(node, 'lib', 'null')
+
+def _firstKwarg(*kwargs):
+    '''
+    Return the first of the given CallKwarg nodes in the source, skipping None.
+    '''
+    return min((k for k in kwargs if k is not None), key=lambda k: k.astinfo.soff)
+
+def _verifyMesg(ctx, verify, opts, dest, names):
+    '''
+    Return the conversion of a 2.x ssl_verify argument, and the ssl_opts argument when given, to the 3.x dest argument.
+
+    In 2.x ssl_verify defaults to true and overrides the verify key of ssl_opts unless it is (null).
+    '''
+    if _isNull(ctx, verify.kids[1]):
+        if opts is None:
+            return f'{names}, drop ssl_verify=(null).'
+
+        return f'{names}, use {dest}={ctx.getSrc(opts.kids[1])} and drop ssl_verify=(null).'
+
+    vsrc = ctx.getSrc(verify.kids[1])
+    if opts is not None:
+        return (f'{names}, use {dest}={ctx.getSrc(opts.kids[1])} with its verify key set to {vsrc}, since '
+                f'ssl_verify overrides it in 2.x.')
+
+    if _constBool(ctx, verify.kids[1]) is True:
+        return f'{names}, drop ssl_verify=(true), 3.x verifies by default.'
+
+    return f'{names}, use {dest}=({{"verify": {vsrc}}}).'
+
+def _optsMesg(ctx, opts, names, ignored):
+    '''
+    Return the conversion of a 2.x ssl_opts argument passed without the argument which overrides its verify key.
+    '''
+    return (f'{names}, use ssl={ctx.getSrc(opts.kids[1])}. A verify key in it is used in 3.x, 2.x ignores it '
+            f'{ignored}.')
+
+def _changedHttpSsl(ctx, kwargs):
+    '''
+    $lib.inet.http calls and $lib.crypto.jwt.verify() take ssl_verify (bool) and ssl_opts (dict) in 2.x, and one ssl
+    dict in 3.x.
+    '''
+    verify = kwargs.get('ssl_verify')
+    opts = kwargs.get('ssl_opts')
+
+    if verify is not None:
+        names = 'ssl_verify and ssl_opts are' if opts is not None else 'ssl_verify is'
+        yield _firstKwarg(verify, opts), _verifyMesg(ctx, verify, opts, 'ssl', f'{names} replaced by ssl in 3.x')
+        return
+
+    yield opts, _optsMesg(ctx, opts, 'ssl_opts is replaced by ssl in 3.x', 'unless ssl_verify=(null) is passed')
+
+def _changedAxonSsl(ctx, kwargs):
+    '''
+    $lib.axon calls take ssl (bool) and ssl_opts (dict) in 2.x, and one ssl dict in 3.x, where a bool raises an error.
+    '''
+    ssl = kwargs.get('ssl')
+    opts = kwargs.get('ssl_opts')
+
+    if opts is not None:
+
+        if ssl is None:
+            yield opts, _optsMesg(ctx, opts, 'ssl_opts is replaced by ssl in 3.x', 'on Axon calls')
+            return
+
+        # with ssl_opts present, ssl is the 2.x bool whatever its form
+        osrc = ctx.getSrc(opts.kids[1])
+        ssrc = ctx.getSrc(ssl.kids[1])
+        yield _firstKwarg(ssl, opts), (f'ssl_opts is replaced by ssl in 3.x, use ssl={osrc} with its verify key set '
+                                       f'to {ssrc}, since ssl overrides it in 2.x.')
+        return
+
+    valu = _constBool(ctx, ssl.kids[1])
+    if valu is True:
+        yield ssl, 'ssl is a dict in 3.x and a bool raises an error, drop ssl=(true), 3.x verifies by default.'
+
+    elif valu is False:
+        yield ssl, 'ssl is a dict in 3.x and a bool raises an error, use ssl=({"verify": (false)}).'
+
+def _changedImapSsl(ctx, kwargs):
+    '''
+    $lib.inet.imap.connect() takes ssl (bool, use TLS) and ssl_verify (bool) in 2.x. In 3.x it takes one ssl dict,
+    and uses TLS when ssl is a non-empty dict or the port is 993.
+    '''
+    ssl = kwargs.get('ssl')
+    verify = kwargs.get('ssl_verify')
+    valu = None if ssl is None else _constBool(ctx, ssl.kids[1])
+
+    if valu is False:
+        names = 'ssl=(false) and ssl_verify' if verify is not None else 'ssl=(false)'
+        yield _firstKwarg(ssl, verify), (f'ssl is a dict in 3.x and a bool raises an error on port 993, drop {names}. '
+                                         f'3.x connects without TLS on any port other than 993.')
+        return
+
+    if verify is not None:
+
+        vsrc = ctx.getSrc(verify.kids[1])
+        mesg = f'ssl_verify is replaced by ssl in 3.x, use ssl=({{"verify": {vsrc}}}), which uses TLS on any port.'
+        if ssl is not None and valu is None:
+            mesg += ' Drop both when ssl is (false).'
+
+        yield _firstKwarg(ssl, verify), mesg
+        return
+
+    if valu is True:
+        yield ssl, ('ssl is a dict in 3.x and a bool raises an error, use ssl=({"verify": (true)}), which uses TLS on '
+                    'any port.')
+
+# calls whose arguments change in 3.x: path -> (argument names, handler which yields (node, mesg) for the
+# CallKwarg nodes of those arguments in a call)
+changedcalls = {
+    **{p: (('ssl_verify', 'ssl_opts'), _changedHttpSsl)
+       for p in httpcalls | {('lib', 'inet', 'http', 'connect')} if p[:3] == ('lib', 'inet', 'http')},
+    **{p: (('ssl', 'ssl_opts'), _changedAxonSsl)
+       for p in httpcalls | {('lib', 'axon', 'urlfile')} if p[:2] == ('lib', 'axon')},
+    ('lib', 'inet', 'imap', 'connect'): (('ssl', 'ssl_verify'), _changedImapSsl),
+    ('lib', 'crypto', 'jwt', 'verify'): (('ssl_verify', 'ssl_opts'), _changedHttpSsl),
+}
+
+@rule('R009', 'changed-api', 'high', v3=True)
+def _ruleChangedApi(ctx):
+    '''
+    A $lib API which takes different arguments in 3.x is called with its 2.x arguments. The message
+    gives the 3.x form. The calls and arguments checked are listed in the changedcalls table.
+
+    The table covers the TLS arguments of the $lib.inet.http and $lib.axon request calls,
+    $lib.inet.imap.connect() and $lib.crypto.jwt.verify(). The ssl_verify and ssl_opts arguments
+    are replaced by one ssl dict, and a literal bool passed as ssl to an Axon or IMAP call raises an
+    error. In 2.x ssl_verify (ssl on Axon calls) overrides the verify key of ssl_opts, and 3.x uses
+    that key, so the message notes when a conversion would change verification.
+
+    Only keyword arguments to a direct $lib call are checked, and a bool held in a variable can not
+    be told from a dict.
+    '''
+    for node in ctx.walk(s_ast.FuncCall):
+
+        info = changedcalls.get(ctx.callPath(node))
+        if info is None:
+            continue
+
+        names, func = info
+        kwargs = {}
+        for kwarg in node.kids[2].kids:
+            name = kwarg.kids[0].valu
+            if name in names and name not in kwargs:
+                kwargs[name] = kwarg
+
+        if not kwargs:
+            continue
+
+        for kwnode, mesg in func(ctx, kwargs):
+            ctx.report(kwnode, mesg)
+
 @rule('P001', 'spin', 'low')
 def _ruleSpin(ctx):
     '''
