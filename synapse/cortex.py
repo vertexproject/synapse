@@ -4154,6 +4154,26 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
                 for mesg in mesgs:
                     yield mesg
 
+        def getDeclKey(prop, tdef):
+            # what Synapse 3.x declares a property with: its type, the options 2.x read, and its array options
+            (tname, topts) = (tdef[0], tdef[1] or {})
+            if v3info['retypes'].get(prop) == tname:
+                return ('retype', prop)
+
+            if tname in exttypes and 'array' in getBases(tname):
+                (tname, topts) = getArrayTypedef(tname, topts)
+
+            arrayinfo = None
+            if tname == 'array':
+                arrayinfo = {key: topts[key] for key in ('uniq', 'sorted', 'split') if topts.get(key)}
+                (tname, topts) = (topts['type'], topts.get('typeopts') or {})
+
+            readopts = {name: topts[name] for name in getReadOpts(tname, topts)}
+            if tname not in exttypes and tname not in extforms:
+                tname = v3info['types'].get(tname, tname)
+
+            return (tname, readopts, arrayinfo)
+
         def getPropTypeError(desc, prop, tdef):
 
             (tname, topts) = (tdef[0], tdef[1] or {})
@@ -4234,8 +4254,9 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
                 continue
 
             # a form which another 2.x form is merged into may already have the property
+            declkey = getDeclKey(prop, tdef)
             clash = next((decl[0] for destform in destforms
-                          if (decl := decls.get((destform, prop))) is not None and decl[1] != tdef), None)
+                          if (decl := decls.get((destform, prop))) is not None and decl[1] != declkey), None)
 
             if clash is not None:
                 yield ('error', f'{desc} is migrated onto the same Synapse 3.x property as {clash}:{prop}, '
@@ -4248,7 +4269,7 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
 
             for destform in destforms:
                 for name in (destform, *children.get(destform, ())):
-                    decls.setdefault((name, prop), (form, tdef))
+                    decls.setdefault((name, prop), (form, declkey))
 
         # 3.x migrates one with the name of a 3.x tag property to it
         for (name, tdef, _) in self.exttagprops.values():

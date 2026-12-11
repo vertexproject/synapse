@@ -820,6 +820,11 @@ class StormlibModelTest(s_test.SynTest):
                 await core.addFormProp('_f:ip', '_extkid', ('int', {}), {})
                 await core.addFormProp('inet:ipv4', '_note', ('str', {}), {'doc': 'A note.'})
                 await core.addFormProp('inet:ipv6', '_note', ('str', {}), {'doc': 'Another note.'})
+                # and of merged forms with 2.x types which 3.x declares as the same type
+                await core.addFormProp('inet:ipv4', '_peer', ('inet:ipv4', {}), {})
+                await core.addFormProp('inet:ipv6', '_peer', ('inet:ipv6', {}), {})
+                await core.addFormProp('inet:ipv4', '_count', ('int', {}), {})
+                await core.addFormProp('inet:ipv6', '_count', ('int', {'minval': 0}), {})
                 # a Power-Up property whose 3.x release no longer ingests it
                 await core.addFormProp('media:news', '_intel471:admiralty', ('str', {}), {})
                 # of an extended form, with type options 3.x does not allow for its builtin type, or 2.x ignored
