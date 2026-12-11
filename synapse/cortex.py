@@ -4051,6 +4051,9 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
             if (bad := getBadOpts(tname, readopts)):
                 return f'{desc} has the type options {", ".join(bad)}, which Synapse 3.x does not allow for {tname}.'
 
+            if 'int' in getBases(tname) and all(opts.get(name) for name in ('ismin', 'ismax')):
+                return f'{desc} has both the type options ismin and ismax, which Synapse 3.x does not allow together.'
+
             return getOptsError(desc, tname, {name: valu for (name, valu) in opts.items() if name in readopts})
 
         def getOptsError(desc, tname, opts):
@@ -4071,49 +4074,85 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
 
             return None
 
-        # an extended type may be based on, or name in its options, another, which is checked first
-        todo = dict(exttypes)
-        while todo:
+        def getNeeds(name, base, info):
+            # the types named after an extended form which the form it is based on, or its
+            # interfaces, need it to have in Synapse 3.x
+            suffixes = list(v3info['formtypes'].get(getRoot(base)) or ())
+            for iface in info.get('interfaces', ()):
+                suffixes.extend(v3info['ifacetypes'].get(iface, ()))
 
-            ready = sorted(name for (name, (base, opts)) in todo.items()
-                           if not any(sub in todo for sub in getTypeNames(base, opts)))
-            if not ready:  # pragma: no cover
-                break
+            return [f'{name}:{suffix}' for suffix in suffixes]
 
-            for name in ready:
-                (base, opts) = todo.pop(name)
-                desc = f'The extended type {name}'
+        def getTypeMesg(name, base, opts):
 
-                # 3.x declares one based on an array on each property of it, as an array of its type
-                if 'array' in getBases(name):
-                    (_, opts) = getArrayTypedef(name, {})
-                    mesg = getTypeError(desc, opts['type'], opts.get('typeopts') or {}, kind='opts')
-                else:
-                    mesg = getTypeError(desc, base, opts, kind='type')
+            desc = f'The extended type {name}'
 
-                if mesg is not None:
-                    badtypes.add(name)
-                    yield ('error', mesg)
+            # 3.x declares one based on an array on each property of it, as an array of its type
+            if 'array' in getBases(name):
+                (_, opts) = getArrayTypedef(name, {})
+                return getTypeError(desc, opts['type'], opts.get('typeopts') or {}, kind='opts')
 
-        # 3.x declares an extended form as it does an extended type, with its interfaces
-        for (name, base, opts, info) in self.extforms.values():
+            return getTypeError(desc, base, opts, kind='type')
 
+        def getFormMesgs(name, base, opts, info):
+
+            # 3.x declares an extended form as it does an extended type, with its interfaces
             desc = f'The extended form {name}'
             if (mesg := getTypeError(desc, base, opts, kind='type')) is not None:
-                badtypes.add(name)
-                yield ('error', mesg)
-                continue
+                return [('error', mesg)]
+
+            root = getRoot(base)
+            if root in v3info['formtypes'] and v3info['formtypes'][root] is None:
+                return [('error', f'{desc} is based on {root}, which Synapse 3.x cannot base an extended form on.')]
 
             ifaces = info.get('interfaces', ())
             if (gone := [iface for iface in ifaces if v3info['ifaces'].get(iface, ()) is None]):
-                badtypes.add(name)
-                yield ('error', f'{desc} has the interfaces {", ".join(gone)}, which Synapse 3.x cannot add to an '
-                                f'extended form.')
-                continue
+                return [('error', f'{desc} has the interfaces {", ".join(gone)}, which Synapse 3.x cannot add to an '
+                                  f'extended form.')]
+
+            missing = [tname for tname in getNeeds(name, base, info) if tname not in exttypes or tname in badtypes]
+            if missing:
+                return [('error', f'{desc} needs the extended types {", ".join(missing)}, which Synapse 3.x names '
+                                  f'after it for the form it is based on or its interfaces.')]
 
             if (kept := sorted({prop for iface in ifaces for prop in v3info['ifaces'].get(iface, ())})):
-                yield ('warning', f'{desc} has the interface properties {", ".join(kept)}, which Synapse 3.x does not '
-                                  f'have on it. The migration keeps their values in its deleted database.')
+                return [('warning', f'{desc} has the interface properties {", ".join(kept)}, which Synapse 3.x does '
+                                    f'not have on it. The migration keeps their values in its deleted database.')]
+
+            return []
+
+        # an extended type or form may be based on, or name in its options, another, which is checked
+        # first, as are the types a form needs
+        todo = {name: ('type', base, opts, {}) for (name, (base, opts)) in exttypes.items()}
+        todo.update({name: ('form', base, opts, info) for (name, base, opts, info) in self.extforms.values()})
+
+        while todo:
+
+            ready = sorted((kind == 'form', name) for (name, (kind, base, opts, info)) in todo.items()
+                           if not any(sub in todo for sub in getTypeNames(base, opts)) and
+                           (kind == 'type' or not any(sub in todo for sub in getNeeds(name, base, info))))
+
+            # those which name each other cannot be migrated
+            if not ready:
+                for name in sorted(todo):
+                    badtypes.add(name)
+                    yield ('error', f'The extended {todo[name][0]} {name} names an extended type which names it in '
+                                    f'turn, which Synapse 3.x cannot migrate.')
+                break
+
+            for (_, name) in ready:
+
+                (kind, base, opts, info) = todo.pop(name)
+                if kind == 'type':
+                    mesgs = [] if (mesg := getTypeMesg(name, base, opts)) is None else [('error', mesg)]
+                else:
+                    mesgs = getFormMesgs(name, base, opts, info)
+
+                if any(level == 'error' for (level, _) in mesgs):
+                    badtypes.add(name)
+
+                for mesg in mesgs:
+                    yield mesg
 
         def getPropTypeError(desc, prop, tdef):
 
@@ -4133,23 +4172,58 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
 
             return getTypeError(desc, tname, topts)
 
-        # the 2.x form and definition of each 3.x property an extended property is declared as
+        def getParents(form):
+            # the 3.x forms a 3.x form, or an extended form, is a child form of
+            if form in extforms:
+                root = extforms[form]
+                if root in extforms:
+                    return [root, *getParents(root)]
+
+                if self.model.form(root) is None:
+                    return []
+
+                return [parent for dest in v3info['forms'].get(root, [root]) for parent in (dest, *getParents(dest))]
+
+            return [parent for (parent, kids) in v3info['children'].items() if form in kids]
+
+        # each 3.x form, with the extended forms which are child forms of it in 3.x
+        children = {form: set(kids) for (form, kids) in v3info['children'].items()}
+        for name in extforms:
+            for parent in getParents(name):
+                children.setdefault(parent, set()).add(name)
+
+        def getDestForms(form):
+            if form in extforms:
+                return [form]
+
+            return v3info['forms'].get(form, [form])
+
+        # those of a parent form first, as Synapse 3.x migrates them, so that one of a child form clashes with them
+        def parentsFirst(item):
+            (full, (form, prop, tdef, info)) = item
+            if not (destforms := getDestForms(form)):
+                return (0, full)
+
+            return (min(len(getParents(destform)) for destform in destforms), full)
+
+        # the 2.x form and type of each 3.x property an extended property is declared as
         decls = {}
 
-        for (_, (form, prop, tdef, info)) in sorted(self.extprops.items()):
+        for (_, (form, prop, tdef, info)) in sorted(self.extprops.items(), key=parentsFirst):
 
             if info.get('deprecated'):
                 continue
 
             desc = f'The extended property {form}:{prop}'
-
-            if form in extforms:
-                destforms = [form]
-            else:
-                destforms = v3info['forms'].get(form, [form])
+            destforms = getDestForms(form)
 
             if not destforms:
                 yield ('error', f'{desc} is on a form which Synapse 3.x removes.')
+                continue
+
+            if prop in v3info['propdels'].get(form, ()):
+                yield ('warning', f'{desc} is removed, since the 3.x release of its Power-Up does not ingest it. '
+                                  f'The migration keeps its values in its deleted database.')
                 continue
 
             if (pmigrs := v3info['propmigrs'].get(form)) is not None and prop in pmigrs:
@@ -4157,11 +4231,11 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
 
             # a form which another 2.x form is merged into may already have the property
             clash = next((decl[0] for destform in destforms
-                          if (decl := decls.get((destform, prop))) is not None and decl[1:] != (tdef, info)), None)
+                          if (decl := decls.get((destform, prop))) is not None and decl[1] != tdef), None)
 
             if clash is not None:
                 yield ('error', f'{desc} is migrated onto the same Synapse 3.x property as {clash}:{prop}, '
-                                f'which has another definition.')
+                                f'which has another type.')
                 continue
 
             if (mesg := getPropTypeError(desc, prop, tdef)) is not None:
@@ -4169,8 +4243,8 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
                 continue
 
             for destform in destforms:
-                for name in (destform, *v3info['children'].get(destform, ())):
-                    decls.setdefault((name, prop), (form, tdef, info))
+                for name in (destform, *children.get(destform, ())):
+                    decls.setdefault((name, prop), (form, tdef))
 
         # 3.x migrates one with the name of a 3.x tag property to it
         for (name, tdef, _) in self.exttagprops.values():

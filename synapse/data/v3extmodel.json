@@ -1046,8 +1046,36 @@
     "transport:trip": "poly",
     "transport:vehicle": "poly"
   },
+  "formtypes": {
+    "biz:rfp": [
+      "type:taxonomy"
+    ],
+    "doc:policy": [
+      "type:taxonomy"
+    ],
+    "doc:resume": [
+      "type:taxonomy"
+    ],
+    "doc:standard": [
+      "type:taxonomy"
+    ],
+    "media:news": [
+      "type:taxonomy"
+    ],
+    "ou:contract": [
+      "type:taxonomy"
+    ],
+    "plan:procedure": [
+      "type:taxonomy"
+    ]
+  },
   "ifaces": {
-    "doc:document": null,
+    "doc:document": [
+      "author",
+      "contributors",
+      "name",
+      "text"
+    ],
     "econ:pay:instrument": [
       "contact"
     ],
@@ -1059,6 +1087,11 @@
       "error:reason",
       "rule",
       "success"
+    ]
+  },
+  "ifacetypes": {
+    "doc:document": [
+      "type:taxonomy"
     ]
   },
   "opts": {
@@ -1506,6 +1539,15 @@
     "risk:alert": [
       "_recordedfuture:alert:assignee",
       "_recordedfuture:alert:status"
+    ],
+    "risk:compromise": [
+      "_intel471:confidence"
+    ]
+  },
+  "propdels": {
+    "media:news": [
+      "_intel471:admiralty",
+      "_intel471:source:characterization"
     ],
     "risk:compromise": [
       "_intel471:confidence"

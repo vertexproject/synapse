@@ -774,6 +774,23 @@ class StormlibModelTest(s_test.SynTest):
                 await core.addForm('_f:task', 'guid', {}, {'interfaces': ('proj:task',)})
                 await core.addForm('_f:svc', 'guid', {}, {'interfaces': ('inet:service:action',)})
                 await core.addForm('_f:doc', 'guid', {}, {'interfaces': ('doc:document',), 'template': {'type': 'str'}})
+                await core.addType('_f:doc2:type:taxonomy', 'taxonomy', {}, {})
+                await core.addForm('_f:doc2', 'guid', {}, {'interfaces': ('doc:document',),
+                                                           'template': {'type': '_f:doc2:type:taxonomy'}})
+
+                # based on a 2.x form whose 3.x form names a type after the form, which one has, and on an
+                # extended form 3.x cannot migrate
+                await core.addForm('_f:news', 'media:news', {}, {})
+                await core.addType('_f:news2:type:taxonomy', 'taxonomy', {}, {})
+                await core.addForm('_f:news2', 'media:news', {}, {})
+                await core.addForm('_f:keychild', '_f:keys', {}, {})
+                await core.addForm('_f:fqdn', 'inet:fqdn', {}, {})
+                await core.addForm('_f:req', 'guid', {}, {'interfaces': ('inet:proto:request',)})
+
+                # types which name each other, and options 3.x does not allow together
+                await core.addType('_t:cyca', 'comp', {'fields': (('b', '_t:cycb'),)}, {})
+                await core.addType('_t:cycb', 'comp', {'fields': (('a', '_t:cyca'),)}, {})
+                await core.addType('_t:minmax', 'int', {'ismin': True, 'ismax': True}, {})
 
                 await core.addFormProp('_f:good', '_name', ('str', {}), {})
                 await core.addFormProp('econ:acquired', '_gone', ('str', {}), {})
@@ -793,6 +810,18 @@ class StormlibModelTest(s_test.SynTest):
                 await core.addFormProp('inet:fqdn', '_dropped', ('ou:alias', {}), {})
                 await core.addFormProp('inet:fqdn', '_old', ('ou:alias', {}), {'deprecated': True})
                 await core.addFormProp('it:host', '_kind', ('str', {}), {})
+                await core.addFormProp('inet:fqdn', '_minmax', ('int', {'ismin': True, 'ismax': True}), {})
+                # of child forms, which 3.x migrates after those of their parent forms, and of merged forms which
+                # have the same type
+                await core.addFormProp('it:app:yara:rule', '_kid', ('str', {}), {})
+                await core.addFormProp('meta:rule', '_kid', ('int', {}), {})
+                await core.addForm('_f:ip', 'inet:ipv4', {}, {})
+                await core.addFormProp('inet:ipv4', '_extkid', ('str', {}), {})
+                await core.addFormProp('_f:ip', '_extkid', ('int', {}), {})
+                await core.addFormProp('inet:ipv4', '_note', ('str', {}), {'doc': 'A note.'})
+                await core.addFormProp('inet:ipv6', '_note', ('str', {}), {'doc': 'Another note.'})
+                # a Power-Up property whose 3.x release no longer ingests it
+                await core.addFormProp('media:news', '_intel471:admiralty', ('str', {}), {})
                 # of an extended form, with type options 3.x does not allow for its builtin type, or 2.x ignored
                 await core.addFormProp('inet:fqdn', '_viaform', ('_f:dns', {'lower': True}), {})
                 await core.addFormProp('inet:fqdn', '_formtypo', ('_f:minval', {'minval': 1}), {})
@@ -820,6 +849,9 @@ class StormlibModelTest(s_test.SynTest):
                 v3info['retypes']['_retyped'] = 'ou:alias'
                 v3info['proptypes']['_named'] = 'str'
                 v3info['proptypes']['_namedext'] = 'int'
+                # and a 2.x form, and an interface, which 3.x cannot have an extended form of at all
+                v3info['formtypes']['inet:fqdn'] = None
+                v3info['ifaces']['inet:proto:request'] = None
 
                 with mock.patch('synapse.data.getJSON', return_value=v3info):
                     msgs = await core.stormlist('v3.prepare --dry-run')
@@ -829,8 +861,13 @@ class StormlibModelTest(s_test.SynTest):
                 errs = sorted(m[1]['mesg'] for m in msgs if m[0] == 'print' and m[1]['mesg'].startswith('ERROR: The extended'))
                 self.eq([
                     'ERROR: The extended form _f:array is based on the type _t:array, which is an array, and Synapse 3.x only allows an array on a property.',
-                    'ERROR: The extended form _f:doc has the interfaces doc:document, which Synapse 3.x cannot add to an extended form.',
+                    'ERROR: The extended form _f:doc needs the extended types _f:doc:type:taxonomy, which Synapse 3.x names after it for the form it is based on or its interfaces.',
+                    'ERROR: The extended form _f:fqdn is based on inet:fqdn, which Synapse 3.x cannot base an extended form on.',
+                    'ERROR: The extended form _f:keychild is based on the extended form _f:keys, which Synapse 3.x cannot migrate.',
                     'ERROR: The extended form _f:keys is based on the extended type _t:keys, which Synapse 3.x cannot migrate.',
+                    'ERROR: The extended form _f:news needs the extended types _f:news:type:taxonomy, which Synapse 3.x names after it for the form it is based on or its interfaces.',
+                    'ERROR: The extended form _f:req has the interfaces inet:proto:request, which Synapse 3.x cannot add to an extended form.',
+                    'ERROR: The extended property _f:ip:_extkid is migrated onto the same Synapse 3.x property as inet:ipv4:_extkid, which has another type.',
                     'ERROR: The extended property econ:acquired:_gone is on a form which Synapse 3.x removes.',
                     'ERROR: The extended property inet:fqdn:_alias has the type ou:alias, which Synapse 3.x has no type for.',
                     'ERROR: The extended property inet:fqdn:_aliasarray has the extended type _t:gonearray, which Synapse 3.x cannot migrate.',
@@ -838,16 +875,21 @@ class StormlibModelTest(s_test.SynTest):
                     'ERROR: The extended property inet:fqdn:_comp has the extended type _t:comp, which Synapse 3.x cannot migrate.',
                     'ERROR: The extended property inet:fqdn:_doc has the extended form _f:doc, which Synapse 3.x cannot migrate.',
                     'ERROR: The extended property inet:fqdn:_hostopts has type options on it:host, which Synapse 3.x splits into the forms it:host, it:cloud:host, it:virtual:host, and it:physical:host, and type options need a single type to apply to.',
+                    'ERROR: The extended property inet:fqdn:_minmax has both the type options ismin and ismax, which Synapse 3.x does not allow together.',
                     'ERROR: The extended property inet:fqdn:_viaform has the type options lower, which Synapse 3.x does not allow for _f:dns.',
-                    'ERROR: The extended property inet:ipv6:_clash is migrated onto the same Synapse 3.x property as inet:ipv4:_clash, which has another definition.',
+                    'ERROR: The extended property inet:ipv6:_clash is migrated onto the same Synapse 3.x property as inet:ipv4:_clash, which has another type.',
+                    'ERROR: The extended property it:app:yara:rule:_kid is migrated onto the same Synapse 3.x property as meta:rule:_kid, which has another type.',
                     'ERROR: The extended tag property _attendee has the type ou:attendee, which Synapse 3.x splits into the forms entity:attended and entity:registered, and a tag property must have a single type.',
                     'ERROR: The extended tag property _host has the type it:host, which Synapse 3.x splits into the forms it:host, it:cloud:host, it:virtual:host, and it:physical:host, and a tag property must have a single type.',
                     'ERROR: The extended tag property _role has the type ou:role, which Synapse 3.x has no type for.',
                     'ERROR: The extended type _t:arraycomp names the type _t:array, which is an array, and Synapse 3.x only allows an array on a property.',
                     'ERROR: The extended type _t:comp names the type ou:alias, which Synapse 3.x has no type for.',
+                    'ERROR: The extended type _t:cyca names an extended type which names it in turn, which Synapse 3.x cannot migrate.',
+                    'ERROR: The extended type _t:cycb names an extended type which names it in turn, which Synapse 3.x cannot migrate.',
                     'ERROR: The extended type _t:gonearray names the type ou:alias, which Synapse 3.x has no type for.',
                     'ERROR: The extended type _t:keycomp names the type crypto:key, which Synapse 3.x splits into the forms crypto:key:base, crypto:key:dsa, crypto:key:ecdsa, crypto:key:rsa, and crypto:key:secret, and a type option must name a single type.',
                     'ERROR: The extended type _t:keys is based on crypto:key, which Synapse 3.x splits into the forms crypto:key:base, crypto:key:dsa, crypto:key:ecdsa, crypto:key:rsa, and crypto:key:secret, so there is no single type to base it on.',
+                    'ERROR: The extended type _t:minmax has both the type options ismin and ismax, which Synapse 3.x does not allow together.',
                     'ERROR: The extended type _t:nameopt has the type options lower, which Synapse 3.x does not allow for inet:dns:name.',
                     'ERROR: The extended type _t:nestcomp names the extended type _t:comp, which Synapse 3.x cannot migrate.',
                     'ERROR: The extended type _t:optcomp has type options on its field s, which Synapse 3.x does not allow.',
@@ -856,10 +898,14 @@ class StormlibModelTest(s_test.SynTest):
                     'ERROR: The extended universal property _univ is not migrated, since Synapse 3.x has no universal properties.',
                 ], errs)
 
-                warns = [m[1]['mesg'] for m in msgs if m[0] == 'print' and m[1]['mesg'].startswith('WARNING: The extended')]
+                warns = sorted(m[1]['mesg'] for m in msgs if m[0] == 'print' and m[1]['mesg'].startswith('WARNING: The extended'))
                 self.eq([
+                    'WARNING: The extended form _f:doc2 has the interface properties author, contributors, name, text, '
+                    'which Synapse 3.x does not have on it. The migration keeps their values in its deleted database.',
                     'WARNING: The extended form _f:svc has the interface properties error:code, error:reason, rule, success, '
                     'which Synapse 3.x does not have on it. The migration keeps their values in its deleted database.',
+                    'WARNING: The extended property media:news:_intel471:admiralty is removed, since the 3.x release of its '
+                    'Power-Up does not ingest it. The migration keeps its values in its deleted database.',
                 ], warns)
 
     async def test_stormlib_model_migration(self):
