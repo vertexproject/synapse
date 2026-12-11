@@ -842,6 +842,9 @@ class StormlibModelTest(s_test.SynTest):
 
                 await core.addUnivProp('_univ', ('int', {}), {})
 
+                # a property 2.x kept after its form was removed
+                core.extprops.set('newp:form:_stale', ('newp:form', '_stale', ('str', {}), {}))
+
                 # with Power-Up properties which the migration moves, migrates to another type, or declares a
                 # named type for
                 v3info = s_data.getJSON('v3extmodel')
@@ -879,6 +882,7 @@ class StormlibModelTest(s_test.SynTest):
                     'ERROR: The extended property inet:fqdn:_viaform has the type options lower, which Synapse 3.x does not allow for _f:dns.',
                     'ERROR: The extended property inet:ipv6:_clash is migrated onto the same Synapse 3.x property as inet:ipv4:_clash, which has another type.',
                     'ERROR: The extended property it:app:yara:rule:_kid is migrated onto the same Synapse 3.x property as meta:rule:_kid, which has another type.',
+                    'ERROR: The extended property newp:form:_stale is on a form which the data model does not have.',
                     'ERROR: The extended tag property _attendee has the type ou:attendee, which Synapse 3.x splits into the forms entity:attended and entity:registered, and a tag property must have a single type.',
                     'ERROR: The extended tag property _host has the type it:host, which Synapse 3.x splits into the forms it:host, it:cloud:host, it:virtual:host, and it:physical:host, and a tag property must have a single type.',
                     'ERROR: The extended tag property _role has the type ou:role, which Synapse 3.x has no type for.',
