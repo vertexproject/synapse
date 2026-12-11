@@ -1,0 +1,7 @@
+---
+desc: Fixed cloning a layer copying its push and pull configurations. Cloned layers
+  no longer inherit the source layer's push or pull configurations.
+desc:literal: false
+prs: []
+type: bug
+...
