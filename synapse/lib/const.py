@@ -60,12 +60,15 @@ UNIX_SOCKET_PATH_MAX = 103
 
 # Minimum Power-Up versions which are ready for Synapse 3.x
 V3_READY_PKG_VERSIONS = {
+    'synapse-assemblyline': '1.0.0',
     'synapse-blockchain': '1.0.0',
+    'synapse-censys': '8.0.0',
     'synapse-jira': '4.0.0',
     'synapse-malwarebazaar': '4.0.0',
     'synapse-psl': '1.0.0',
     'synapse-tor': '5.0.0',
     'synapse-urlscan': '4.0.0',
+    'synapse-us-cisa': '3.0.0',
     'synapse-zetalytics': '1.2.1',
 }
 
