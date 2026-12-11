@@ -1294,6 +1294,9 @@ class ItModule(s_module.CoreModule):
                     ('ext:id', ('str', {}), {
                         'doc': 'An external id that uniquely identifies this log entry.'}),
 
+                    ('host:name', ('it:hostname', {}), {
+                        'doc': 'The name of the host which generated the log event.'}),
+
                     ('product', ('it:prod:softver', {}), {
                         'doc': 'The software which produced the log entry.'}),
 
