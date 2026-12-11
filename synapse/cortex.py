@@ -14,6 +14,7 @@ from collections.abc import Mapping
 import synapse
 import synapse.exc as s_exc
 import synapse.axon as s_axon
+import synapse.data as s_data
 import synapse.common as s_common
 import synapse.telepath as s_telepath
 import synapse.datamodel as s_datamodel
@@ -3747,6 +3748,9 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
         async for mesg in self._checkV3Model():
             yield mesg
 
+        async for mesg in self._checkV3ExtModel():
+            yield mesg
+
         pkgdefs = sorted(await self.getStormPkgs(), key=lambda p: p['name'])
 
         async for mesg in self._checkV3Pkgs(pkgdefs):
@@ -3922,6 +3926,364 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
 
                 if count:
                     yield ('error', f'Layer {layr.iden} contains deprecated model element {prop.full}')
+
+    async def _checkV3ExtModel(self):
+        '''
+        Find the extended model elements the Synapse 3.x migration cannot migrate,
+        from what synapse/data/v3extmodel.json holds of it. It only has the model
+        elements 3.x changed, and the rest are the same in 3.x.
+        '''
+        yield ('print', 'Checking the extended model for elements Synapse 3.x cannot migrate...')
+
+        v3info = s_data.getJSON('v3extmodel')
+
+        exttypes = {name: (base, opts) for (name, base, opts, _) in self.exttypes.values()}
+        extforms = {name: base for (name, base, _, _) in self.extforms.values()}
+        extbases = {**{name: base for (name, (base, _)) in exttypes.items()}, **extforms}
+        badtypes = set()
+
+        def getV3Type(tname):
+            # the 3.x type of a type, the forms it may be, or None if 3.x has none
+            if tname in exttypes:
+                return getV3Type(exttypes[tname][0])
+
+            return v3info['types'].get(tname, tname)
+
+        def getRoot(tname):
+            # the builtin type an extended type or form is based on
+            while tname in extbases:
+                tname = extbases[tname]
+
+            return tname
+
+        def getBases(tname):
+            # the builtin 2.x types a type is based on, with the one it is declared from
+            root = getRoot(tname)
+            return (*self.model.type(root).info['bases'], root)
+
+        def getTypeNames(tname, opts):
+            # the types a type is based on, or names in its options
+            names = [tname]
+            bases = getBases(tname)
+
+            if 'comp' in bases:
+                names.extend(ftype if isinstance(ftype, str) else ftype[0] for (_, ftype) in opts.get('fields', ()))
+
+            elif 'range' in bases and (subtype := opts.get('type')) is not None:
+                names.extend(getTypeNames(subtype[0], subtype[1]))
+
+            elif 'array' in bases and (subname := opts.get('type')) is not None:
+                names.extend(getTypeNames(subname, opts.get('typeopts') or {}))
+
+            return names
+
+        def getArrayTypedef(tname, opts):
+            # the array an extended type based on one is, with the options of each type it is based on
+            opts = dict(opts)
+            while tname in exttypes:
+                (tname, baseopts) = exttypes[tname]
+                opts = {**baseopts, **opts}
+
+            return (tname, opts)
+
+        def getReadOpts(tname, opts):
+            # the options 2.x read, which the migration keeps, of the ones a type has
+            root = getRoot(tname)
+            if root not in v3info['opts2x'] and (mtyp := self.model.type(root)) is not None:
+                root = next((name for name in mtyp.info['bases'] if name in v3info['opts2x']), None)
+
+            if (known := v3info['opts2x'].get(root)) is None:
+                return list(opts)
+
+            return [name for name in opts if name in known]
+
+        def getBadOpts(tname, opts):
+            # the options of a type which 3.x does not allow, which its 3.x builtin type sets
+            root = getRoot(tname)
+            if (builtin := v3info['builtins'].get(root)) is None:
+                bases = self.model.type(root).info['bases']
+                builtin = bases[1] if len(bases) > 1 else root
+
+            if (allowed := v3info['opts'].get(builtin)) is None:
+                return []
+
+            return sorted(name for name in opts if name not in allowed)
+
+        def getTypeError(desc, tname, opts, kind='prop'):
+            # kind is the type, tagprop, or prop which has the type, or the opts of a type which name it
+            has = {'type': 'is based on', 'opts': 'names'}.get(kind, 'has')
+
+            if tname in badtypes:
+                extkind = 'form' if tname in extforms else 'type'
+                return f'{desc} {has} the extended {extkind} {tname}, which Synapse 3.x cannot migrate.'
+
+            if (v3type := getV3Type(tname)) is None:
+                return f'{desc} {has} the type {tname}, which Synapse 3.x has no type for.'
+
+            if kind != 'prop' and 'array' in getBases(tname):
+                what = 'array' if tname == 'array' else f'{tname}, which is an array'
+                return f'{desc} {has} the type {what}, and Synapse 3.x only allows an array on a property.'
+
+            readopts = getReadOpts(tname, opts)
+
+            # a 2.x form whose nodes 3.x splits into several forms has no single 3.x type
+            if isinstance(v3type, list):
+
+                forms = ' and '.join(v3type)
+                if len(v3type) > 2:
+                    forms = ', '.join(v3type[:-1]) + f', and {v3type[-1]}'
+                split = f'{tname}, which Synapse 3.x splits into the forms {forms}'
+
+                if kind == 'type':
+                    return f'{desc} is based on {split}, so there is no single type to base it on.'
+
+                if kind == 'tagprop':
+                    return f'{desc} has the type {split}, and a tag property must have a single type.'
+
+                if kind == 'opts':
+                    return f'{desc} names the type {split}, and a type option must name a single type.'
+
+                if readopts:
+                    return f'{desc} has type options on {split}, and type options need a single type to apply to.'
+
+                return None
+
+            if (bad := getBadOpts(tname, readopts)):
+                return f'{desc} has the type options {", ".join(bad)}, which Synapse 3.x does not allow for {tname}.'
+
+            if 'int' in getBases(tname) and all(opts.get(name) for name in ('ismin', 'ismax')):
+                return f'{desc} has both the type options ismin and ismax, which Synapse 3.x does not allow together.'
+
+            return getOptsError(desc, tname, {name: valu for (name, valu) in opts.items() if name in readopts})
+
+        def getOptsError(desc, tname, opts):
+            # the fields of a comp, and the type of a range, are types of their own
+            bases = getBases(tname)
+
+            if 'comp' in bases:
+                for (fname, ftype) in opts.get('fields', ()):
+
+                    if not isinstance(ftype, str):
+                        return f'{desc} has type options on its field {fname}, which Synapse 3.x does not allow.'
+
+                    if (mesg := getTypeError(desc, ftype, {}, kind='opts')) is not None:
+                        return mesg
+
+            elif 'range' in bases and (subtype := opts.get('type')) is not None:
+                return getTypeError(desc, subtype[0], subtype[1], kind='opts')
+
+            return None
+
+        def getNeeds(name, base, info):
+            # the types named after an extended form which the form it is based on, or its
+            # interfaces, need it to have in Synapse 3.x
+            suffixes = list(v3info['formtypes'].get(getRoot(base)) or ())
+            for iface in info.get('interfaces', ()):
+                suffixes.extend(v3info['ifacetypes'].get(iface, ()))
+
+            return [f'{name}:{suffix}' for suffix in suffixes]
+
+        def getTypeMesg(name, base, opts):
+
+            desc = f'The extended type {name}'
+
+            # 3.x declares one based on an array on each property of it, as an array of its type
+            if 'array' in getBases(name):
+                (_, opts) = getArrayTypedef(name, {})
+                return getTypeError(desc, opts['type'], opts.get('typeopts') or {}, kind='opts')
+
+            return getTypeError(desc, base, opts, kind='type')
+
+        def getFormMesgs(name, base, opts, info):
+
+            # 3.x declares an extended form as it does an extended type, with its interfaces
+            desc = f'The extended form {name}'
+            if (mesg := getTypeError(desc, base, opts, kind='type')) is not None:
+                return [('error', mesg)]
+
+            root = getRoot(base)
+            if root in v3info['formtypes'] and v3info['formtypes'][root] is None:
+                return [('error', f'{desc} is based on {root}, which Synapse 3.x cannot base an extended form on.')]
+
+            ifaces = info.get('interfaces', ())
+            if (gone := [iface for iface in ifaces if v3info['ifaces'].get(iface, ()) is None]):
+                return [('error', f'{desc} has the interfaces {", ".join(gone)}, which Synapse 3.x cannot add to an '
+                                  f'extended form.')]
+
+            missing = [tname for tname in getNeeds(name, base, info) if tname not in exttypes or tname in badtypes]
+            if missing:
+                return [('error', f'{desc} needs the extended types {", ".join(missing)}, which Synapse 3.x names '
+                                  f'after it for the form it is based on or its interfaces.')]
+
+            if (kept := sorted({prop for iface in ifaces for prop in v3info['ifaces'].get(iface, ())})):
+                return [('warning', f'{desc} has the interface properties {", ".join(kept)}, which Synapse 3.x does '
+                                    f'not have on it. The migration keeps their values in its deleted database.')]
+
+            return []
+
+        # an extended type or form may be based on, or name in its options, another, which is checked
+        # first, as are the types a form needs
+        todo = {name: ('type', base, opts, {}) for (name, (base, opts)) in exttypes.items()}
+        todo.update({name: ('form', base, opts, info) for (name, base, opts, info) in self.extforms.values()})
+
+        while todo:
+
+            ready = sorted((kind == 'form', name) for (name, (kind, base, opts, info)) in todo.items()
+                           if not any(sub in todo for sub in getTypeNames(base, opts)) and
+                           (kind == 'type' or not any(sub in todo for sub in getNeeds(name, base, info))))
+
+            # those which name each other cannot be migrated
+            if not ready:
+                for name in sorted(todo):
+                    badtypes.add(name)
+                    yield ('error', f'The extended {todo[name][0]} {name} names an extended type which names it in '
+                                    f'turn, which Synapse 3.x cannot migrate.')
+                break
+
+            for (_, name) in ready:
+
+                (kind, base, opts, info) = todo.pop(name)
+                if kind == 'type':
+                    mesgs = [] if (mesg := getTypeMesg(name, base, opts)) is None else [('error', mesg)]
+                else:
+                    mesgs = getFormMesgs(name, base, opts, info)
+
+                if any(level == 'error' for (level, _) in mesgs):
+                    badtypes.add(name)
+
+                for mesg in mesgs:
+                    yield mesg
+
+        def getDeclKey(prop, tdef):
+            # what Synapse 3.x declares a property with: its type, the options 2.x read, and its array options
+            (tname, topts) = (tdef[0], tdef[1] or {})
+            if v3info['retypes'].get(prop) == tname:
+                return ('retype', prop)
+
+            if tname in exttypes and 'array' in getBases(tname):
+                (tname, topts) = getArrayTypedef(tname, topts)
+
+            arrayinfo = None
+            if tname == 'array':
+                arrayinfo = {key: topts[key] for key in ('uniq', 'sorted', 'split') if topts.get(key)}
+                (tname, topts) = (topts['type'], topts.get('typeopts') or {})
+
+            readopts = {name: topts[name] for name in getReadOpts(tname, topts)}
+            if tname not in exttypes and tname not in extforms:
+                tname = v3info['types'].get(tname, tname)
+
+            return (tname, readopts, arrayinfo)
+
+        def getPropTypeError(desc, prop, tdef):
+
+            (tname, topts) = (tdef[0], tdef[1] or {})
+            if v3info['retypes'].get(prop) == tname:
+                return None
+
+            if tname in exttypes and 'array' in getBases(tname) and tname not in badtypes:
+                (tname, topts) = getArrayTypedef(tname, topts)
+
+            if tname == 'array':
+                (tname, topts) = (topts['type'], topts.get('typeopts') or {})
+
+            # a Power-Up property with options its 3.x release declares a named type for
+            if topts and tname not in exttypes and v3info['proptypes'].get(prop) == getV3Type(tname):
+                return None
+
+            return getTypeError(desc, tname, topts)
+
+        def getParents(form):
+            # the 3.x forms a 3.x form, or an extended form, is a child form of
+            if form in extforms:
+                root = extforms[form]
+                if root in extforms:
+                    return [root, *getParents(root)]
+
+                if self.model.form(root) is None:
+                    return []
+
+                return [parent for dest in v3info['forms'].get(root, [root]) for parent in (dest, *getParents(dest))]
+
+            return [parent for (parent, kids) in v3info['children'].items() if form in kids]
+
+        # each 3.x form, with the extended forms which are child forms of it in 3.x
+        children = {form: set(kids) for (form, kids) in v3info['children'].items()}
+        for name in extforms:
+            for parent in getParents(name):
+                children.setdefault(parent, set()).add(name)
+
+        def getDestForms(form):
+            if form in extforms:
+                return [form]
+
+            return v3info['forms'].get(form, [form])
+
+        # those of a parent form first, as Synapse 3.x migrates them, so that one of a child form clashes with them
+        def parentsFirst(item):
+            (full, (form, prop, tdef, info)) = item
+            if not (destforms := getDestForms(form)):
+                return (0, full)
+
+            return (min(len(getParents(destform)) for destform in destforms), full)
+
+        # the 2.x form and type of each 3.x property an extended property is declared as
+        decls = {}
+
+        for (_, (form, prop, tdef, info)) in sorted(self.extprops.items(), key=parentsFirst):
+
+            if info.get('deprecated'):
+                continue
+
+            desc = f'The extended property {form}:{prop}'
+            destforms = getDestForms(form)
+
+            if not destforms:
+                yield ('error', f'{desc} is on a form which Synapse 3.x removes.')
+                continue
+
+            if form not in extforms and self.model.form(form) is None:
+                yield ('error', f'{desc} is on a form which the data model does not have.')
+                continue
+
+            if prop in v3info['propdels'].get(form, ()):
+                yield ('warning', f'{desc} is removed, since the 3.x release of its Power-Up does not ingest it. '
+                                  f'The migration keeps its values in its deleted database.')
+                continue
+
+            if (pmigrs := v3info['propmigrs'].get(form)) is not None and prop in pmigrs:
+                continue
+
+            # a form which another 2.x form is merged into may already have the property
+            declkey = getDeclKey(prop, tdef)
+            clash = next((decl[0] for destform in destforms
+                          if (decl := decls.get((destform, prop))) is not None and decl[1] != declkey), None)
+
+            if clash is not None:
+                yield ('error', f'{desc} is migrated onto the same Synapse 3.x property as {clash}:{prop}, '
+                                f'which has another type.')
+                continue
+
+            if (mesg := getPropTypeError(desc, prop, tdef)) is not None:
+                yield ('error', mesg)
+                continue
+
+            for destform in destforms:
+                for name in (destform, *children.get(destform, ())):
+                    decls.setdefault((name, prop), (form, declkey))
+
+        # 3.x migrates one with the name of a 3.x tag property to it
+        for (name, tdef, _) in self.exttagprops.values():
+
+            if name in v3info['tagprops']:
+                continue
+
+            (tname, topts) = (tdef[0], tdef[1] or {})
+            if (mesg := getTypeError(f'The extended tag property {name}', tname, topts, kind='tagprop')) is not None:
+                yield ('error', mesg)
+
+        for (prop, _, _) in self.extunivs.values():
+            yield ('error', f'The extended universal property {prop} is not migrated, since Synapse 3.x has no '
+                            f'universal properties.')
 
     async def _checkV3Pkgs(self, pkgdefs):
 

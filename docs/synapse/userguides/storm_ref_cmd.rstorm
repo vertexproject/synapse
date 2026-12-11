@@ -2832,6 +2832,21 @@ check has no errors.
 The check of the Cortex prints an ``ERROR:`` line for each:
 
 - layer which contains deprecated model elements
+- extended model element which the Synapse 3.x migration cannot migrate:
+
+  - an extended type, form, property, or tag property whose type Synapse 3.x does not have, or splits into several forms
+    where a single type is needed (a type, a form, a tag property, or a property with type options)
+  - an extended type, form, property, or tag property with type options which Synapse 3.x does not allow
+  - an extended type or form which names a type in its type options, such as a ``comp`` field or the type of a
+    ``range``, which Synapse 3.x does not have, or splits into several forms, or a ``comp`` field with type options
+  - an extended form based on an ``array``, or a type which names one in its type options, since Synapse 3.x only allows
+    an array on a property. A property of an extended type based on an ``array`` is migrated as an array of its type.
+  - an extended form with an interface which Synapse 3.x cannot add to an extended form
+  - an extended property on a form which Synapse 3.x removes
+  - an extended property which becomes the same Synapse 3.x property as one on another form, with a different
+    definition
+  - an extended universal property
+
 - installed Power-Up which is below the minimum version that supports Synapse 3.x
 - installed Vertex Power-Up which is not yet available for Synapse 3.x
 - layer model migration or Power-Up init which has not completed yet
@@ -2840,7 +2855,8 @@ The check of the Cortex prints an ``ERROR:`` line for each:
 It prints a ``WARNING:`` line for an ``axon`` or ``jsonstor`` directory left in the Cortex storage once the ``axon`` or
 ``jsonstor`` configuration option is set. It prints a ``WARNING:`` line for each installed Power-Up which is retired and
 has no Synapse 3.x release, rather than an ``ERROR:`` line. The Synapse 3.x migration removes it, along with its vaults,
-variables, and package data. It also prints a ``WARNING:`` line for each layer with a ``mirror`` or
+variables, and package data. It prints a ``WARNING:`` line for each extended form with properties from its interfaces
+which Synapse 3.x does not have on it, whose values the Synapse 3.x migration keeps in its record of what it removed. It also prints a ``WARNING:`` line for each layer with a ``mirror`` or
 ``upstream`` setting. Synapse 3.x keeps the layer and its data but drops the setting, so the layer stops syncing. Layer
 push or pull can be set up again after migrating. It also prints a ``WARNING:`` line for each enabled layer push or pull
 configuration, which the Synapse 3.x migration disables. Once both Cortexes are on Synapse 3.x, re-create it with
