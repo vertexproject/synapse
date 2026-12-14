@@ -850,6 +850,14 @@ class StormlibModelTest(s_test.SynTest):
                 # a property 2.x kept after its form was removed
                 core.extprops.set('newp:form:_stale', ('newp:form', '_stale', ('str', {}), {}))
 
+                # a deleted extended type which type options, a tag property, and an array property still name
+                await core.addType('_t:del', 'int', {}, {})
+                await core.addType('_t:delcomp', 'comp', {'fields': (('a', '_t:del'), ('b', 'int'))}, {})
+                await core.addType('_t:delrange', 'range', {'type': ('_t:del', {})}, {})
+                await core.addTagProp('_del', ('_t:del', {}), {})
+                await core.addFormProp('inet:fqdn', '_dels', ('array', {'type': '_t:del'}), {})
+                await core.delType('_t:del')
+
                 # with Power-Up properties which the migration moves, migrates to another type, or declares a
                 # named type for
                 v3info = s_data.getJSON('v3extmodel')
@@ -881,6 +889,7 @@ class StormlibModelTest(s_test.SynTest):
                     'ERROR: The extended property inet:fqdn:_aliasarray has the extended type _t:gonearray, which Synapse 3.x cannot migrate.',
                     'ERROR: The extended property inet:fqdn:_aliases has the type ou:alias, which Synapse 3.x has no type for.',
                     'ERROR: The extended property inet:fqdn:_comp has the extended type _t:comp, which Synapse 3.x cannot migrate.',
+                    'ERROR: The extended property inet:fqdn:_dels has the type _t:del, which the data model does not have.',
                     'ERROR: The extended property inet:fqdn:_doc has the extended form _f:doc, which Synapse 3.x cannot migrate.',
                     'ERROR: The extended property inet:fqdn:_hostopts has type options on it:host, which Synapse 3.x splits into the forms it:host, it:cloud:host, it:virtual:host, and it:physical:host, and type options need a single type to apply to.',
                     'ERROR: The extended property inet:fqdn:_minmax has both the type options ismin and ismax, which Synapse 3.x does not allow together.',
@@ -889,12 +898,15 @@ class StormlibModelTest(s_test.SynTest):
                     'ERROR: The extended property it:app:yara:rule:_kid is migrated onto the same Synapse 3.x property as meta:rule:_kid, which has another type.',
                     'ERROR: The extended property newp:form:_stale is on a form which the data model does not have.',
                     'ERROR: The extended tag property _attendee has the type ou:attendee, which Synapse 3.x splits into the forms entity:attended and entity:registered, and a tag property must have a single type.',
+                    'ERROR: The extended tag property _del has the type _t:del, which the data model does not have.',
                     'ERROR: The extended tag property _host has the type it:host, which Synapse 3.x splits into the forms it:host, it:cloud:host, it:virtual:host, and it:physical:host, and a tag property must have a single type.',
                     'ERROR: The extended tag property _role has the type ou:role, which Synapse 3.x has no type for.',
                     'ERROR: The extended type _t:arraycomp names the type _t:array, which is an array, and Synapse 3.x only allows an array on a property.',
                     'ERROR: The extended type _t:comp names the type ou:alias, which Synapse 3.x has no type for.',
                     'ERROR: The extended type _t:cyca names an extended type which names it in turn, which Synapse 3.x cannot migrate.',
                     'ERROR: The extended type _t:cycb names an extended type which names it in turn, which Synapse 3.x cannot migrate.',
+                    'ERROR: The extended type _t:delcomp names the type _t:del, which the data model does not have.',
+                    'ERROR: The extended type _t:delrange names the type _t:del, which the data model does not have.',
                     'ERROR: The extended type _t:gonearray names the type ou:alias, which Synapse 3.x has no type for.',
                     'ERROR: The extended type _t:keycomp names the type crypto:key, which Synapse 3.x splits into the forms crypto:key:base, crypto:key:dsa, crypto:key:ecdsa, crypto:key:rsa, and crypto:key:secret, and a type option must name a single type.',
                     'ERROR: The extended type _t:keys is based on crypto:key, which Synapse 3.x splits into the forms crypto:key:base, crypto:key:dsa, crypto:key:ecdsa, crypto:key:rsa, and crypto:key:secret, so there is no single type to base it on.',

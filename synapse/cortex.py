@@ -3959,7 +3959,10 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
         def getBases(tname):
             # the builtin 2.x types a type is based on, with the one it is declared from
             root = getRoot(tname)
-            return (*self.model.type(root).info['bases'], root)
+            if (mtyp := self.model.type(root)) is None:
+                return (root,)
+
+            return (*mtyp.info['bases'], root)
 
         def getTypeNames(tname, opts):
             # the types a type is based on, or names in its options
@@ -4016,6 +4019,10 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
             if tname in badtypes:
                 extkind = 'form' if tname in extforms else 'type'
                 return f'{desc} {has} the extended {extkind} {tname}, which Synapse 3.x cannot migrate.'
+
+            # an extended type may be deleted while a type option or tag property still names it
+            if tname not in extbases and self.model.type(tname) is None:
+                return f'{desc} {has} the type {tname}, which the data model does not have.'
 
             if (v3type := getV3Type(tname)) is None:
                 return f'{desc} {has} the type {tname}, which Synapse 3.x has no type for.'
