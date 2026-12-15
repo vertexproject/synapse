@@ -773,7 +773,8 @@ modeldefs = (
 
                     ('key', (
                             ('crypto:key:rsa', {}),
-                            ('crypto:key:dsa', {})
+                            ('crypto:key:dsa', {}),
+                            ('crypto:key:ecdsa', {})
                         ), {
                         'doc': 'The public key embedded in the certificate.'}),
 

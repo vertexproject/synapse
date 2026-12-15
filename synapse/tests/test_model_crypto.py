@@ -903,6 +903,18 @@ class CryptoModelTest(s_t_utils.SynTest):
             self.len(1, await core.nodes('crypto:x509:cert:subject="cn=mixed case"'))
             self.len(1, await core.nodes('crypto:x509:cert:issuer="o=vertex project, cn=ca"'))
 
+            # :key accepts each of the public key forms a certificate may embed.
+            for form in ('crypto:key:rsa', 'crypto:key:dsa', 'crypto:key:ecdsa'):
+                kiden = s_common.guid()
+                q = f'[ crypto:x509:cert=* :key={{[ {form}=$kiden ]}} ]'
+                nodes = await core.nodes(q, opts={'vars': {'kiden': kiden}})
+                self.len(1, nodes)
+                self.propeq(nodes[0], 'key', kiden, type=form)
+                self.len(1, await core.nodes(f'crypto:x509:cert :key -> {form}'))
+
+            with self.raises(s_exc.BadTypeValu):
+                await core.nodes('[ crypto:x509:cert=* :key={[ crypto:key:secret=* ]} ]')
+
             nodes = await core.nodes('[ crypto:x509:cert=* :serial=(1234) ]')
             self.len(1, nodes)
             self.propeq(nodes[0], 'serial', '00000000000000000000000000000000000004d2')

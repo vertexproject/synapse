@@ -2630,7 +2630,7 @@ The base type for the form can be found at [`crypto:x509:cert`](datamodel_types.
 
 | name | type | doc | opts |
 |---|---|---|---|
-| `:key` | [`crypto:key:rsa`](datamodel_types.md#dm-type-crypto-key-rsa) or [`crypto:key:dsa`](datamodel_types.md#dm-type-crypto-key-dsa) | The public key embedded in the certificate. |  |
+| `:key` | [`crypto:key:rsa`](datamodel_types.md#dm-type-crypto-key-rsa) or [`crypto:key:dsa`](datamodel_types.md#dm-type-crypto-key-dsa) or [`crypto:key:ecdsa`](datamodel_types.md#dm-type-crypto-key-ecdsa) | The public key embedded in the certificate. |  |
 | `:file` | [`file:bytes`](datamodel_types.md#dm-type-file-bytes) | The file that the certificate metadata was parsed from. |  |
 | `:subject` | [`title`](datamodel_types.md#dm-type-title) | The subject identifier, commonly in X.500/LDAP format, to which the certificate was issued. |  |
 | `:subject:rdns` | array of [`crypto:x509:rdn`](datamodel_types.md#dm-type-crypto-x509-rdn) | The decomposed RDN parts of the certificate subject Distinguished Name (DN). |  |

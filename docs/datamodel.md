@@ -896,7 +896,7 @@ A unique X.509 certificate.
 | `:issuer` | `title` | The Distinguished Name (DN) of the Certificate Authority (CA) which issued the certificate. |
 | `:issuer:cert` | `crypto:x509:cert` | The certificate used by the issuer to sign this certificate. |
 | `:issuer:rdns` | `array of crypto:x509:rdn` | The decomposed RDN parts of the certificate issuer Distinguished Name (DN). |
-| `:key` | `crypto:key:dsa`, `crypto:key:rsa` | The public key embedded in the certificate. |
+| `:key` | `crypto:key:dsa`, `crypto:key:ecdsa`, `crypto:key:rsa` | The public key embedded in the certificate. |
 | `:md5` | `crypto:hash:md5` | The MD5 fingerprint for the certificate. |
 | `:seen` | `ival` | The X.509 certificate was observed during the time interval. |
 | `:selfsigned` | `bool` | Set to true if the certificate is self-signed. |
