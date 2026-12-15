@@ -1554,8 +1554,8 @@ discards its result, so run it again on the new leader. To check or prepare any 
 :ref:`syn-tools-service-v3prepare` tool. Run against a Cortex, that tool covers only the Cortex itself, not its Storm
 services, Axon, or JSONStor.
 
-Some Advanced Power-Ups are built into Synapse Enterprise, merged, renamed or retired in Synapse 3.x. See
-:ref:`advanced-powerups-v3`.
+Some Advanced Power-Ups are built into Synapse Enterprise, merged into another Power-Up or renamed in Synapse 3.x.
+See :ref:`advanced-powerups-v3`.
 
 .. _admin_config_mirror:
 

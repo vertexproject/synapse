@@ -77,8 +77,8 @@ Advanced Power-Ups in Synapse 3.x
 ---------------------------------
 
 Some Advanced Power-Ups change in Synapse 3.x. Some are built into Synapse Enterprise or merged into another
-Power-Up, some are renamed, and some are retired with no Synapse 3.x release. Check the Power-Ups your Cortex uses
-before upgrading. See :ref:`admin_v3_prepare` for how ``v3.prepare`` reports each installed Power-Up.
+Power-Up, and some are renamed. Check the Power-Ups your Cortex uses before upgrading. See :ref:`admin_v3_prepare` for
+how ``v3.prepare`` reports each installed Power-Up.
 
 Built In or Merged
 ~~~~~~~~~~~~~~~~~~
@@ -88,6 +88,20 @@ Synapse Nettools
     ``$lib.inet.dns`` library. See `Storm Commands <https://hub.vertex.link/docs/synapse-enterprise/latest/stormcmds.md>`_.
     The Synapse 3.x migration renames the ``nettools:dns`` node data to ``inet:dns``. WHOIS lookups are not yet
     available in Synapse 3.x.
+
+Synapse Sidepocket
+    Synapse Sidepocket has no Synapse 3.x release. The built-in ``$lib.db`` connectors of Synapse Enterprise replace it.
+    See `Database Connectors <https://hub.vertex.link/docs/synapse-enterprise/latest/storm_lib_dbconnectors.md>`_. The
+    Synapse 3.x migration removes Synapse Sidepocket along with its vaults, variables and package data, and does not
+    migrate its sources, OAuth providers, query history or saved queries. ``v3.prepare`` warns that it is retired. See
+    the `Synapse Sidepocket DevOps Guide <https://synapse.docs.vertex.link/projects/sidepocket/en/latest/sidepocket/devopsguide.html>`_.
+
+Synapse Swarm
+    Synapse Swarm has no Synapse 3.x release. Synapse Enterprise Fileparser runs its own parse and Yara jobs on its own
+    workers, and does not use a Synapse Swarm service. See the
+    `Fileparser User Guide <https://hub.vertex.link/docs/synapse-enterprise-fileparser/latest/userguide.md>`__. The
+    Synapse 3.x migration removes Synapse Swarm along with its vaults, variables and package data, and does not migrate
+    a Synapse Swarm service or its jobs. ``v3.prepare`` warns that it is retired.
 
 Synapse Yara
     Synapse Yara is merged into Synapse Enterprise Fileparser, which has the ``fileparser.yara.match`` and
@@ -108,22 +122,6 @@ state to the new name. Add the Synapse 3.x service of each one after migrating, 
 - Synapse Metrics is Synapse Enterprise Metrics.
 - Synapse Playwright is Synapse Enterprise Playwright.
 - Synapse Search is Synapse Enterprise Search.
-
-Retired
-~~~~~~~
-
-These Advanced Power-Ups have no Synapse 3.x release. The Synapse 3.x migration removes them along with their vaults,
-variables and package data, and ``v3.prepare`` warns about each one installed.
-
-Synapse Sidepocket
-    The built-in ``$lib.db`` connectors of Synapse Enterprise replace Synapse Sidepocket. See
-    `Database Connectors <https://hub.vertex.link/docs/synapse-enterprise/latest/storm_lib_dbconnectors.md>`_. The
-    Synapse 3.x migration does not migrate its sources, OAuth providers, query history or saved queries. See the
-    `Synapse Sidepocket DevOps Guide <https://synapse.docs.vertex.link/projects/sidepocket/en/latest/sidepocket/devopsguide.html>`_.
-
-Synapse Swarm
-    Synapse Enterprise Fileparser runs its own parse and Yara jobs on its own workers, and does not use a Synapse Swarm
-    service. The Synapse 3.x migration does not migrate a Synapse Swarm service or its jobs.
 
 .. _video: https://vimeo.com/595344430
 .. _Slack: https://v.vtx.lk/join-slack
