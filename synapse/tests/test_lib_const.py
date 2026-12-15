@@ -39,6 +39,7 @@ class ConstTest(s_t_utils.SynTest):
         self.isin('vertex-triage', s_const.V3_RETIRED_PKGS)
         self.isin('vertex-threat-intel', s_const.V3_RETIRED_PKGS)
         self.isin('synapse-sidepocket', s_const.V3_RETIRED_PKGS)
+        self.isin('synapse-swarm', s_const.V3_RETIRED_PKGS)
 
         # a retired Power-Up never has a 3.x ready version
         self.len(0, s_const.V3_RETIRED_PKGS & s_const.V3_READY_PKG_VERSIONS.keys())

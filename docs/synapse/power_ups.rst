@@ -108,7 +108,6 @@ state to the new name. Add the Synapse 3.x service of each one after migrating, 
 - Synapse Metrics is Synapse Enterprise Metrics.
 - Synapse Playwright is Synapse Enterprise Playwright.
 - Synapse Search is Synapse Enterprise Search.
-- Synapse Swarm is Synapse Enterprise Swarm.
 
 Retired
 ~~~~~~~
@@ -121,6 +120,10 @@ Synapse Sidepocket
     `Database Connectors <https://hub.vertex.link/docs/synapse-enterprise/latest/storm_lib_dbconnectors.md>`_. The
     Synapse 3.x migration does not migrate its sources, OAuth providers, query history or saved queries. See the
     `Synapse Sidepocket DevOps Guide <https://synapse.docs.vertex.link/projects/sidepocket/en/latest/sidepocket/devopsguide.html>`_.
+
+Synapse Swarm
+    Synapse Enterprise Fileparser runs its own parse and Yara jobs on its own workers, and does not use a Synapse Swarm
+    service. The Synapse 3.x migration does not migrate a Synapse Swarm service or its jobs.
 
 .. _video: https://vimeo.com/595344430
 .. _Slack: https://v.vtx.lk/join-slack
