@@ -1175,7 +1175,9 @@
       "size"
     ],
     "geo:latlong": [],
-    "guid": [],
+    "guid": [
+      "deconflict"
+    ],
     "hex": [
       "size",
       "zeropad"
@@ -1367,7 +1369,9 @@
       "strip",
       "upper"
     ],
-    "syn:role": [],
+    "syn:role": [
+      "deconflict"
+    ],
     "syn:tag": [
       "enums",
       "globsuffix",
@@ -1390,7 +1394,9 @@
       "strip",
       "upper"
     ],
-    "syn:user": [],
+    "syn:user": [
+      "deconflict"
+    ],
     "taxon": [
       "enums",
       "globsuffix",
@@ -1532,11 +1538,92 @@
     "tlp"
   ],
   "propmigrs": {
+    "hash:md5": [
+      "_mandiant:icscore",
+      "_mandiant:malware",
+      "_mandiant:threat:confidence",
+      "_mandiant:threat:score",
+      "_mandiant:threat:severity",
+      "_mandiant:threat:severity:reasons",
+      "_mandiant:threatactors"
+    ],
+    "hash:sha1": [
+      "_mandiant:icscore",
+      "_mandiant:malware",
+      "_mandiant:threat:confidence",
+      "_mandiant:threat:score",
+      "_mandiant:threat:severity",
+      "_mandiant:threat:severity:reasons",
+      "_mandiant:threatactors"
+    ],
+    "hash:sha256": [
+      "_mandiant:icscore",
+      "_mandiant:malware",
+      "_mandiant:threat:confidence",
+      "_mandiant:threat:score",
+      "_mandiant:threat:severity",
+      "_mandiant:threat:severity:reasons",
+      "_mandiant:threatactors"
+    ],
+    "inet:email": [
+      "_mandiant:icscore",
+      "_mandiant:malware",
+      "_mandiant:threat:confidence",
+      "_mandiant:threat:score",
+      "_mandiant:threat:severity",
+      "_mandiant:threat:severity:reasons",
+      "_mandiant:threatactors"
+    ],
+    "inet:fqdn": [
+      "_mandiant:icscore",
+      "_mandiant:malware",
+      "_mandiant:threat:confidence",
+      "_mandiant:threat:score",
+      "_mandiant:threat:severity",
+      "_mandiant:threat:severity:reasons",
+      "_mandiant:threatactors"
+    ],
+    "inet:ipv4": [
+      "_mandiant:icscore",
+      "_mandiant:malware",
+      "_mandiant:threat:confidence",
+      "_mandiant:threat:score",
+      "_mandiant:threat:severity",
+      "_mandiant:threat:severity:reasons",
+      "_mandiant:threatactors"
+    ],
+    "inet:ipv6": [
+      "_mandiant:icscore",
+      "_mandiant:malware",
+      "_mandiant:threat:confidence",
+      "_mandiant:threat:score",
+      "_mandiant:threat:severity",
+      "_mandiant:threat:severity:reasons",
+      "_mandiant:threatactors"
+    ],
+    "inet:url": [
+      "_mandiant:icscore",
+      "_mandiant:malware",
+      "_mandiant:threat:confidence",
+      "_mandiant:threat:score",
+      "_mandiant:threat:severity",
+      "_mandiant:threat:severity:reasons",
+      "_mandiant:threatactors"
+    ],
+    "it:prod:soft": [
+      "_vertex:threatintel:istool"
+    ],
     "media:news": [
       "_intel471:admiralty",
-      "_intel471:source:characterization"
+      "_intel471:source:characterization",
+      "_mandiant:malware",
+      "_mandiant:threatactors"
+    ],
+    "ou:org": [
+      "_vertex:threatintel:isthreat"
     ],
     "risk:alert": [
+      "_mandiant:icscore",
       "_recordedfuture:alert:assignee",
       "_recordedfuture:alert:status"
     ],
@@ -1545,9 +1632,92 @@
     ]
   },
   "propdels": {
+    "hash:md5": [
+      "_mandiant:icscore",
+      "_mandiant:malware",
+      "_mandiant:threat:confidence",
+      "_mandiant:threat:score",
+      "_mandiant:threat:severity",
+      "_mandiant:threat:severity:reasons",
+      "_mandiant:threatactors"
+    ],
+    "hash:sha1": [
+      "_mandiant:icscore",
+      "_mandiant:malware",
+      "_mandiant:threat:confidence",
+      "_mandiant:threat:score",
+      "_mandiant:threat:severity",
+      "_mandiant:threat:severity:reasons",
+      "_mandiant:threatactors"
+    ],
+    "hash:sha256": [
+      "_mandiant:icscore",
+      "_mandiant:malware",
+      "_mandiant:threat:confidence",
+      "_mandiant:threat:score",
+      "_mandiant:threat:severity",
+      "_mandiant:threat:severity:reasons",
+      "_mandiant:threatactors"
+    ],
+    "inet:email": [
+      "_mandiant:icscore",
+      "_mandiant:malware",
+      "_mandiant:threat:confidence",
+      "_mandiant:threat:score",
+      "_mandiant:threat:severity",
+      "_mandiant:threat:severity:reasons",
+      "_mandiant:threatactors"
+    ],
+    "inet:fqdn": [
+      "_mandiant:icscore",
+      "_mandiant:malware",
+      "_mandiant:threat:confidence",
+      "_mandiant:threat:score",
+      "_mandiant:threat:severity",
+      "_mandiant:threat:severity:reasons",
+      "_mandiant:threatactors"
+    ],
+    "inet:ipv4": [
+      "_mandiant:icscore",
+      "_mandiant:malware",
+      "_mandiant:threat:confidence",
+      "_mandiant:threat:score",
+      "_mandiant:threat:severity",
+      "_mandiant:threat:severity:reasons",
+      "_mandiant:threatactors"
+    ],
+    "inet:ipv6": [
+      "_mandiant:icscore",
+      "_mandiant:malware",
+      "_mandiant:threat:confidence",
+      "_mandiant:threat:score",
+      "_mandiant:threat:severity",
+      "_mandiant:threat:severity:reasons",
+      "_mandiant:threatactors"
+    ],
+    "inet:url": [
+      "_mandiant:icscore",
+      "_mandiant:malware",
+      "_mandiant:threat:confidence",
+      "_mandiant:threat:score",
+      "_mandiant:threat:severity",
+      "_mandiant:threat:severity:reasons",
+      "_mandiant:threatactors"
+    ],
+    "it:prod:soft": [
+      "_vertex:threatintel:istool"
+    ],
     "media:news": [
       "_intel471:admiralty",
-      "_intel471:source:characterization"
+      "_intel471:source:characterization",
+      "_mandiant:malware",
+      "_mandiant:threatactors"
+    ],
+    "ou:org": [
+      "_vertex:threatintel:isthreat"
+    ],
+    "risk:alert": [
+      "_mandiant:icscore"
     ],
     "risk:compromise": [
       "_intel471:confidence"

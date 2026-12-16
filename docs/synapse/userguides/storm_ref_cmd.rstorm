@@ -2858,8 +2858,8 @@ It prints a ``WARNING:`` line for an ``axon`` or ``jsonstor`` directory left in 
 ``jsonstor`` configuration option is set. It prints a ``WARNING:`` line for each installed Power-Up which is retired and
 has no Synapse 3.x release, rather than an ``ERROR:`` line. The Synapse 3.x migration removes it, along with its vaults,
 variables, and package data. It prints a ``WARNING:`` line for each extended form with properties from its interfaces
-which Synapse 3.x does not have on it, and for each extended property of a Power-Up whose Synapse 3.x release no longer
-ingests it, whose values the Synapse 3.x migration keeps in its deleted database. It also prints a ``WARNING:`` line for
+which Synapse 3.x does not have on it, and for each extended property of a Power-Up which no Synapse 3.x Power-Up
+ingests, whose values the Synapse 3.x migration keeps in its deleted database. It also prints a ``WARNING:`` line for
 each layer with a ``mirror`` or ``upstream`` setting. Synapse 3.x keeps the layer and its data but drops the setting, so
 the layer stops syncing. Layer push or pull can be set up again after migrating. It also prints a ``WARNING:`` line for each enabled layer push or pull
 configuration, which the Synapse 3.x migration disables. Once both Cortexes are on Synapse 3.x, re-create it with
