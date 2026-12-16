@@ -82,6 +82,7 @@ V3_RETIRED_PKGS = frozenset((
     'synapse-google-ct',
     'synapse-mandiant',
     'synapse-mitre-cve',
+    'synapse-nettools',
     'synapse-passivetotal',
     'synapse-sidepocket',
     'synapse-swarm',

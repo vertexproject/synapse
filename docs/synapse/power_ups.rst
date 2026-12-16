@@ -83,6 +83,13 @@ how ``v3.prepare`` reports each installed Power-Up.
 Built In or Merged
 ~~~~~~~~~~~~~~~~~~
 
+Synapse Nettools
+    Synapse Nettools has no Synapse 3.x release. Synapse Enterprise 3.x has built-in DNS lookups: the
+    ``inet.dns.lookup`` and ``inet.dns.wild`` commands and the ``$lib.inet.dns`` library. See
+    `Storm Commands <https://hub.vertex.link/docs/synapse-enterprise/latest/stormcmds.md>`_. WHOIS lookups are not yet
+    available in Synapse 3.x. The Synapse 3.x migration renames the ``nettools:dns`` node data to ``inet:dns``, and
+    removes Synapse Nettools along with its vaults, variables and package data. ``v3.prepare`` warns that it is retired.
+
 Synapse Sidepocket
     Synapse Sidepocket has no Synapse 3.x release. The built-in ``$lib.db`` connectors of Synapse Enterprise replace it.
     See `Database Connectors <https://hub.vertex.link/docs/synapse-enterprise/latest/storm_lib_dbconnectors.md>`_. The
