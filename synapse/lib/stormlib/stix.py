@@ -233,8 +233,8 @@ _DefaultConfig = {
                         'credential': '+:passwd return(:passwd)',
                         'display_name': '+:realname return(:realname)',
                         'account_created': '+:signup return($lib.stix.export.timestamp(:signup))',
-                        'account_last_login': '+.seen $ival = .seen return($lib.stix.export.timestamp($ival.0))',
-                        'account_first_login': '+.seen $ival = .seen return($lib.stix.export.timestamp($ival.1))',
+                        'account_first_login': '+.seen $ival = .seen return($lib.stix.export.timestamp($ival.0))',
+                        'account_last_login': '+.seen $ival = .seen return($lib.stix.export.timestamp($ival.1))',
                     },
                 }
             },
