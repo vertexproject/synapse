@@ -825,6 +825,7 @@ class InfotechModelTest(s_t_utils.SynTest):
                     :severity=debug
 
                     :host={it:host | limit 1}
+                    :host:name=" WEB01.Vertex.Link "
                     :sandbox:file=*
                     :service:platform=*
                     :service:instance=*
@@ -836,6 +837,9 @@ class InfotechModelTest(s_t_utils.SynTest):
             self.eq(('foo', 'bar', 'baz'), nodes[0].get('data'))
             # check that the host activity model was inherited
             self.nn(nodes[0].get('host'))
+            self.eq('web01.vertex.link', nodes[0].get('host:name'))
+            self.len(1, await core.nodes('it:log:event :host:name -> it:hostname'))
+            self.len(1, await core.nodes('it:log:event:host:name=web01.vertex.link'))
             self.len(1, await core.nodes('it:log:event :sandbox:file -> file:bytes'))
             self.len(1, await core.nodes('it:log:event :service:account -> inet:service:account'))
             self.len(1, await core.nodes('it:log:event :service:platform -> inet:service:platform'))
