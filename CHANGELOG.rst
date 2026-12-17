@@ -6,6 +6,63 @@
 Synapse Changelog
 *****************
 
+v2.259.0 - 2026-12-08
+=====================
+
+Model Changes
+-------------
+- Removed the readonly attribute from the `it:mitre:attack:data:component:name`
+  and `it:mitre:attack:data:component:datasource` properties.
+  (`#5120 <https://github.com/vertexproject/synapse/pull/5120>`_)
+- Updated the ``inet:whois:rec:text`` hook to add ``-(refs)>`` edges to scraped
+  ``inet:email`` nodes instead of creating ``inet:whois:email`` nodes.
+  (`#5131 <https://github.com/vertexproject/synapse/pull/5131>`_)
+- See :ref:`userguide_model_v2_259_0` for more detailed model changes.
+
+Features and Enhancements
+-------------------------
+- Added `pushs` and `pulls` properties to `layer` objects to view and enable or
+  disable Layer push and pull configurations, `Start Offset` and `Enabled`
+  columns to the `layer.push.list` and `layer.pull.list` commands, and `soffs`
+  and `enabled` keys to the push and pull configs returned by `$layer.get()`
+  and `$layer.pack()`.
+  (`#5112 <https://github.com/vertexproject/synapse/pull/5112>`_)
+
+Bugfixes
+--------
+- Fixed an issue where `$layer.get(pulls)` and the `layer.pull.list` command
+  reported the current offset of a pull as 0.
+  (`#5112 <https://github.com/vertexproject/synapse/pull/5112>`_)
+- Fixed tag value lifts such as `#tag@=(...)`, interval `@=` lifts, lat/long
+  `near=` lifts, and float `>` and `<` lifts holding the event loop while
+  scanning index entries that do not match.
+  (`#5126 <https://github.com/vertexproject/synapse/pull/5126>`_)
+- Fixed an issue where the `repairNode()` method of the
+  `$lib.model.migration.s` queue libraries restored tag properties under the
+  wrong tag.
+  (`#5125 <https://github.com/vertexproject/synapse/pull/5125>`_)
+- Fixed the `--v3-ready` Storm lint message for `inet:whois:email`, which
+  recommended `entity:contact` instead of a `-(refs)>` edge from the record to
+  the `inet:email`.
+  (`#5131 <https://github.com/vertexproject/synapse/pull/5131>`_)
+
+Deprecations
+------------
+- Deprecated the `inet:web:acct`, `inet:web:action`, `inet:web:attachment`,
+  `inet:web:channel`, `inet:web:chprofile`, `inet:web:file`,
+  `inet:web:follows`, `inet:web:group`, `inet:web:instance`, `inet:web:logon`,
+  `inet:web:member`, `inet:web:mesg`, `inet:web:post`, and `inet:web:post:link`
+  forms, and the `inet:search:query:acct` property. Please use the
+  `inet:service:*` forms and the `inet:search:query:account` property instead.
+  (`#5128 <https://github.com/vertexproject/synapse/pull/5128>`_)
+- Deprecated the `it:mitre:attack:datasource`,
+  `it:mitre:attack:data:component`, and `it:mitre:attack:flow` forms and the
+  `it:mitre:attack:technique:data:components` property.
+  (`#5130 <https://github.com/vertexproject/synapse/pull/5130>`_)
+- Deprecated the ``inet:whois:email`` form. Use ``inet:whois:rec -(refs)>
+  inet:email`` edges instead.
+  (`#5131 <https://github.com/vertexproject/synapse/pull/5131>`_)
+
 v2.258.0 - 2026-11-20
 =====================
 

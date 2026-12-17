@@ -825,6 +825,7 @@ class InfotechModelTest(s_t_utils.SynTest):
                     :severity=debug
 
                     :host={it:host | limit 1}
+                    :host:name=" WEB01.Vertex.Link "
                     :sandbox:file=*
                     :service:platform=*
                     :service:instance=*
@@ -836,6 +837,9 @@ class InfotechModelTest(s_t_utils.SynTest):
             self.eq(('foo', 'bar', 'baz'), nodes[0].get('data'))
             # check that the host activity model was inherited
             self.nn(nodes[0].get('host'))
+            self.eq('web01.vertex.link', nodes[0].get('host:name'))
+            self.len(1, await core.nodes('it:log:event :host:name -> it:hostname'))
+            self.len(1, await core.nodes('it:log:event:host:name=web01.vertex.link'))
             self.len(1, await core.nodes('it:log:event :sandbox:file -> file:bytes'))
             self.len(1, await core.nodes('it:log:event :service:account -> inet:service:account'))
             self.len(1, await core.nodes('it:log:event :service:platform -> inet:service:platform'))
@@ -938,6 +942,22 @@ class InfotechModelTest(s_t_utils.SynTest):
 
             self.len(1, nodes := await core.nodes('[ it:prod:softver=({"name": "clowns inc"}) ]'))
             self.eq(node.ndef, nodes[0].ndef)
+
+            prop = core.model.prop('it:prod:softver:cves')
+            self.true(prop.deprecated)
+            self.true(prop.info.get('doc').startswith('Deprecated.'))
+            self.isin('risk:vulnerable', prop.info.get('doc'))
+
+            q = 'it:prod:softver=$valu [ :cves=(CVE-2024-0001, cve-2024-0002) ]'
+            msgs = await core.stormlist(q, opts={'vars': {'valu': ver0}})
+            self.stormIsInWarn('The property it:prod:softver:cves is deprecated', msgs)
+
+            nodes = await core.nodes('it:prod:softver=$valu', opts={'vars': {'valu': ver0}})
+            self.eq(nodes[0].get('cves'), ('cve-2024-0001', 'cve-2024-0002'))
+
+            layr = core.getLayer().iden
+            msgs = await core.stormlist('model.deprecated.check')
+            self.stormIsInWarn(f'Layer {layr} still contains it:prod:softver:cves', msgs)
 
             # callback node creation checks
             self.len(1, await core.nodes('it:dev:str=V1.0.1-beta+exp.sha.5114f85'))
