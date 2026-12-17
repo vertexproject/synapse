@@ -1,7 +1,0 @@
----
-desc: Fixed the `--v3-ready` Storm lint message for `inet:whois:email`, which recommended
-  `entity:contact` instead of a `-(refs)>` edge from the record to the `inet:email`.
-desc:literal: false
-prs: []
-type: bug
-...

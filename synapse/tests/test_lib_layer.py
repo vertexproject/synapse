@@ -1461,6 +1461,48 @@ class LayerTest(s_t_utils.SynTest):
 
             self.none(await core._cloneLayer(readlayrinfo['iden'], readlayrinfo, None))
 
+            # push/pull configs are not copied to a clone
+            await core.auth.rootuser.setPasswd('secret')
+            host, port = await core.dmon.listen('tcp://127.0.0.1:0/')
+            tgt = await core.addLayer()
+
+            url = f'tcp://root:secret@127.0.0.1:{port}/*/layer/{tgt["iden"]}'
+            query = '$l = $lib.layer.get($iden) $l.addPush($url) $l.addPull($url)'
+            msgs = await core.stormlist(query, opts={'vars': {'iden': layr.iden, 'url': url}})
+            self.stormHasNoWarnErr(msgs)
+
+            self.len(1, layr.layrinfo['pushs'])
+            self.len(1, layr.layrinfo['pulls'])
+
+            coros = len(core.activecoros)
+
+            feedinfo = await core.cloneLayer(layr.iden)
+            self.eq({}, feedinfo['pushs'])
+            self.eq({}, feedinfo['pulls'])
+            self.eq({}, core.getLayer(feedinfo['iden']).layrinfo['pushs'])
+            self.eq({}, core.getLayer(feedinfo['iden']).layrinfo['pulls'])
+            self.len(coros, core.activecoros)
+
+            ldef = {'pushs': {'newp': {}}, 'pulls': {'newp': {}}}
+            feedinfo = await core.cloneLayer(layr.iden, ldef)
+            self.eq({}, feedinfo['pushs'])
+            self.eq({}, feedinfo['pulls'])
+            self.len(coros, core.activecoros)
+
+            # the feed decision is carried by the nexus event itself
+            clones = [item[2][1] async for _, item in core.getNexusChanges(0, wait=False) if item[1] == 'layer:clone']
+            self.len(4, clones)
+            for cdef in clones:
+                self.eq({}, cdef['pushs'])
+                self.eq({}, cdef['pulls'])
+
+            # the source layer's feed tasks are still tracked after a clone
+            pushiden = list(layr.layrinfo['pushs'])[0]
+            await core.delLayrPush(layr.iden, pushiden)
+            self.len(coros - 1, core.activecoros)
+            self.len(0, layr.layrinfo['pushs'])
+            self.len(1, layr.layrinfo['pulls'])
+
     async def test_layer_ro(self):
         with self.getTestDir() as dirn:
             async with self.getTestCore(dirn=dirn) as core:
