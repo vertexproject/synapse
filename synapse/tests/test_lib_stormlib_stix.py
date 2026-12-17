@@ -148,7 +148,7 @@ class StormLibStixTest(s_test.SynTest):
                 (inet:service:account=(vertex, both) :user=both :email=both@vertex.link)
                 (inet:service:account=({"user": "visi"}) :email=visi@vertex.lk)
             ]''')
-            webonly, _, svcboth, svcvisi = [n.ndef for n in nodes]
+            webonly, webboth, svcboth, svcvisi = [n.ndef for n in nodes]
 
             bund = await core.callStorm('''
                 init { $bundle = $lib.stix.export.bundle() }
@@ -176,6 +176,7 @@ class StormLibStixTest(s_test.SynTest):
                 ('inet:email', 'both@vertex.link'),
                 ('inet:email', 'webonly@vertex.link'),
             ), objs.keys())
+            self.notin(webboth, objs)
             self.eq(objs[webonly]['id'], objs[('inet:email', 'webonly@vertex.link')]['belongs_to_ref'])
             self.eq(objs[svcboth]['id'], objs[('inet:email', 'both@vertex.link')]['belongs_to_ref'])
 
