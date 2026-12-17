@@ -7226,6 +7226,8 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
         Note:
             This should only be called with a reasonably static Cortex
             due to possible races.
+
+            Push and pull configurations are not copied to the new layer.
         '''
         layr = self.layers.get(iden, None)
         if layr is None:
@@ -7234,6 +7236,10 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
         ldef = ldef or {}
         ldef['iden'] = s_common.guid()
         ldef.setdefault('creator', self.auth.rootuser.iden)
+
+        # feeds are keyed by config iden; set here so the nexus event carries it
+        ldef['pushs'] = {}
+        ldef['pulls'] = {}
 
         return await self._push('layer:clone', iden, ldef)
 

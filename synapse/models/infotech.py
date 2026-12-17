@@ -1294,6 +1294,9 @@ class ItModule(s_module.CoreModule):
                     ('ext:id', ('str', {}), {
                         'doc': 'An external id that uniquely identifies this log entry.'}),
 
+                    ('host:name', ('it:hostname', {}), {
+                        'doc': 'The name of the host which generated the log event.'}),
+
                     ('product', ('it:prod:softver', {}), {
                         'doc': 'The software which produced the log entry.'}),
 
@@ -2339,7 +2342,8 @@ class ItModule(s_module.CoreModule):
                         'doc': 'The NIST CPE 2.3 string specifying this software version.',
                     }),
                     ('cves', ('array', {'type': 'it:sec:cve', 'uniq': True, 'sorted': True}), {
-                        'doc': 'A list of CVEs that apply to this software version.',
+                        'deprecated': True,
+                        'doc': 'Deprecated. Please use risk:vulnerable.',
                     }),
                     ('vers', ('it:dev:str', {}), {
                         'doc': 'Version string associated with this version instance.',
