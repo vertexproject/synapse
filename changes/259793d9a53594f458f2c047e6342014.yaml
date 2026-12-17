@@ -1,0 +1,8 @@
+---
+desc: Updated the default STIX export configuration to map ``inet:service:account``
+  nodes to ``user-account`` objects and to prefer them for the ``belongs_to_ref``
+  of ``email-addr`` objects.
+desc:literal: false
+prs: []
+type: feat
+...

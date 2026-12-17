@@ -213,7 +213,10 @@ _DefaultConfig = {
                     'props': {
                         'value': 'return($node.repr())',
                         'display_name': '-> ps:contact +:name return(:name)',
-                        'belongs_to_ref': '-> inet:web:acct return($bundle.add($node))',
+                        'belongs_to_ref': '''
+                            { -> inet:service:account return($bundle.add($node)) }
+                            -> inet:web:acct return($bundle.add($node))
+                        ''',
                     },
                 }
             },
@@ -235,6 +238,29 @@ _DefaultConfig = {
                         'account_created': '+:signup return($lib.stix.export.timestamp(:signup))',
                         'account_last_login': '+.seen $ival = .seen return($lib.stix.export.timestamp($ival.0))',
                         'account_first_login': '+.seen $ival = .seen return($lib.stix.export.timestamp($ival.1))',
+                    },
+                }
+            },
+        },
+
+        'inet:service:account': {
+            'default': 'user-account',
+            'stix': {
+                'user-account': {
+                    'props': {
+                        'user_id': '+:id return(:id)',
+                        'account_login': '+:user return(:user)',
+                        'account_type': '''-> inet:service:platform
+                            {+:name=twitter return(twitter)}
+                            {+:name=facebook return(facebook)}
+                        ''',
+                        'credential': '''-> auth:creds
+                            { +:passwd return(:passwd) }
+                            :passwdhash -> it:auth:passwdhash +:passwd return(:passwd)
+                        ''',
+                        'account_created': '+:period $ival = :period return($lib.stix.export.timestamp($ival.0))',
+                        'account_first_login': '+.seen $ival = .seen return($lib.stix.export.timestamp($ival.0))',
+                        'account_last_login': '+.seen $ival = .seen return($lib.stix.export.timestamp($ival.1))',
                     },
                 }
             },
