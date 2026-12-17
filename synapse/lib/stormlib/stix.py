@@ -247,7 +247,7 @@ _DefaultConfig = {
                     'props': {
                         'user_id': '{+:id return(:id)} -:user return($node.repr())',
                         'account_login': '+:user return(:user)',
-                        'account_type': '-> inet:service:platform +:name*in=(twitter, facebook) return(:name)',
+                        'account_type': '-> inet:service:platform +:name return(:name)',
                         'credential': '''-> auth:creds
                             { +:passwd return(:passwd) }
                             :passwdhash -> it:auth:passwdhash +:passwd return(:passwd)

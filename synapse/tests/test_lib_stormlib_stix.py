@@ -169,12 +169,18 @@ class StormLibStixTest(s_test.SynTest):
                 fini { return($bundle) }
             ''')
 
-            self.reqValidStix(bund)
-
             objs = {}
             for sobj in bund['objects'][1:]:
                 ndef = sobj['extensions'][s_stix.SYN_STIX_EXTENSION_ID]['synapse_ndef']
                 objs[s_common.tuplify(ndef)] = sobj
+
+            # the only strict validation error is the github account_type outside account-type-ov
+            ghid = objs[svcgh]['id']
+            resp = s_stix.validateStix(bund)
+            self.false(resp['ok'])
+            self.eq({'result': False, 'errors': [
+                {'message': f"{ghid}: {{244}} Object '{ghid}' is a User Account Object with an 'account_type' of 'github', which is not a value in the account-type-ov vocabulary."},
+            ]}, resp['result'])
 
             self.sorteq((
                 webonly,
@@ -205,7 +211,7 @@ class StormLibStixTest(s_test.SynTest):
 
             self.eq('facebook', objs[svcfb]['account_type'])
             self.eq('facebook', objs[webfb]['account_type'])
-            self.notin('account_type', objs[svcgh])
+            self.eq('github', objs[svcgh]['account_type'])
             self.notin('account_type', objs[webgh])
 
             opts = {'vars': {
