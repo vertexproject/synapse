@@ -113,6 +113,7 @@
       "value": "scammer@scammer.org"
     },
     {
+      "belongs_to_ref": "user-account--fa2c6c5d-a425-5f98-bd31-0e556e5198d4",
       "display_name": "visi stark",
       "extensions": {
         "extension-definition--bdb6d88f-8c26-4d0b-b218-58925aaa5be0": {
@@ -127,6 +128,27 @@
       "spec_version": "2.1",
       "type": "email-addr",
       "value": "visi@vertex.link"
+    },
+    {
+      "account_created": "2010-01-01T00:00:00.000Z",
+      "account_first_login": "2010-01-01T00:00:00.000Z",
+      "account_last_login": "2021-01-01T00:00:00.000Z",
+      "account_login": "invisig0th",
+      "account_type": "twitter",
+      "credential": "secret",
+      "extensions": {
+        "extension-definition--bdb6d88f-8c26-4d0b-b218-58925aaa5be0": {
+          "extension_type": "property-extension",
+          "synapse_ndef": [
+            "inet:service:account",
+            "1a72816a63072589e6f22a1939fc0210"
+          ]
+        }
+      },
+      "id": "user-account--fa2c6c5d-a425-5f98-bd31-0e556e5198d4",
+      "spec_version": "2.1",
+      "type": "user-account",
+      "user_id": "invisig0th"
     },
     {
       "account_created": "2010-01-01T00:00:00.000Z",
@@ -152,6 +174,23 @@
       "spec_version": "2.1",
       "type": "user-account",
       "user_id": "invisig0th"
+    },
+    {
+      "account_login": "saltpass",
+      "credential": "saltvalu",
+      "extensions": {
+        "extension-definition--bdb6d88f-8c26-4d0b-b218-58925aaa5be0": {
+          "extension_type": "property-extension",
+          "synapse_ndef": [
+            "inet:service:account",
+            "4c97b4dd4d10b67b79f5f6a7ca8ec959"
+          ]
+        }
+      },
+      "id": "user-account--2217918b-3aba-5bb0-8695-ec80d36e8b8c",
+      "spec_version": "2.1",
+      "type": "user-account",
+      "user_id": "saltpass"
     },
     {
       "created": "2021-04-29T17:34:49.364Z",

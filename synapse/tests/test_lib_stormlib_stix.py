@@ -76,7 +76,7 @@ class StormLibStixTest(s_test.SynTest):
                 'sha256': '00001c4644c1d607a6ff6fbf883873d88fe8770714893263e2dfb27f291a6c4e',
             }}
 
-            self.len(22, await core.nodes('''[
+            self.len(26, await core.nodes('''[
                 (inet:asn=30 :name=woot30)
                 (inet:asn=40 :name=woot40)
                 (inet:ipv4=1.2.3.4 :asn=30)
@@ -93,6 +93,11 @@ class StormLibStixTest(s_test.SynTest):
                 (media:news=$news :title=report0 :published=20210328 +(refs)> { inet:fqdn=vertex.link })
                 (file:bytes=$sha256 :size=333 :name=woot.json :mime=application/json +(refs)> { inet:fqdn=vertex.link } +#cno.mal.redtree)
                 (inet:web:acct=(twitter.com, invisig0th) :realname="visi stark" .seen=(2010,2021) :signup=2010 :passwd=secret)
+                (inet:service:account=(twitter, invisig0th) :platform={[inet:service:platform=* :name=twitter]} :id=invisig0th :user=invisig0th
+                 :email=visi@vertex.link :period=(2010, ?) .seen=(2010, 2021))
+                (auth:creds=* :service:account=(twitter, invisig0th) :passwd=secret)
+                (inet:service:account=(twitter, saltpass) :id=saltpass :user=saltpass)
+                (auth:creds=* :service:account=(twitter, saltpass) :passwdhash={[it:auth:passwdhash=* :passwd=saltvalu]})
                 (syn:tag=cno.mal.redtree :title="Redtree Malware" .seen=(2010, 2020))
                 (it:prod:soft=$prodsoft :name=rar)
                 (it:prod:softver=$softver :software=$prodsoft .seen=(1996, 2021) :vers=2.0.1)
@@ -111,6 +116,7 @@ class StormLibStixTest(s_test.SynTest):
                 inet:ipv6
                 inet:email
                 inet:web:acct
+                inet:service:account
                 media:news
                 ou:org:name=target
                 ou:campaign
@@ -135,6 +141,78 @@ class StormLibStixTest(s_test.SynTest):
             self.reqValidStix(bund)
 
             self.bundeq(self.getTestBundle('basic.json'), bund)
+
+            nodes = await core.nodes('''[
+                (inet:web:acct=(vertex.link, webonly) :email=webonly@vertex.link)
+                (inet:web:acct=(vertex.link, both) :email=both@vertex.link)
+                (inet:service:account=(vertex, both) :user=both :email=both@vertex.link)
+                (inet:service:account=({"user": "visi"}) :email=visi@vertex.lk)
+                (inet:service:account=(vertex, noid) :email=noid@vertex.link)
+                (inet:web:acct=(facebook.com, fbweb))
+                (inet:web:acct=(github.com, ghweb))
+                (inet:service:account=(facebook, fbsvc) :user=fbsvc :platform={[inet:service:platform=* :name=facebook]})
+                (inet:service:account=(github, ghsvc) :user=ghsvc :platform={[inet:service:platform=* :name=github]})
+            ]''')
+            webonly, webboth, svcboth, svcvisi, svcnoid, webfb, webgh, svcfb, svcgh = [n.ndef for n in nodes]
+
+            bund = await core.callStorm('''
+                init { $bundle = $lib.stix.export.bundle() }
+
+                inet:email=webonly@vertex.link
+                inet:email=both@vertex.link
+                inet:email=noid@vertex.link
+                inet:service:account:user*in=(visi, fbsvc, ghsvc)
+                inet:web:acct:site*in=(facebook.com, github.com)
+
+                $bundle.add($node)
+
+                fini { return($bundle) }
+            ''')
+
+            objs = {}
+            for sobj in bund['objects'][1:]:
+                ndef = sobj['extensions'][s_stix.SYN_STIX_EXTENSION_ID]['synapse_ndef']
+                objs[s_common.tuplify(ndef)] = sobj
+
+            # the only strict validation error is the github account_type outside account-type-ov
+            ghid = objs[svcgh]['id']
+            resp = s_stix.validateStix(bund)
+            self.false(resp['ok'])
+            self.eq({'result': False, 'errors': [
+                {'message': f"{ghid}: {{244}} Object '{ghid}' is a User Account Object with an 'account_type' of 'github', which is not a value in the account-type-ov vocabulary."},
+            ]}, resp['result'])
+
+            self.sorteq((
+                webonly,
+                svcboth,
+                svcvisi,
+                svcnoid,
+                svcfb,
+                svcgh,
+                webfb,
+                webgh,
+                ('inet:email', 'both@vertex.link'),
+                ('inet:email', 'noid@vertex.link'),
+                ('inet:email', 'webonly@vertex.link'),
+            ), objs.keys())
+            self.notin(webboth, objs)
+            self.eq(objs[webonly]['id'], objs[('inet:email', 'webonly@vertex.link')]['belongs_to_ref'])
+            self.eq(objs[svcboth]['id'], objs[('inet:email', 'both@vertex.link')]['belongs_to_ref'])
+            self.eq(objs[svcnoid]['id'], objs[('inet:email', 'noid@vertex.link')]['belongs_to_ref'])
+
+            visiacct = objs[svcvisi]
+            self.eq('user-account', visiacct['type'])
+            self.eq('visi', visiacct['account_login'])
+            self.notin('user_id', visiacct)
+
+            noidacct = objs[svcnoid]
+            self.eq('user-account', noidacct['type'])
+            self.eq(svcnoid[1], noidacct['user_id'])
+
+            self.eq('facebook', objs[svcfb]['account_type'])
+            self.eq('facebook', objs[webfb]['account_type'])
+            self.eq('github', objs[svcgh]['account_type'])
+            self.notin('account_type', objs[webgh])
 
             opts = {'vars': {
                 'file': 'guid:64610b9fdc23964d27f5d84f395a76df',

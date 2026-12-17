@@ -213,7 +213,10 @@ _DefaultConfig = {
                     'props': {
                         'value': 'return($node.repr())',
                         'display_name': '-> ps:contact +:name return(:name)',
-                        'belongs_to_ref': '-> inet:web:acct return($bundle.add($node))',
+                        'belongs_to_ref': '''
+                            { -> inet:service:account return($bundle.add($node)) }
+                            -> inet:web:acct return($bundle.add($node))
+                        ''',
                     },
                 }
             },
@@ -226,13 +229,30 @@ _DefaultConfig = {
                     'props': {
                         'user_id': 'return(:user)',
                         'account_login': 'return(:user)',
-                        'account_type': '''
-                            {+:site=twitter.com return(twitter)}
-                            {+:site=facebook.com return(facebook)}
-                        ''',
+                        'account_type': '+:site*in=(twitter.com, facebook.com) :site -> inet:fqdn return(:host)',
                         'credential': '+:passwd return(:passwd)',
                         'display_name': '+:realname return(:realname)',
                         'account_created': '+:signup return($lib.stix.export.timestamp(:signup))',
+                        'account_first_login': '+.seen $ival = .seen return($lib.stix.export.timestamp($ival.0))',
+                        'account_last_login': '+.seen $ival = .seen return($lib.stix.export.timestamp($ival.1))',
+                    },
+                }
+            },
+        },
+
+        'inet:service:account': {
+            'default': 'user-account',
+            'stix': {
+                'user-account': {
+                    'props': {
+                        'user_id': '{+:id return(:id)} -:user return($node.repr())',
+                        'account_login': '+:user return(:user)',
+                        'account_type': '-> inet:service:platform +:name return(:name)',
+                        'credential': '''-> auth:creds
+                            { +:passwd return(:passwd) }
+                            :passwdhash -> it:auth:passwdhash +:passwd return(:passwd)
+                        ''',
+                        'account_created': '+:period $ival = :period return($lib.stix.export.timestamp($ival.0))',
                         'account_first_login': '+.seen $ival = .seen return($lib.stix.export.timestamp($ival.0))',
                         'account_last_login': '+.seen $ival = .seen return($lib.stix.export.timestamp($ival.1))',
                     },
