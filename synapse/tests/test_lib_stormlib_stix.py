@@ -147,14 +147,16 @@ class StormLibStixTest(s_test.SynTest):
                 (inet:web:acct=(vertex.link, both) :email=both@vertex.link)
                 (inet:service:account=(vertex, both) :user=both :email=both@vertex.link)
                 (inet:service:account=({"user": "visi"}) :email=visi@vertex.lk)
+                (inet:service:account=(vertex, noid) :email=noid@vertex.link)
             ]''')
-            webonly, webboth, svcboth, svcvisi = [n.ndef for n in nodes]
+            webonly, webboth, svcboth, svcvisi, svcnoid = [n.ndef for n in nodes]
 
             bund = await core.callStorm('''
                 init { $bundle = $lib.stix.export.bundle() }
 
                 inet:email=webonly@vertex.link
                 inet:email=both@vertex.link
+                inet:email=noid@vertex.link
                 inet:service:account:user=visi
 
                 $bundle.add($node)
@@ -173,17 +175,24 @@ class StormLibStixTest(s_test.SynTest):
                 webonly,
                 svcboth,
                 svcvisi,
+                svcnoid,
                 ('inet:email', 'both@vertex.link'),
+                ('inet:email', 'noid@vertex.link'),
                 ('inet:email', 'webonly@vertex.link'),
             ), objs.keys())
             self.notin(webboth, objs)
             self.eq(objs[webonly]['id'], objs[('inet:email', 'webonly@vertex.link')]['belongs_to_ref'])
             self.eq(objs[svcboth]['id'], objs[('inet:email', 'both@vertex.link')]['belongs_to_ref'])
+            self.eq(objs[svcnoid]['id'], objs[('inet:email', 'noid@vertex.link')]['belongs_to_ref'])
 
             visiacct = objs[svcvisi]
             self.eq('user-account', visiacct['type'])
             self.eq('visi', visiacct['account_login'])
             self.notin('user_id', visiacct)
+
+            noidacct = objs[svcnoid]
+            self.eq('user-account', noidacct['type'])
+            self.eq(svcnoid[1], noidacct['user_id'])
 
             opts = {'vars': {
                 'file': 'guid:64610b9fdc23964d27f5d84f395a76df',

@@ -248,7 +248,7 @@ _DefaultConfig = {
             'stix': {
                 'user-account': {
                     'props': {
-                        'user_id': '+:id return(:id)',
+                        'user_id': '{+:id return(:id)} -:user return($node.repr())',
                         'account_login': '+:user return(:user)',
                         'account_type': '''-> inet:service:platform
                             {+:name=twitter return(twitter)}
