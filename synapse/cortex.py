@@ -4253,7 +4253,7 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
                 continue
 
             if prop in v3info['propdels'].get(form, ()):
-                yield ('warning', f'{desc} is removed, since the 3.x release of its Power-Up does not ingest it. '
+                yield ('warning', f'{desc} is removed, since no Synapse 3.x Power-Up ingests it. '
                                   f'The migration keeps its values in its deleted database.')
                 continue
 

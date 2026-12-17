@@ -825,8 +825,9 @@ class StormlibModelTest(s_test.SynTest):
                 await core.addFormProp('inet:ipv6', '_peer', ('inet:ipv6', {}), {})
                 await core.addFormProp('inet:ipv4', '_count', ('int', {}), {})
                 await core.addFormProp('inet:ipv6', '_count', ('int', {'minval': 0}), {})
-                # a Power-Up property whose 3.x release no longer ingests it
+                # a Power-Up property whose 3.x release no longer ingests it, and one of a retired Power-Up
                 await core.addFormProp('media:news', '_intel471:admiralty', ('str', {}), {})
+                await core.addFormProp('hash:md5', '_mandiant:icscore', ('int', {}), {})
                 # of an extended form, with type options 3.x does not allow for its builtin type, or 2.x ignored
                 await core.addFormProp('inet:fqdn', '_viaform', ('_f:dns', {'lower': True}), {})
                 await core.addFormProp('inet:fqdn', '_formtypo', ('_f:minval', {'minval': 1}), {})
@@ -925,8 +926,10 @@ class StormlibModelTest(s_test.SynTest):
                     'which Synapse 3.x does not have on it. The migration keeps their values in its deleted database.',
                     'WARNING: The extended form _f:svc has the interface properties error:code, error:reason, rule, success, '
                     'which Synapse 3.x does not have on it. The migration keeps their values in its deleted database.',
-                    'WARNING: The extended property media:news:_intel471:admiralty is removed, since the 3.x release of its '
-                    'Power-Up does not ingest it. The migration keeps its values in its deleted database.',
+                    'WARNING: The extended property hash:md5:_mandiant:icscore is removed, since no Synapse 3.x Power-Up '
+                    'ingests it. The migration keeps its values in its deleted database.',
+                    'WARNING: The extended property media:news:_intel471:admiralty is removed, since no Synapse 3.x Power-Up '
+                    'ingests it. The migration keeps its values in its deleted database.',
                 ], warns)
 
     async def test_stormlib_model_migration(self):
