@@ -43,8 +43,8 @@ class StormLibStixTest(s_test.SynTest):
 
     def setTestBundle(self, name, bund):
         path = self.getTestFilePath('stix_export', name)
-        with open(path, 'w') as fd:
-            s_json.dump(bund, fd, sort_keys=True, indent=True)
+        with open(path, 'wb') as fd:
+            s_json.dump(bund, fd, sort_keys=True, indent=True, newline=True)
 
     def reqValidStix(self, item):
         resp = s_stix.validateStix(item)
