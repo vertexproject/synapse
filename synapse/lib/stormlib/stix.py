@@ -229,10 +229,7 @@ _DefaultConfig = {
                     'props': {
                         'user_id': 'return(:user)',
                         'account_login': 'return(:user)',
-                        'account_type': '''
-                            {+:site=twitter.com return(twitter)}
-                            {+:site=facebook.com return(facebook)}
-                        ''',
+                        'account_type': '+:site*in=(twitter.com, facebook.com) :site -> inet:fqdn return(:host)',
                         'credential': '+:passwd return(:passwd)',
                         'display_name': '+:realname return(:realname)',
                         'account_created': '+:signup return($lib.stix.export.timestamp(:signup))',
@@ -250,10 +247,7 @@ _DefaultConfig = {
                     'props': {
                         'user_id': '{+:id return(:id)} -:user return($node.repr())',
                         'account_login': '+:user return(:user)',
-                        'account_type': '''-> inet:service:platform
-                            {+:name=twitter return(twitter)}
-                            {+:name=facebook return(facebook)}
-                        ''',
+                        'account_type': '-> inet:service:platform +:name*in=(twitter, facebook) return(:name)',
                         'credential': '''-> auth:creds
                             { +:passwd return(:passwd) }
                             :passwdhash -> it:auth:passwdhash +:passwd return(:passwd)

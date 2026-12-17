@@ -148,8 +148,12 @@ class StormLibStixTest(s_test.SynTest):
                 (inet:service:account=(vertex, both) :user=both :email=both@vertex.link)
                 (inet:service:account=({"user": "visi"}) :email=visi@vertex.lk)
                 (inet:service:account=(vertex, noid) :email=noid@vertex.link)
+                (inet:web:acct=(facebook.com, fbweb))
+                (inet:web:acct=(github.com, ghweb))
+                (inet:service:account=(facebook, fbsvc) :user=fbsvc :platform={[inet:service:platform=* :name=facebook]})
+                (inet:service:account=(github, ghsvc) :user=ghsvc :platform={[inet:service:platform=* :name=github]})
             ]''')
-            webonly, webboth, svcboth, svcvisi, svcnoid = [n.ndef for n in nodes]
+            webonly, webboth, svcboth, svcvisi, svcnoid, webfb, webgh, svcfb, svcgh = [n.ndef for n in nodes]
 
             bund = await core.callStorm('''
                 init { $bundle = $lib.stix.export.bundle() }
@@ -157,7 +161,8 @@ class StormLibStixTest(s_test.SynTest):
                 inet:email=webonly@vertex.link
                 inet:email=both@vertex.link
                 inet:email=noid@vertex.link
-                inet:service:account:user=visi
+                inet:service:account:user*in=(visi, fbsvc, ghsvc)
+                inet:web:acct:site*in=(facebook.com, github.com)
 
                 $bundle.add($node)
 
@@ -176,6 +181,10 @@ class StormLibStixTest(s_test.SynTest):
                 svcboth,
                 svcvisi,
                 svcnoid,
+                svcfb,
+                svcgh,
+                webfb,
+                webgh,
                 ('inet:email', 'both@vertex.link'),
                 ('inet:email', 'noid@vertex.link'),
                 ('inet:email', 'webonly@vertex.link'),
@@ -193,6 +202,11 @@ class StormLibStixTest(s_test.SynTest):
             noidacct = objs[svcnoid]
             self.eq('user-account', noidacct['type'])
             self.eq(svcnoid[1], noidacct['user_id'])
+
+            self.eq('facebook', objs[svcfb]['account_type'])
+            self.eq('facebook', objs[webfb]['account_type'])
+            self.notin('account_type', objs[svcgh])
+            self.notin('account_type', objs[webgh])
 
             opts = {'vars': {
                 'file': 'guid:64610b9fdc23964d27f5d84f395a76df',
