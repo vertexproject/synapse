@@ -20,7 +20,7 @@ Features and Enhancements
 -------------------------
 - Added the `R009` `storm.lint` rule, which is added by `--v3-ready` and
   reports the 2.x TLS arguments of the `$lib.inet.http`, `$lib.axon`,
-  `$lib.inet.imap.connect()` and `$lib.crypto.jwt.verify()` calls which change
+  `$lib.inet.imap.connect()`, and `$lib.crypto.jwt.verify()` calls which change
   in 3.x, with the 3.x form of each.
   (`#5139 <https://github.com/vertexproject/synapse/pull/5139>`_)
 - Updated the default STIX export configuration to map ``inet:service:account``
