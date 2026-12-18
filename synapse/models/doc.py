@@ -211,7 +211,12 @@ modeldefs = (
                 'props': (),
                 'doc': 'A taxonomy of report types.'}),
 
-            ('doc:report', ('guid', {}), {
+            ('doc:report', ('guid', {
+                    'deconflict': (
+                        {'name': 'by publisher and id', 'props': ('publisher:name', 'id')},
+                        {'name': 'by publisher and url', 'props': ('publisher:name', 'url')},
+                    ),
+                }), {
                 'template': {'title': 'report', 'syntax': 'markdown'},
                 'interfaces': (
                     ('doc:document', {}),

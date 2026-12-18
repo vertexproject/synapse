@@ -2022,7 +2022,7 @@ class InfotechModelTest(s_t_utils.SynTest):
         async with self.getTestCore() as core:
 
             display = core.model.type('it:app:yara:rule').info.get('display')
-            self.eq(['created', 'creator:name', 'name', 'text'],
+            self.eq(['name', 'created', 'updated', 'creator:name', 'text'],
                     [col['opts']['name'] for col in display['columns']])
 
             nodes = await core.nodes('''
@@ -2068,6 +2068,14 @@ class InfotechModelTest(s_t_utils.SynTest):
     async def test_it_app_sigma(self):
 
         async with self.getTestCore() as core:
+
+            display = core.model.type('it:app:sigma:rule').info.get('display')
+            self.eq(['name', 'created', 'updated', 'creator:name', 'text'],
+                    [col['opts']['name'] for col in display['columns']])
+
+            display = core.model.type('it:app:sigma:matched').info.get('display')
+            self.eq(['time', 'sensor::name', 'target::product::name', 'rule::name', 'target::host:name', 'target::mesg'],
+                    [col['opts']['name'] for col in display['columns']])
 
             nodes = await core.nodes('''
             [ it:app:sigma:rule=*
@@ -2162,6 +2170,14 @@ class InfotechModelTest(s_t_utils.SynTest):
 
         async with self.getTestCore() as core:
 
+            display = core.model.type('it:app:snort:rule').info.get('display')
+            self.eq(['name', 'created', 'updated', 'creator:name', 'text'],
+                    [col['opts']['name'] for col in display['columns']])
+
+            display = core.model.type('it:app:snort:matched').info.get('display')
+            self.eq(['time', 'sensor::name', 'rule::name', 'target::client', 'target::server'],
+                    [col['opts']['name'] for col in display['columns']])
+
             nodes = await core.nodes('''
             [ it:app:snort:rule=*
                 :id=999
@@ -2212,6 +2228,14 @@ class InfotechModelTest(s_t_utils.SynTest):
     async def test_it_app_suricata(self):
 
         async with self.getTestCore() as core:
+
+            display = core.model.type('it:app:suricata:rule').info.get('display')
+            self.eq(['name', 'created', 'updated', 'creator:name', 'text'],
+                    [col['opts']['name'] for col in display['columns']])
+
+            display = core.model.type('it:app:suricata:matched').info.get('display')
+            self.eq(['time', 'sensor::name', 'rule::name', 'target::client', 'target::server'],
+                    [col['opts']['name'] for col in display['columns']])
 
             nodes = await core.nodes('''
             [ it:app:suricata:rule=*

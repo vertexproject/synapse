@@ -1415,7 +1415,6 @@ class Node(NodeBase):
         '''
         Check if a #foo.bar:baz tag property exists on the node.
         '''
-        # TODO discuss caching these while core.nexusoffset is stable?
         for sode in self.sodes:
             if sode.get('antivalu') is not None:
                 return False
@@ -1439,7 +1438,6 @@ class Node(NodeBase):
         '''
         Check if a #foo.bar:baz tag property exists in specific layers on the node.
         '''
-        # TODO discuss caching these while core.nexusoffset is stable?
         for sode in self.sodes[strt:stop]:
             if sode.get('antivalu') is not None:
                 return False
@@ -1754,7 +1752,7 @@ class Path:
     A path context tracked through the storm runtime.
     '''
     __slots__ = ('node', 'links', 'vars', 'frames', 'ctors', 'builtins',
-                 'display', 'metadata', 'nodedata')
+                 'display', 'metadata', 'nodedata', 'selector')
 
     def __init__(self, vars, node, links=None):
 
@@ -1779,6 +1777,9 @@ class Path:
         self.display = None
         self.metadata = {}
         self.nodedata = collections.defaultdict(dict)
+
+        # the (type, name) of the interface or form name which lifted, pivoted, or walked to the node
+        self.selector = None
 
     def getVar(self, name, defv=s_common.novalu):
 
@@ -1839,11 +1840,18 @@ class Path:
         if self.node is not None and link is not None:
             links.append((self.node.intnid(), link))
 
-        return Path(self.vars.copy(), node, links=links)
+        path = Path(self.vars.copy(), node, links=links)
+
+        # a fork without a link does not move the node
+        if link is None:
+            path.selector = self.selector
+
+        return path
 
     def clone(self):
         path = Path(copy.copy(self.vars), self.node, copy.copy(self.links))
         path.frames = [v.copy() for v in self.frames]
+        path.selector = self.selector
         return path
 
     def initframe(self, initvars=None):

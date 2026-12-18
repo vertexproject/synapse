@@ -20,7 +20,6 @@ modeldefs = (
                 ),
                 'doc': 'A hypothesis or theory.'}),
 
-            # TODO link experiment to eventual procedure node
             ('sci:experiment:type:taxonomy', ('taxonomy', {}), {
                 'interfaces': (
                     ('meta:taxonomy', {}),

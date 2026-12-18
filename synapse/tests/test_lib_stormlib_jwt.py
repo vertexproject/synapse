@@ -8,6 +8,7 @@ from unittest import mock
 import cryptography.hazmat.primitives.asymmetric.utils as c_utils
 
 import synapse.exc as s_exc
+import synapse.common as s_common
 import synapse.lib.json as s_json
 import synapse.lib.httpapi as s_httpapi
 import synapse.lib.crypto.ecc as s_ecc
@@ -32,6 +33,7 @@ class JwksHandler(s_httpapi.Handler):
     def initialize(self, cell, state):
         s_httpapi.Handler.initialize(self, cell)
         self.state = state
+
     async def get(self):
         self.state['hits'] += 1
         self.state['headers'] = dict(self.request.headers)
@@ -1072,7 +1074,7 @@ class StormLibJwtJwksTest(s_test.SynTest):
             # https is required
             httpurl = f'http://localhost:{port}/jwks'
             self.false((await core.callStorm(
-                'return($lib.crypto.jwt.verify($t, $k, ("RS256",), jwks_uri=$url, ssl_opts=$ssl))',
+                'return($lib.crypto.jwt.verify($t, $k, ("RS256",), jwks_uri=$url, ssl=$ssl))',
                 opts={'vars': dict(base, url=httpurl)}))[0])
 
             # a jwks_uri missing a host, or with an unresolvable host, is rejected
@@ -1085,7 +1087,7 @@ class StormLibJwtJwksTest(s_test.SynTest):
 
             # a loopback jwks_uri is blocked unless allowinternal is set
             retn = await core.callStorm(
-                'return($lib.crypto.jwt.verify($t, $k, ("RS256",), jwks_uri=$url, ssl_opts=$ssl))',
+                'return($lib.crypto.jwt.verify($t, $k, ("RS256",), jwks_uri=$url, ssl=$ssl))',
                 opts={'vars': base})
             self.false(retn[0])
             self.isin('non-global', retn[1][1].get('mesg'))
@@ -1095,24 +1097,82 @@ class StormLibJwtJwksTest(s_test.SynTest):
             self.false((await core.callStorm(
                 'return($lib.crypto.jwt.verify($t, $k, ("RS256",)))', opts={'vars': base}))[0])
 
-            # happy path with allowinternal fetches and verifies
-            ok, sub = await core.callStorm('''
+            # without ssl the fetch verifies the certificate, which rejects the self-signed one
+            retn = await core.callStorm(
+                'return($lib.crypto.jwt.verify($t, $k, ("RS256",), jwks_uri=$url, allowinternal=(true)))',
+                opts={'vars': base})
+            self.false(retn[0])
+            self.isin('CERTIFICATE_VERIFY_FAILED', retn[1][1].get('mesg'))
+            self.eq(state['hits'], 0)
+
+            # happy path with allowinternal and ssl fetches and verifies
+            msgs = await core.stormlist('''
                 ($ok, $v) = $lib.crypto.jwt.verify($t, $k, ("RS256",),
-                    jwks_uri=$url, ssl_opts=$ssl, allowinternal=(true))
-                return(($ok, $v.payload.sub))
+                    jwks_uri=$url, ssl=$ssl, allowinternal=(true))
+                if $ok { $lib.print(`verified {$v.payload.sub}`) }
             ''', opts={'vars': base})
-            self.true(ok)
-            self.eq(sub, 'u')
+            self.stormIsInPrint('verified u', msgs)
+            self.stormHasNoWarnErr(msgs)
             self.eq(state['hits'], 1)
 
             # a second verify is served from cache without another fetch
             self.true((await core.callStorm(
-                'return($lib.crypto.jwt.verify($t, $k, ("RS256",), jwks_uri=$url, ssl_opts=$ssl, allowinternal=(true)))',
+                'return($lib.crypto.jwt.verify($t, $k, ("RS256",), jwks_uri=$url, ssl=$ssl, allowinternal=(true)))',
                 opts={'vars': base}))[0])
             self.eq(state['hits'], 1)
 
             # the JWKS fetch used the Cortex's default User-Agent
             self.eq(state['headers']['User-Agent'], core.getUserAgent())
+
+            def addRoute(path):
+                # a route per case, since a jwks_uri already fetched is served from the cache
+                rstate = {'hits': 0, 'code': 200, 'body': s_json.dumps({'keys': [jwk1]})}
+                core.addHttpApi(path, JwksHandler, {'cell': core, 'state': rstate})
+                return rstate, f'https://localhost:{port}{path}'
+
+            # ssl is the twelfth positional argument
+            posstate, posurl = addRoute('/jwks-pos')
+            msgs = await core.stormlist('''
+                ($ok, $v) = $lib.crypto.jwt.verify($t, $k, ("RS256",), (null), (null), (null), (0), (null),
+                    (null), (null), $url, $ssl, (true), (true))
+                if $ok { $lib.print(`verified {$v.payload.sub}`) }
+            ''', opts={'vars': dict(base, url=posurl)})
+            self.stormIsInPrint('verified u', msgs)
+            self.stormHasNoWarnErr(msgs)
+            self.eq(posstate['hits'], 1)
+
+            # the deprecated ssl_opts keyword is used for the fetch, with a warning and a log
+            deprstate, deprurl = addRoute('/jwks-depr')
+            deprmesg = '$lib.crypto.jwt.verify() argument ssl_opts is deprecated and will be removed on 2027-02-01.'
+            s_common.deprdate.cache_clear()
+            with self.getLoggerStream('synapse.common') as stream:
+                msgs = await core.stormlist('''
+                    ($ok, $v) = $lib.crypto.jwt.verify($t, $k, ("RS256",),
+                        jwks_uri=$url, ssl_opts=$ssl, allowinternal=(true))
+                    if $ok { $lib.print(`verified {$v.payload.sub}`) }
+                ''', opts={'vars': dict(base, url=deprurl)})
+                await stream.expect(deprmesg)
+
+            self.stormIsInPrint('verified u', msgs)
+            self.stormIsInWarn(deprmesg, msgs)
+            self.eq(deprstate['hits'], 1)
+
+            # ssl and ssl_opts together are rejected, whether ssl is a keyword or positional
+            retn = await core.callStorm('''
+                return($lib.crypto.jwt.verify($t, $k, ("RS256",),
+                    jwks_uri=$url, ssl=$ssl, ssl_opts=$ssl, allowinternal=(true)))
+            ''', opts={'vars': base})
+            self.false(retn[0])
+            self.eq(retn[1][0], 'BadArg')
+            self.eq(retn[1][1].get('mesg'), 'Use ssl or the deprecated ssl_opts, not both.')
+
+            retn = await core.callStorm('''
+                return($lib.crypto.jwt.verify($t, $k, ("RS256",), (null), (null), (null), (0), (null),
+                    (null), (null), $url, $ssl, (true), (true), ssl_opts=$ssl))
+            ''', opts={'vars': base})
+            self.false(retn[0])
+            self.eq(retn[1][0], 'BadArg')
+            self.eq(retn[1][1].get('mesg'), 'Use ssl or the deprecated ssl_opts, not both.')
 
     async def test_stormlib_jwt_jwks_uri_rotate(self):
 
@@ -1131,7 +1191,7 @@ class StormLibJwtJwksTest(s_test.SynTest):
 
             q = '''
                 return($lib.crypto.jwt.verify($t, $k, ("RS256",),
-                    jwks_uri=$url, ssl_opts=$ssl, allowinternal=(true)))
+                    jwks_uri=$url, ssl=$ssl, allowinternal=(true)))
             '''
             self.true((await core.callStorm(q, opts={'vars': {'t': tok1, 'k': None, 'url': url, 'ssl': ssl}}))[0])
             self.eq(state['hits'], 1)
@@ -1159,7 +1219,7 @@ class StormLibJwtJwksTest(s_test.SynTest):
 
             ok = (await core.callStorm('''
                 return($lib.crypto.jwt.verify($t, $k, ("RS256",),
-                    jwks_uri=$url, ssl_opts=$ssl, allowinternal=(true)))
+                    jwks_uri=$url, ssl=$ssl, allowinternal=(true)))
             ''', opts={'vars': {'t': tok, 'k': None, 'url': url, 'ssl': ssl}}))[0]
             self.true(ok)
             self.eq(state['hits'], 1)
@@ -1205,7 +1265,7 @@ class StormLibJwtJwksTest(s_test.SynTest):
                 url = f'https://127.0.0.1:{port}{path}'
                 return core.callStorm('''
                     return($lib.crypto.jwt.verify($t, $k, ("RS256",),
-                        jwks_uri=$url, ssl_opts=$ssl, allowinternal=(true)))
+                        jwks_uri=$url, ssl=$ssl, allowinternal=(true)))
                 ''', opts={'vars': {'t': tok, 'k': None, 'url': url, 'ssl': ssl}})
 
             # a response larger than the cap, a non-JSON body, and a JSON body that is not a
@@ -1222,7 +1282,7 @@ class StormLibJwtJwksTest(s_test.SynTest):
             url2 = f'https://127.0.0.1:{port}/jwks2'
             self.false((await core.callStorm('''
                 return($lib.crypto.jwt.verify($t, $k, ("RS256",),
-                    jwks_uri=$url, ssl_opts=$ssl, proxy=(true), allowinternal=(true)))
+                    jwks_uri=$url, ssl=$ssl, proxy=(true), allowinternal=(true)))
             ''', opts={'vars': {'t': tok, 'k': None, 'url': url2, 'ssl': ssl}}))[0])
             self.eq(state2['hits'], 0)
 
@@ -1246,7 +1306,7 @@ class StormLibJwtJwksTest(s_test.SynTest):
             q = '''
             $sub = (null)
             ($ok, $v) = $lib.crypto.jwt.verify($t, $k, ("RS256",), jwks_uri=$url,
-                ssl_opts=$ssl, proxy=$proxy, allowinternal=(true))
+                ssl=$ssl, proxy=$proxy, allowinternal=(true))
             if $ok { $sub = $v.payload.sub }
             return(($ok, $sub))
             '''
@@ -1315,7 +1375,7 @@ class StormLibJwtJwksTest(s_test.SynTest):
 
             q = '''
                 return($lib.crypto.jwt.verify($t, $k, ("RS256",),
-                    jwks_uri=$url, ssl_opts=$ssl, allowinternal=(true)))
+                    jwks_uri=$url, ssl=$ssl, allowinternal=(true)))
             '''
             opts = {'vars': {'t': tok, 'k': None, 'url': url, 'ssl': ssl}}
 
@@ -1343,7 +1403,7 @@ class StormLibJwtJwksTest(s_test.SynTest):
             core.addHttpApi('/a', JwksHandler, {'cell': core, 'state': stateA})
             urlA = f'https://localhost:{port}/a'
             self.false((await core.callStorm('''
-                return($lib.crypto.jwt.verify($t, $k, ("RS256",), jwks_uri=$url, ssl_opts=$ssl, allowinternal=(true)))
+                return($lib.crypto.jwt.verify($t, $k, ("RS256",), jwks_uri=$url, ssl=$ssl, allowinternal=(true)))
             ''', opts={'vars': {'t': toknokid, 'k': None, 'url': urlA, 'ssl': ssl}}))[0])
             self.eq(stateA['hits'], 1)
 
@@ -1361,7 +1421,7 @@ class StormLibJwtJwksTest(s_test.SynTest):
             core.addHttpApi('/b', JwksHandler, {'cell': core, 'state': stateB})
             urlB = f'https://localhost:{port}/b'
             self.false((await core.callStorm('''
-                return($lib.crypto.jwt.verify($t, $k, ("ES256",), jwks_uri=$url, ssl_opts=$ssl, allowinternal=(true)))
+                return($lib.crypto.jwt.verify($t, $k, ("ES256",), jwks_uri=$url, ssl=$ssl, allowinternal=(true)))
             ''', opts={'vars': {'t': estok, 'k': None, 'url': urlB, 'ssl': ssl}}))[0])
             self.eq(stateB['hits'], 1)
 
@@ -1386,7 +1446,7 @@ class StormLibJwtJwksTest(s_test.SynTest):
             def verify(url):
                 return core.callStorm('''
                     return($lib.crypto.jwt.verify($t, $k, ("RS256",),
-                        jwks_uri=$url, ssl_opts=$ssl, allowinternal=(true)))
+                        jwks_uri=$url, ssl=$ssl, allowinternal=(true)))
                 ''', opts={'vars': {'t': tok, 'k': None, 'url': url, 'ssl': ssl}})
 
             with mock.patch.object(s_jwt, 'JWKS_CACHE_MAX', 1):

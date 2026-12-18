@@ -836,6 +836,22 @@ class AutodocTest(s_t_utils.SynTest):
         self.isin('**Source Edges:**', s)
         self.isin('| `test:iface` | `-(refs)>` | `*` | An edge. |', s)
 
+    def test_render_deconflict_md(self):
+        strats = (
+            {'name': 'by a|b', 'props': ('a', 'b'), 'unsets': ()},
+            {'name': 'by a', 'props': ('a',), 'unsets': ('b', 'c:d')},
+        )
+        self.eq([
+            '',
+            'Guid deconfliction strategies, in precedence order:',
+            '',
+            '| name | props | unsets |',
+            '|---|---|---|',
+            '| by a\\|b | `:a`, `:b` | |',
+            '| by a | `:a` | `:b`, `:c:d` |',
+            '',
+        ], s_autodoc._renderDeconflictMd(strats))
+
     def test_get_poly_type_names(self):
         # a typedef naming a single type is not a poly
         self.none(s_autodoc._getPolyTypeNames(('inet:fqdn', {})))
@@ -864,6 +880,38 @@ class AutodocMdGeneratorsTest(s_t_utils.SynTest):
             self.isin('## Interfaces', typestext)
             self.isin('<a id="dm-type-inet-fqdn"></a>', typestext)
 
+            # the unset deconflict option is not listed on base types or types derived from them
+            guididx = typestext.index('<a id="dm-type-guid"></a>')
+            guidtext = typestext[guididx:typestext.index('<a id="dm-type-', guididx + 1)]
+            self.isin('The base GUID type.', guidtext)
+            self.notin('deconflict', guidtext)
+            self.notin('default options', guidtext)
+            self.notin('deconflict: `None`', typestext)
+            self.notin('deconflict: `()`', typestext)
+            self.notin("{'name':", typestext)
+
+            # a type declaring strategies renders them as a table instead of an option
+            polidx = typestext.index('<a id="dm-type-pol-country"></a>')
+            poltext = typestext[polidx:typestext.index('<a id="dm-type-', polidx + 1)]
+            self.notin('options set', poltext)
+            self.isin('\n\nGuid deconfliction strategies, in precedence order:\n\n'
+                      '| name | props | unsets |\n'
+                      '|---|---|---|\n'
+                      '| by code | `:code` | |\n'
+                      '| by name | `:name` | |\n\n', poltext)
+
+            # an interface declaring strategies renders them after its properties
+            repidx = typestext.index('<a id="dm-type-meta-reported"></a>')
+            reptext = typestext[repidx:typestext.index('<a id="dm-type-', repidx + 1)]
+            self.isin('| by reporter and id | `:reporter:name`, `:id` | |\n'
+                      '| by reporter and name | `:reporter:name`, `:name` | |\n', reptext)
+            self.gt(reptext.index('| by reporter and id |'), reptext.index('- `:names`'))
+
+            # an interface without strategies has no table
+            discidx = typestext.index('<a id="dm-type-meta-discoverable"></a>')
+            disctext = typestext[discidx:typestext.index('<a id="dm-type-', discidx + 1)]
+            self.notin('deconfliction', disctext)
+
     async def test_docmodelformsmd(self):
         async with self.getTestCore() as core:
             formsmd = await s_autodoc.docModelFormsMd(core)
@@ -874,6 +922,36 @@ class AutodocMdGeneratorsTest(s_t_utils.SynTest):
             self.isin('<a id="dm-form-inet-fqdn"></a>', formstext)
             # a form links back to its type definition in the sibling file
             self.isin(f'({s_autodoc._TYPES_MD_FILE}#dm-type-inet-fqdn)', formstext)
+
+            def _formText(name):
+                idx = formstext.index(f'<a id="dm-form-{s_autodoc._mdAnchorName(name)}"></a>')
+                return formstext[idx:formstext.index('<a id="dm-form-', idx + 1)]
+
+            # strategies from the type option, after the properties and before the edges
+            softtext = _formText('it:software')
+            self.isin('\n\n**Deconfliction Strategies:**\n\n'
+                      'Guid deconfliction strategies, in precedence order:\n\n'
+                      '| name | props | unsets |\n'
+                      '|---|---|---|\n'
+                      '| by reporter, id, and version | `:reporter:name`, `:id`, `:version` | |\n'
+                      '| by reporter, name, and version | `:reporter:name`, `:name`, `:version` | |\n'
+                      '| by reporter and id | `:reporter:name`, `:id` | `:version` |\n'
+                      '| by reporter and name | `:reporter:name`, `:name` | `:version` |\n\n', softtext)
+            deconfidx = softtext.index('**Deconfliction Strategies:**')
+            self.lt(softtext.index('**Properties:**'), deconfidx)
+            self.gt(softtext.index('**Source Edges:**'), deconfidx)
+
+            # strategies inherited only from the meta:reported interface
+            self.isin('**Deconfliction Strategies:**\n\n'
+                      'Guid deconfliction strategies, in precedence order:\n\n'
+                      '| name | props | unsets |\n'
+                      '|---|---|---|\n'
+                      '| by reporter and id | `:reporter:name`, `:id` | |\n'
+                      '| by reporter and name | `:reporter:name`, `:name` | |\n\n', _formText('risk:threat'))
+
+            # a guid form without strategies
+            self.notin('Deconfliction Strategies', _formText('meta:note'))
+            self.notin('deconfliction', _formText('meta:note'))
 
     async def test_docmodelformsmd_form_properties_table(self):
         async with self.getTestCore() as core:
@@ -918,7 +996,8 @@ class AutodocMdGeneratorsTest(s_t_utils.SynTest):
 
             # a prop with several member types shows each of them
             self.isin(f'| `:key` | [`crypto:key:rsa`]({tfile}#dm-type-crypto-key-rsa) or '
-                      f'[`crypto:key:dsa`]({tfile}#dm-type-crypto-key-dsa) |', text)
+                      f'[`crypto:key:dsa`]({tfile}#dm-type-crypto-key-dsa) or '
+                      f'[`crypto:key:ecdsa`]({tfile}#dm-type-crypto-key-ecdsa) |', text)
 
             # a prop declared with an interface shows the interface
             self.isin(f'| `:issuer` | [`entity:actor`]({tfile}#dm-type-entity-actor) |', text)

@@ -705,7 +705,8 @@ def displayStormColumns(display):
     '''
     Storm table columns for what a form's `display` declares, which is a different shape: the model
     says `{"type": "prop", "opts": {"name": ...}}` and has only the one type, whose `name` may be an
-    embed path. A type the model grows later is skipped rather than refused.
+    embed path, or a `.<virt>` virtual property of the form's own type. A type the model grows later
+    is skipped rather than refused.
     '''
     out = []
     for col in display.get('columns', ()):
@@ -719,6 +720,8 @@ def displayStormColumns(display):
 
         if '::' in name:
             out.append({'type': 'embed', 'embed': name})
+        elif name.startswith('.'):
+            out.append({'type': 'virt', 'virt': name[1:]})
         else:
             out.append({'type': 'prop', 'prop': name})
 

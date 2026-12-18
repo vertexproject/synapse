@@ -65,6 +65,98 @@ def computeTypeHash(ctor, opts):
 
     return sys.intern(s_common.guid((ctor, s_common.flatten(normopts))))
 
+def mergeIfaces(oldifaces, newifaces):
+    '''
+    Merge the (name, info) interfaces a type declares into those of the type it extends.
+
+    Args:
+        oldifaces (list): The (name, info) interfaces of the extended type.
+        newifaces (list): The (name, info) interfaces of the new type.
+
+    Returns:
+        tuple: The merged (name, info) interfaces.
+    '''
+    ifaces = {}
+    for iname, ifinfo in oldifaces:
+        ifaces[iname] = ifinfo
+
+    for iname, newinfo in newifaces:
+        if (oldinfo := ifaces.get(iname)) is not None:
+            temp = {}
+            temp |= oldinfo.get('template', {})
+            temp |= newinfo.get('template', {})
+
+            ifaces[iname] = oldinfo | newinfo
+            if temp:
+                ifaces[iname]['template'] = temp
+
+        else:
+            ifaces[iname] = newinfo
+
+    return tuple(ifaces.items())
+
+def _isStrList(valu):
+    return isinstance(valu, (list, tuple)) and all(isinstance(v, str) for v in valu)
+
+def _reqValidDeconflict(name, valu):
+    '''
+    Normalize a guid deconfliction strategy list.
+
+    Args:
+        name (str): The name of the type or interface declaring the strategies.
+        valu (list): A list of {'name': <str>, 'props': [...], 'unsets': [...]} dicts in precedence order.
+
+    Returns:
+        tuple: A tuple of {'name': <str>, 'props': (...), 'unsets': (...)} dicts.
+
+    Raises:
+        s_exc.BadTypeDef: If the strategy list is malformed.
+    '''
+    if not isinstance(valu, (list, tuple)):
+        mesg = f'The deconflict option for {name} must be a list of strategy dictionaries.'
+        raise s_exc.BadTypeDef(mesg=mesg, name=name)
+
+    strats = []
+    snames = set()
+    for strat in valu:
+
+        if not isinstance(strat, dict):
+            mesg = f'Each deconflict strategy for {name} must be a dictionary.'
+            raise s_exc.BadTypeDef(mesg=mesg, name=name)
+
+        if (badkeys := set(strat.keys()) - {'name', 'props', 'unsets'}):
+            mesg = f'Invalid deconflict strategy keys for {name}: {", ".join(sorted(badkeys))}.'
+            raise s_exc.BadTypeDef(mesg=mesg, name=name)
+
+        sname = strat.get('name')
+        if not isinstance(sname, str) or not sname:
+            mesg = f'Each deconflict strategy for {name} must have a non-empty display name string in name.'
+            raise s_exc.BadTypeDef(mesg=mesg, name=name)
+
+        if sname in snames:
+            mesg = f'Duplicate deconflict strategy name for {name}: {sname}.'
+            raise s_exc.BadTypeDef(mesg=mesg, name=name)
+
+        snames.add(sname)
+
+        props = strat.get('props')
+        if not props or not _isStrList(props):
+            mesg = f'Each deconflict strategy for {name} must have a non-empty list of property names in props.'
+            raise s_exc.BadTypeDef(mesg=mesg, name=name)
+
+        unsets = strat.get('unsets', ())
+        if not _isStrList(unsets):
+            mesg = f'The deconflict strategy unsets for {name} must be a list of property names.'
+            raise s_exc.BadTypeDef(mesg=mesg, name=name)
+
+        if (both := set(props) & set(unsets)):
+            mesg = f'Deconflict strategy {sname} for {name} lists properties in both props and unsets: {", ".join(sorted(both))}.'
+            raise s_exc.BadTypeDef(mesg=mesg, name=name)
+
+        strats.append({'name': sname, 'props': tuple(props), 'unsets': tuple(unsets)})
+
+    return tuple(strats)
+
 class Type:
 
     _opt_defs = ()
@@ -700,24 +792,8 @@ class Type:
 
         tifo.update(info)
 
-        ifaces = {}
-        for iname, ifinfo in self.info.get('interfaces', ()):
-            ifaces[iname] = ifinfo
-
-        for iname, newinfo in info.get('interfaces', ()):
-            if (oldinfo := ifaces.get(iname)) is not None:
-                temp = {}
-                temp |= oldinfo.get('template', {})
-                temp |= newinfo.get('template', {})
-
-                ifaces[iname] = oldinfo | newinfo
-                if temp:
-                    ifaces[iname]['template'] = temp
-            else:
-                ifaces[iname] = newinfo
-
-        if ifaces:
-            tifo['interfaces'] = tuple(ifaces.items())
+        if (ifaces := mergeIfaces(self.info.get('interfaces', ()), info.get('interfaces', ()))):
+            tifo['interfaces'] = ifaces
 
         bases = self.info.get('bases') + (self.name,)
         tifo['bases'] = bases
@@ -871,6 +947,10 @@ class Array(Type):
 
         for oper in ('=', '<', '>', '<=', '>='):
             self.virtlifts['size'][oper] = self._storLiftSize
+
+        self.virtindx |= {
+            'size': s_layer.INDX_PROP,
+        }
 
         # Range comparisons on the whole array value don't make sense (the
         # storage layer's range lifter assumes scalar-orderable bounds and
@@ -1221,7 +1301,16 @@ class Guid(Type):
 
     stortype = s_layer.STOR_TYPE_GUID
 
+    _opt_defs = (
+        ('deconflict', None),  # type: ignore
+    )
+
     def postTypeInit(self):
+
+        # None defers to interface strategies, while an empty list opts out of them
+        if (deconf := self.opts['deconflict']) is not None:
+            self.opts['deconflict'] = _reqValidDeconflict(self.name, deconf)
+
         self.setNormFunc(str, self._normPyStr)
         self.setNormFunc(dict, self._normPyDict)
         self.setNormFunc(list, self._normPyList)
@@ -1532,12 +1621,6 @@ class Guid(Type):
                 else:
                     return guid, True
 
-        # TODO there is an opportunity here to populate
-        # a look-aside for the alternative iden to speed
-        # up future deconfliction and potentially pop them
-        # if we lookup a node and it no longer passes the
-        # filter...
-
         # no exact match. lift starting with the lowest count. plain prop counts are
         # cheap, so their lowest bounds the virt counts, which may walk many keys. an
         # unindexed virt (precision) needs its base value, so it is never the only check.
@@ -1615,7 +1698,6 @@ class Hex(Type):
         self._zeropad = self.opts.get('zeropad')
 
         # This is for backward compat with v2.142.x where zeropad was a bool
-        # TODO: Remove this compat check in 3xx
         if isinstance(self._zeropad, bool):
             if self._zeropad:
                 self._zeropad = self._size

@@ -36,7 +36,6 @@ class Phone(s_types.Str):
         cc = info.get('cc')
         if cc is not None:
             subs['loc'] = (self.loctype.typehash, cc, {})
-        # TODO prefix based validation?
         return digs, {'subs': subs}
 
     async def _normPyInt(self, valu, opts):
@@ -270,7 +269,6 @@ modeldefs = (
                 ),
                 'doc': 'A mobile cell site which a phone may connect to.'}),
 
-            # TODO - eventually break out ISO-3 country code into a sub
             # https://en.wikipedia.org/wiki/TADIG_code
             ('tel:mob:tadig', ('base:id', {'regex': '^[A-Z0-9]{5}$'}), {
                 'interfaces': (

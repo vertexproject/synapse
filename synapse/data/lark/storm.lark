@@ -553,7 +553,6 @@ filtoper: (EXPRPLUS | EXPRMINUS) _cond
     | _EDGEN1INIT _condexpr ")" -> filtopernot
 
 // Condition used for filters
-// TODO:  unify cond and dollarexpr
 _cond: notcond | "(" _condexpr ")"
     | hasrelpropcond | relpropcond
     | hasvirtpropcond | virtpropcond

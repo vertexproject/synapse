@@ -3692,6 +3692,14 @@ This type implements the following interfaces:
 - `('doc:document', {})`
 - `('doc:published', {})`
 
+Guid deconfliction strategies, in precedence order:
+
+| name | props | unsets |
+|---|---|---|
+| by publisher and id | `:publisher:name`, `:id` | |
+| by publisher and url | `:publisher:name`, `:url` | |
+
+
 <a id="dm-type-doc-contract"></a>
 
 ### doc:contract
@@ -4337,6 +4345,15 @@ This type implements the following interfaces:
 - `('entity:contactable', {})`
 - `('meta:observable', {})`
 
+Guid deconfliction strategies, in precedence order:
+
+| name | props | unsets |
+|---|---|---|
+| by type and id | `:type`, `:id` | |
+| by type and name | `:type`, `:name` | |
+| by type and email | `:type`, `:email` | |
+
+
 <a id="dm-type-entity-history"></a>
 
 ### entity:history
@@ -4514,6 +4531,13 @@ The `entity:motive` type is derived from the base type: [`guid`](#dm-type-guid).
 This type implements the following interfaces:
 
 - `('entity:activity', {})`
+
+Guid deconfliction strategies, in precedence order:
+
+| name | props | unsets |
+|---|---|---|
+| by actor and goal | `:actor`, `:goal` | |
+
 
 <a id="dm-type-entity-campaign-type-taxonomy"></a>
 
@@ -5834,6 +5858,14 @@ This type implements the following interfaces:
 
 - `('risk:targetable', {})`
 
+Guid deconfliction strategies, in precedence order:
+
+| name | props | unsets |
+|---|---|---|
+| by code | `:code` | |
+| by name | `:name` | |
+
+
 <a id="dm-type-pol-country-code"></a>
 
 ### pol:country:code
@@ -6339,6 +6371,14 @@ This type implements the following interfaces:
 
 - `('geo:locatable', {'prefix': ''})`
 - `('risk:targetable', {})`
+
+Guid deconfliction strategies, in precedence order:
+
+| name | props | unsets |
+|---|---|---|
+| by name and id | `:name`, `:id` | |
+| by name | `:name` | |
+
 
 <a id="dm-type-geo-place-type-taxonomy"></a>
 
@@ -8974,6 +9014,16 @@ This type implements the following interfaces:
 - `('meta:observable', {})`
 - `('risk:exploitable', {})`
 
+Guid deconfliction strategies, in precedence order:
+
+| name | props | unsets |
+|---|---|---|
+| by reporter, id, and version | `:reporter:name`, `:id`, `:version` | |
+| by reporter, name, and version | `:reporter:name`, `:name`, `:version` | |
+| by reporter and id | `:reporter:name`, `:id` | `:version` |
+| by reporter and name | `:reporter:name`, `:name` | `:version` |
+
+
 <a id="dm-type-it-softwarename"></a>
 
 ### it:softwarename
@@ -9042,6 +9092,16 @@ This type implements the following interfaces:
 - `('meta:observable', {})`
 - `('biz:manufactured', {})`
 - `('risk:exploitable', {})`
+
+Guid deconfliction strategies, in precedence order:
+
+| name | props | unsets |
+|---|---|---|
+| by reporter, id, and version | `:reporter:name`, `:id`, `:version` | |
+| by reporter, name, and version | `:reporter:name`, `:name`, `:version` | |
+| by reporter and id | `:reporter:name`, `:id` | `:version` |
+| by reporter and name | `:reporter:name`, `:name` | `:version` |
+
 
 <a id="dm-type-it-host-component"></a>
 
@@ -10277,6 +10337,13 @@ This type implements the following interfaces:
 - `('risk:targetable', {})`
 - `('entity:contactable', {})`
 
+Guid deconfliction strategies, in precedence order:
+
+| name | props | unsets |
+|---|---|---|
+| by name | `:name` | |
+
+
 <a id="dm-type-ou-team"></a>
 
 ### ou:team
@@ -10977,6 +11044,13 @@ This type implements the following interfaces:
 
 - `('meta:task', {})`
 
+Guid deconfliction strategies, in precedence order:
+
+| name | props | unsets |
+|---|---|---|
+| by node and to | `:node`, `:to` | |
+
+
 <a id="dm-type-risk-threat"></a>
 
 ### risk:threat
@@ -11039,6 +11113,14 @@ The `risk:alert` type is derived from the base type: [`guid`](#dm-type-guid).
 This type implements the following interfaces:
 
 - `('meta:task', {})`
+
+Guid deconfliction strategies, in precedence order:
+
+| name | props | unsets |
+|---|---|---|
+| by created, id, and platform | `:created`, `:id`, `:platform` | |
+| by created and id | `:created`, `:id` | |
+
 
 <a id="dm-type-risk-compromise"></a>
 
@@ -13144,6 +13226,14 @@ This interface defines the following properties:
 - `:reporter:updated` ([`time`](#dm-type-time)) - The time when the item was last updated.
 - `:reporter:url` ([`inet:url`](#dm-type-inet-url)) - The URL for the item provided by the reporter.
 - `:resolved` ([`meta:reported`](#dm-type-meta-reported)) - The authoritative item which this reporting is about.
+
+Guid deconfliction strategies, in precedence order:
+
+| name | props | unsets |
+|---|---|---|
+| by reporter and id | `:reporter:name`, `:id` | |
+| by reporter and name | `:reporter:name`, `:name` | |
+
 
 <a id="dm-type-meta-revocable"></a>
 

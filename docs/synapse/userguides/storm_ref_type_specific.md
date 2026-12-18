@@ -708,6 +708,50 @@ Each name in `$unsets` must be a valid property on the form. Specifying a proper
 ```
 
 
+<a id="guid-deconflict-option"></a>
+
+### Form Deconfliction Strategies
+
+A guid form may declare how its nodes deconflict using the `deconflict` type option. The option is a list of strategies in precedence order. Each strategy is a dictionary with a `name` to display it by, such as `by name`, a `props` list of property names to deconflict on, and an optional `unsets` list of property names which must not be set, the same as the [`$unsets`](storm_ref_type_specific.md#guid-dictionary-special-keys) key. Every property a strategy names must be a property of the form.
+
+Deconflict strategies are model declarations for clients, such as Optic, which construct guid dictionaries for a form. They do not change how a guid dictionary deconflicts: adding a node with a guid dictionary matches only the keys it is given.
+
+```python
+('guid', {'deconflict': (
+    {'name': 'by reporter and id', 'props': ('reporter:name', 'id')},
+    {'name': 'by reporter and name', 'props': ('reporter:name', 'name')},
+)})
+```
+
+A strategy applies to a node only when the node has every property in `props` set and none of the properties in `unsets`. Its matching dictionary includes `unsets` as the `$unsets` key, so it also only matches existing nodes which lack those properties.
+
+Use `unsets` to make strategies mutually exclusive: a strategy's matching dictionary does not match nodes which have a property in its `unsets` set, even when they share every property in its `props`. For example, `it:software` keys on `:version` when it is set, and lists it in `unsets` when it is not, so a software family without a version does not match a versioned node of the same name:
+
+```python
+('guid', {'deconflict': (
+    {'name': 'by reporter, id, and version', 'props': ('reporter:name', 'id', 'version')},
+    {'name': 'by reporter, name, and version', 'props': ('reporter:name', 'name', 'version')},
+    {'name': 'by reporter and id', 'props': ('reporter:name', 'id'), 'unsets': ('version',)},
+    {'name': 'by reporter and name', 'props': ('reporter:name', 'name'), 'unsets': ('version',)},
+)})
+```
+
+An interface may also declare `deconflict`. A guid form which does not set the type option uses the strategies of the first interface which declares them, checking each interface's own interfaces before the next one, and a value set on the form itself overrides any interface. Set the option to an empty list to opt a form out of the strategies of its interfaces. Deconflict strategies are not supported on interfaces which a form adds with a prefix. A form's effective strategies are included as `deconflict` in its entry in the model dictionary returned by `getModelDict()`.
+
+The data model declares the following strategies:
+
+- Forms which implement the `meta:reported` interface, other than `it:software` and `it:hardware`, deconflict `by reporter and id` on `:reporter:name` and `:id`, then `by reporter and name` on `:reporter:name` and `:name`.
+- `it:software` and `it:hardware` deconflict `by reporter, id, and version` on `:reporter:name`, `:id`, and `:version`, then `by reporter, name, and version` on `:reporter:name`, `:name`, and `:version`, then `by reporter and id` and `by reporter and name` as above, with `:version` in `unsets`.
+- `doc:report` deconflicts `by publisher and id` on `:publisher:name` and `:id`, then `by publisher and url` on `:publisher:name` and `:url`.
+- `entity:contact` deconflicts `by type and id` on `:type` and `:id`, then `by type and name` on `:type` and `:name`, then `by type and email` on `:type` and `:email`.
+- `entity:motive` deconflicts `by actor and goal` on `:actor` and `:goal`.
+- `geo:place` deconflicts `by name and id` on `:name` and `:id`, then `by name` on `:name`.
+- `ou:org` deconflicts `by name` on `:name`.
+- `pol:country` deconflicts `by code` on `:code`, then `by name` on `:name`.
+- `risk:alert` deconflicts `by created, id, and platform` on `:created`, `:id`, and `:platform`, then `by created and id` on `:created` and `:id`.
+- `risk:vulnerable` deconflicts `by node and to` on `:node` and `:to`.
+
+
 <a id="guid-predictable"></a>
 
 #### Predictable Guids

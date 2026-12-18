@@ -18,7 +18,7 @@ class SynUser(s_types.Guid):
             if user is not None:
                 return user.iden, {}
 
-            user = core.auth._getUserByName(text)
+            user = await core.auth.getUserByName(text)
             if user is not None:
                 return user.iden, {}
 
@@ -54,7 +54,7 @@ class SynRole(s_types.Guid):
             if role is not None:
                 return role.iden, {}
 
-            role = core.auth._getRoleByName(text)
+            role = await core.auth.getRoleByName(text)
             if role is not None:
                 return role.iden, {}
 

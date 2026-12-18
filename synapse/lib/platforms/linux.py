@@ -152,7 +152,6 @@ def getMaxLockedMemory():
     '''
     Returns the maximum amount of memory this process can lock
     '''
-    # TODO: consider CAP_IPC_LOCK capability
     _, hard = resource.getrlimit(resource.RLIMIT_MEMLOCK)
     if hard == resource.RLIM_INFINITY:
         return 2**64 - 1

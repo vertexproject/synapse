@@ -562,7 +562,7 @@ one-time use URL: ssl://aha.<yournetwork>:27272/<guid>?certhash=<sha256>
 ```
 
 > [!NOTE]
-> The enrollment URL may only be used once. It should be given to the user using a secure messaging system to prevent an attacker from using it before the user.
+> The enrollment URL may only be used once. It should be given to the user using a secure messaging system to prevent an attacker from using it before the user. An unused provisioning or enrollment URL expires 24 hours after it is created; set the AHA `provision:ttl` configuration option to change that duration in seconds.
 
 Once the one-time enrollment URL has been passed along to the user, the **user must run an enrollment command** to configure their environment to use the AHA server and generate a user certificate from the host they will be using to run the Storm CLI:
 
@@ -677,6 +677,44 @@ ERROR: Cannot change password due to the following policy violations:
   - Password must contain at least 2 digit characters, 0 found.
 complete. 0 nodes in 0.146 sec (0/sec).
 ```
+
+<a id="devops-task-aha-revoke"></a>
+
+
+### AHA Certificate Revocation
+
+If a TLS certificate issued by AHA is compromised or no longer trusted, an AHA admin may revoke it. Services registered with AHA refuse Telepath links which use a revoked certificate, and close any existing incoming or outgoing links which use it. A client whose link is closed is refused when it reconnects. Each service checks its own stored revocations when a link is made.
+
+A service checks the client certificates presented to it, and the server certificates presented to it when it connects to:
+
+- AHA, including the AHA lookups for `aha://` URLs.
+- Its leader when it is a mirror, and the services it connects to during a promotion, handoff, or demotion.
+- The Axon, JsonStor, or Cortex it uses.
+- The Storm services, layer push or pull URLs, `$lib.telepath.open()` URLs, and cron job affinity services of a Cortex.
+- The services which AHA connects to, and the AHA it follows or registers with.
+
+A certificate is identified by the lowercase hex SHA256 hash of its DER bytes. This is the `openssl` SHA256 fingerprint with the colons removed and lowercased:
+
+```text
+openssl x509 -in visi@<yournetwork>.crt -noout -fingerprint -sha256 | cut -d= -f2 | tr -d : | tr A-F a-f
+```
+
+A certificate may be revoked using the [aha.revoke](userguides/syn_tools_aha_revoke.md#syn-tools-aha_revoke) tool from **within the AHA container**, either by its hash or by giving `--cert` the path to a PEM or DER certificate file to compute the hash from. The `--reason` option records why it was revoked, in at most 1024 characters, and `--list` prints the revoked certificates:
+
+```text
+python -m synapse.tools.aha.revoke --reason "key compromise" <sha256>
+python -m synapse.tools.aha.revoke --cert /path/to/visi@<yournetwork>.crt
+python -m synapse.tools.aha.revoke --list
+```
+
+A certificate may also be revoked using the AHA `revokeAhaCert()` Telepath API, or the [/api/v3/aha/certs/revoke](httpapi.md#apiv3ahacertsrevoke) HTTP API. The revoked certificates may be listed using the [/api/v3/aha/certs/revoked](httpapi.md#apiv3ahacertsrevoked) HTTP API, or on any service using the `getRevokedCerts()` Telepath API. All of these APIs require an admin user.
+
+AHA records each revocation in its Nexus log, so it is replicated to AHA mirrors, and sends it to every service registered with AHA. Each service persists the revocations it receives, so they still apply when AHA is unreachable, and a service which was offline receives any revocations it missed when it reconnects to AHA.
+
+AHA chains the revocation messages it sends by hash, and each service stores the messages it has received. When a service reconnects, it gives AHA the hash of the last message it received and AHA sends the messages after it. If AHA was restored from an older backup and does not have that message, the service steps back through its stored messages until it finds one which AHA has, and receives the revocations AHA made after it. An AHA mirror which does not have the message first catches up with its leader, so the service only steps back when the leader does not have it. Revocations which the restored AHA does not have remain in effect on the services which received them, but are not sent to other services, so the service logs a warning for each one and they should be revoked again on AHA.
+
+> [!WARNING]
+> Revocation is permanent. A revoked certificate cannot be restored, so a replacement certificate must be provisioned for the user or service.
 
 ### Deployment Options
 

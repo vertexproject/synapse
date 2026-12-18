@@ -331,6 +331,20 @@ inet:flow:client.port
 inet:flow:client.port
 ```
 
+Lift the email messages (`inet:email:message` nodes) that have attachments, ordered by how many (`.size`):
+
+```mdstorm --hide
+$file1={ [ file:bytes=( { "sha256": "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb" } ) ] } $file2={ [ file:bytes=( { "sha256": "3e23e8160039594a33894f6564e1b1348bbd7a0088d42c4acb73eeaed59c009d" } ) ] } $attach1={ [ file:attachment=( { "file": $file1, "path": "quarterly_report.xlsx" } ) ] } $attach2={ [ file:attachment=( { "file": $file2, "path": "meeting_notes.docx" } ) ] } $mesg1={ [ inet:email:message=( { "date": "2026/03/02", "from": "ozzie@gmail.com", "to": "ron_the_cat@proton.me", "subject": "Notes from today" } ) :attachments=( $attach2, ) ] } [ inet:email:message=( { "date": "2026/03/03", "from": "ozzie@gmail.com", "to": "ron_the_cat@proton.me", "subject": "Report and notes" } ) :attachments=( $attach1, $attach2 ) ]
+```
+
+```storm
+inet:email:message:attachments.size
+```
+
+```mdstorm
+inet:email:message:attachments.size
+```
+
 <a id="lift-prop-meta"></a>
 
 ### Lift by Meta Property

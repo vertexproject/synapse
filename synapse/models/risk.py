@@ -25,7 +25,6 @@ class CvssV3(s_types.Str):
 modeldefs = (
     {
         'types': (
-            # TODO: implement type specific cmprs and virts for CVSS types
             ('it:sec:cvss:v2', (None, {'ctor': 'synapse.models.risk.CvssV2'}), {
                 'ex': '(AV:L/AC:L/Au:M/C:P/I:C/A:N)',
                 'doc': 'A CVSS v2 vector string.'}),
@@ -128,11 +127,26 @@ modeldefs = (
                 'props': (),
                 'doc': 'A hierarchical taxonomy of vulnerability types.'}),
 
-            ('risk:vulnerable', ('guid', {}), {
+            ('risk:vulnerable', ('guid', {
+                    'deconflict': (
+                        {'name': 'by node and to', 'props': ('node', 'to')},
+                    ),
+                }), {
                 'template': {'title': 'mitigation task'},
                 'interfaces': (
                     ('meta:task', {}),
                 ),
+                'display': {
+                    'columns': (
+                        {'type': 'prop', 'opts': {'name': 'created'}},
+                        {'type': 'prop', 'opts': {'name': 'node.type'}},
+                        {'type': 'prop', 'opts': {'name': 'node::name'}},
+                        {'type': 'prop', 'opts': {'name': 'to.type'}},
+                        {'type': 'prop', 'opts': {'name': 'to::id'}},
+                        {'type': 'prop', 'opts': {'name': 'period.min'}},
+                        {'type': 'prop', 'opts': {'name': 'period.max'}},
+                    ),
+                },
                 'props': (
 
                     ('to', ('risk:mitigatable', {}), {
@@ -217,7 +231,8 @@ modeldefs = (
                 ),
                 'display': {
                     'columns': (
-                        {'type': 'prop', 'opts': {'name': 'period'}},
+                        {'type': 'prop', 'opts': {'name': 'period.began'}},
+                        {'type': 'prop', 'opts': {'name': 'period.ended'}},
                         {'type': 'prop', 'opts': {'name': 'name'}},
                         {'type': 'prop', 'opts': {'name': 'actor:name'}},
                         {'type': 'prop', 'opts': {'name': 'victim:name'}},
@@ -255,7 +270,12 @@ modeldefs = (
                 'props': (),
                 'doc': 'A hierarchical taxonomy of alert types.'}),
 
-            ('risk:alert', ('guid', {}), {
+            ('risk:alert', ('guid', {
+                    'deconflict': (
+                        {'name': 'by created, id, and platform', 'props': ('created', 'id', 'platform')},
+                        {'name': 'by created and id', 'props': ('created', 'id')},
+                    ),
+                }), {
                 'template': {'title': 'alert'},
                 'interfaces': (
                     ('meta:task', {}),
@@ -309,7 +329,8 @@ modeldefs = (
                 ),
                 'display': {
                     'columns': (
-                        {'type': 'prop', 'opts': {'name': 'period'}},
+                        {'type': 'prop', 'opts': {'name': 'period.began'}},
+                        {'type': 'prop', 'opts': {'name': 'period.ended'}},
                         {'type': 'prop', 'opts': {'name': 'name'}},
                         {'type': 'prop', 'opts': {'name': 'actor:name'}},
                         {'type': 'prop', 'opts': {'name': 'victim:name'}},
@@ -449,7 +470,8 @@ modeldefs = (
                 ),
                 'display': {
                     'columns': (
-                        {'type': 'prop', 'opts': {'name': 'period'}},
+                        {'type': 'prop', 'opts': {'name': 'period.began'}},
+                        {'type': 'prop', 'opts': {'name': 'period.ended'}},
                         {'type': 'prop', 'opts': {'name': 'name'}},
                         {'type': 'prop', 'opts': {'name': 'actor:name'}},
                         {'type': 'prop', 'opts': {'name': 'victim:name'}},
@@ -665,7 +687,6 @@ modeldefs = (
             (('meta:observable', 'resembles', 'meta:observable'), {
                 'doc': 'The source node resembles the target node.'}),
 
-            # TODO we will need more of these...
             (('inet:proto:link', 'shows', 'risk:vulnerable'), {
                 'doc': 'The network activity shows that the vulnerability was present.'}),
 

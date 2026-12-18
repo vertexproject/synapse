@@ -179,6 +179,26 @@ Connection information:
                 with self.raises(s_exc.NoSuchName):
                     await core00.callStorm('$lib.aha.del(axon...)')
 
+                # a service which took the term but failed to boot before registering
+                # leaves a term with no service entry, which deleting its name clears
+                tj0 = await aha.regLeadTerm('jsonstor', '00.jsonstor.synapse', 5)
+                self.eq('00.jsonstor.synapse', tj0['name'])
+                self.none(await aha.getAhaSvc('00.jsonstor...'))
+
+                self.none(await core00.callStorm('return($lib.aha.del(00.jsonstor...))'))
+                self.none(await aha.getLeadTerm('jsonstor'))
+
+                # with nothing left to delete the name is unknown
+                with self.raises(s_exc.NoSuchName) as cm:
+                    await core00.callStorm('$lib.aha.del(00.jsonstor...)')
+
+                self.eq("No AHA service for svcname='00.jsonstor...'", cm.exception.get('mesg'))
+
+                # so the next service of that type takes leadership
+                tj1 = await aha.regLeadTerm('jsonstor', '01.jsonstor.synapse', 7)
+                self.eq('01.jsonstor.synapse', tj1['name'])
+                self.eq(7, tj1['nexsoffs'])
+
     async def test_stormlib_aha_mirror(self):
 
         async with self.getTestAha() as aha:

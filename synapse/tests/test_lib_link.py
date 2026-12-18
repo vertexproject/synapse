@@ -67,6 +67,7 @@ class LinkTest(s_test.SynTest):
         host, port = serv.sockets[0].getsockname()
 
         link = await s_link.connect(host, port)
+        self.none(link.peerhash)
         info = link.getAddrInfo()
         self.eq(info.get('family'), 'tcp')
         self.eq(info.get('ipver'), 'ipv4')
@@ -111,9 +112,13 @@ class LinkTest(s_test.SynTest):
                 hostname = socket.gethostname()
                 certdir.genHostCert(hostname, signas='ca')
 
+                peerhashes = []
+
                 # stream data at the client so that it is guaranteed to have
                 # inbound data in flight when it tears the link down.
                 async def onlink(link):
+                    # the client presents no certificate
+                    peerhashes.append(link.peerhash)
                     byts = b'V' * s_const.mebibyte
                     async with link:
                         try:
@@ -135,6 +140,8 @@ class LinkTest(s_test.SynTest):
                     # abort() assertion below is not vacuous.
                     link = await s_link.connect(hostname, port=port, ssl=sslctx)
                     self.len(1024, await link.recv(1024))
+                    self.eq(certdir.getHostCertHash(hostname), link.peerhash)
+                    self.eq([None], peerhashes)
 
                     await asyncio.sleep(0.5)
 

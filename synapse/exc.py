@@ -140,6 +140,10 @@ class BadArg(SynErr):
 
 class BadState(SynErr): pass
 
+class BadDuraHash(SynErr):
+    '''The durable message hash is not known to the service.'''
+    pass
+
 class LeaderSchism(SynErr):
     '''A service has diverged from the current leadership term history and must be restored from a backup.'''
     pass

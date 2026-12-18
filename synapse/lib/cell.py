@@ -19,6 +19,7 @@ import tempfile
 import functools
 import itertools
 import contextlib
+import collections
 import multiprocessing
 
 import aiohttp
@@ -420,6 +421,21 @@ class CellApi(s_base.Base):
     @nopoolapi
     async def getCellInfo(self):
         return await self.cell.getCellInfo()
+
+    @adminapi()
+    async def getRevokedCert(self, certhash):
+        '''
+        Return the revoked certificate record for a certificate SHA256 hash or None.
+        '''
+        return self.cell.getRevokedCert(certhash)
+
+    @adminapi()
+    async def getRevokedCerts(self):
+        '''
+        Yield the revoked certificate records known to the service.
+        '''
+        async for info in self.cell.getRevokedCerts():
+            yield info
 
     @adminapi()
     async def getSystemInfo(self):
@@ -1033,6 +1049,7 @@ class Cell(s_nexus.Pusher, s_telepath.Aware):
         self._localsockbound = False
         self.https_listeners = []
         self.ahaclient = None
+        self.certlinks = collections.defaultdict(set)  # peer certhash -> links validated by reqValidCert()
         self.aharegbump = asyncio.Event()  # wake the AHA reg loop to re-register in place
         self.leadfollow = None  # name of the leader a dynamic follower is tracking
         self._checkspace = s_coro.Event()
@@ -1175,6 +1192,12 @@ class Cell(s_nexus.Pusher, s_telepath.Aware):
 
         # for runtime cell configuration values
         self.slab.initdb('cell:conf')
+
+        # revoked TLS certificates: certhash -> record
+        self.slab.initdb('cell:certs:revoked')
+
+        # durable AHA topology messages handled, in order: indx -> (name, info)
+        self.slab.initdb('cell:aha:durable')
 
         self._sslctx_cache = s_cache.FixedCache(self._makeCachedSslCtx, size=SSLCTX_CACHE_SIZE)
         self._useragent = self.getDefaultUserAgent()
@@ -1638,6 +1661,111 @@ class Cell(s_nexus.Pusher, s_telepath.Aware):
     async def _setCellVers(self, name, vers):
         self.cellvers.set(name, vers)
 
+    async def _addRevokedCert(self, info):
+        '''
+        Store a revoked certificate record. Returns False if the certhash is already revoked.
+        '''
+        certhash = info['certhash']
+        if self.isCertRevoked(certhash):
+            return False
+
+        await self.slab.put(certhash.encode(), s_msgpack.en(info), db='cell:certs:revoked')
+        return True
+
+    def isCertRevoked(self, certhash):
+        '''
+        Return True if the certificate SHA256 hash has been revoked.
+        '''
+        return self.slab.has(certhash.encode(), db='cell:certs:revoked')
+
+    async def reqValidCert(self, certhash, certinfo=None, link=None):
+        '''
+        Validate a TLS peer certificate presented on a link made to or from the service.
+
+        Args:
+            certhash (str): The lowercase hex SHA256 of the certificate DER bytes.
+            certinfo (dict): The peer certificate info from ssl getpeercert(), if available.
+            link (s_link.Link): The link presenting the certificate. An accepted link is closed if the
+                                certificate is revoked later.
+
+        Raises:
+            s_exc.LinkBadCert: If the certificate must be refused.
+        '''
+        if self.isCertRevoked(certhash):
+            mesg = f'Certificate has been revoked certhash={certhash}.'
+            raise s_exc.LinkBadCert(mesg=mesg, certhash=certhash)
+
+        if link is not None:
+            self._addCertLink(certhash, link)
+
+    def _addCertLink(self, certhash, link):
+
+        self.certlinks[certhash].add(link)
+
+        def fini():
+            links = self.certlinks.get(certhash)
+            if links is None:
+                return
+
+            links.discard(link)
+            if not links:
+                self.certlinks.pop(certhash, None)
+
+        link.onfini(fini)
+
+    def getRevokedCert(self, certhash):
+        '''
+        Return the revoked certificate record for a certificate SHA256 hash or None.
+        '''
+        byts = self.slab.get(certhash.encode(), db='cell:certs:revoked')
+        if byts is None:
+            return None
+
+        return s_msgpack.un(byts)
+
+    async def getRevokedCerts(self):
+        '''
+        Yield the revoked certificate records.
+        '''
+        for _, byts in self.slab.scanByFull(db='cell:certs:revoked'):
+            yield s_msgpack.un(byts)
+            await asyncio.sleep(0)
+
+    def _getAhaDuraHash(self):
+        '''
+        Return the durahash of the last durable AHA topology message handled or None.
+        '''
+        last = self.slab.last(db='cell:aha:durable')
+        if last is None:
+            return None
+
+        return s_msgpack.un(last[1])[1]['durahash']
+
+    async def _addAhaDurable(self, mesg):
+        indx = 0
+
+        lkey = self.slab.lastkey(db='cell:aha:durable')
+        if lkey is not None:
+            indx = s_common.int64un(lkey) + 1
+
+        await self.slab.put(s_common.int64en(indx), s_msgpack.en(mesg), db='cell:aha:durable')
+
+    async def _popAhaDurable(self):
+        # drop the last durable AHA topology message handled because AHA does
+        # not have it. its effects ( e.g. a revocation ) remain applied.
+        last = self.slab.last(db='cell:aha:durable')
+        if last is None:
+            return None
+
+        self.slab.pop(last[0], db='cell:aha:durable')
+
+        name, info = s_msgpack.un(last[1])
+        durahash = info['durahash']
+        logger.warning(f'Dropped durable AHA topology message {name} [{durahash}] which AHA does not have.',
+                       extra=self.getLogExtra(durahash=durahash))
+
+        return self._getAhaDuraHash()
+
     def getMeta(self, name, defv=None):
         '''
         Get a value from the cell metadata store.
@@ -1735,7 +1863,11 @@ class Cell(s_nexus.Pusher, s_telepath.Aware):
                     self.modCellConf({'aha:servers': newurls})
                     self.ahaclient.setBootUrls(newurls)
 
-            self.ahaclient = await s_telepath.AhaClient.anit(ahaurls, onlink=onlink)
+            durahash = self._getAhaDuraHash()
+            self.ahaclient = await s_telepath.AhaClient.anit(ahaurls, onlink=onlink, durahash=durahash,
+                                                             reqvalidcert=self.reqValidCert,
+                                                             ondurable=self._onAhaTopoDurable,
+                                                             popdurable=self._popAhaDurable)
             self.onfini(self.ahaclient)
 
             # follow leadership changes so a dynamic follower re-syncs from the
@@ -1797,7 +1929,7 @@ class Cell(s_nexus.Pusher, s_telepath.Aware):
         # here, in initServiceEarly, before it is updated.
         lastvers = self.slab.getSafeKeyVal('cell:info').get('synapse:version')
         if lastvers is not None and s_version.matches(lastvers, self._reqSynStorVers) is False:
-            mesg = f'The {self.getCellType()} storage directory is from a Synapse {lastvers} release and is not compatible with the allowed versions: {self._reqSynStorVers}'
+            mesg = f'The {self.getCellType()} storage directory is from a Synapse {s_version.parse(lastvers)} release and is not compatible with the allowed versions: {self._reqSynStorVers}'
             raise s_exc.BadStorageVersion(mesg=mesg, valu=lastvers, reqver=self._reqSynStorVers)
 
     async def initCellStorage(self):
@@ -1826,13 +1958,6 @@ class Cell(s_nexus.Pusher, s_telepath.Aware):
         iden = info.get('iden')
         if await self.drive.hasItemInfo(iden): # pragma: no cover
             return await self.drive.getItemPath(iden)
-
-        # TODO: Remove this in synapse-3xx
-        perm = info.pop('perm', None)
-        if perm:
-            perm.setdefault('users', {})
-            perm.setdefault('roles', {})
-            info['permissions'] = perm
 
         return await self.drive.addItemInfo(info, path=path, reldir=reldir)
 
@@ -2182,6 +2307,24 @@ class Cell(s_nexus.Pusher, s_telepath.Aware):
 
         self.schedCoro(follow())
 
+    async def _onAhaTopoDurable(self, mesg):
+        # raising here makes the AHA client re-deliver the message after the
+        # last stored durahash, which only advances once the message is handled.
+        name, info = mesg
+        if name == 'cert:revoke':
+            # store the record as-is so it is identical to the one on AHA
+            await self._addRevokedCert(info['info'])
+            await self._finiRevokedLinks(info['info']['certhash'])
+
+        await self._addAhaDurable(mesg)
+
+    async def _finiRevokedLinks(self, certhash):
+        # incoming and outgoing links whose peer cert was accepted by reqValidCert()
+        for link in list(self.certlinks.pop(certhash, ())):
+            logger.warning(f'Closing a Telepath link using revoked certificate [{certhash}].',
+                           extra=self.getLogExtra(certhash=certhash))
+            await link.fini()
+
     async def _onAhaServers(self, mesg):
         # AHA pushed a refreshed set of servers ( e.g. a new clone joined ).
         # persist it to the aha:servers conf so a later restart boots against
@@ -2460,7 +2603,7 @@ class Cell(s_nexus.Pusher, s_telepath.Aware):
             if consumers is not None:
                 cons_opened = []
                 for turl in consumers:
-                    prox = await s_telepath.openurl(turl)
+                    prox = await s_telepath.openurl(turl, reqvalidcert=self.reqValidCert)
                     base.onfini(prox.fini)
                     cons_opened.append((s_urlhelp.sanitizeUrl(turl), prox))
 
@@ -2561,7 +2704,7 @@ class Cell(s_nexus.Pusher, s_telepath.Aware):
             upstream = self.getParentUrl()
 
             logger.debug(f'PROMOTION: Connecting to {upstream} to request leadership handoff{_dispname}.')
-            async with await s_telepath.openurl(upstream) as lead:
+            async with await s_telepath.openurl(upstream, reqvalidcert=self.reqValidCert) as lead:
                 await lead.handoff(myurl)
                 logger.warning(f'PROMOTION: Completed leadership handoff to {myurl}{_dispname}')
                 return
@@ -2597,7 +2740,7 @@ class Cell(s_nexus.Pusher, s_telepath.Aware):
             raise s_exc.BadState(mesg=mesg, turl=turl, cursvc=_dispname)
 
         logger.warning(f'HANDOFF: Performing leadership handoff to {s_urlhelp.sanitizeUrl(turl)}{_dispname}.')
-        async with await s_telepath.openurl(turl) as cell:
+        async with await s_telepath.openurl(turl, reqvalidcert=self.reqValidCert) as cell:
 
             logger.debug(f'HANDOFF: Connected to {s_urlhelp.sanitizeUrl(turl)}{_dispname}.')
 
@@ -2688,7 +2831,8 @@ class Cell(s_nexus.Pusher, s_telepath.Aware):
                     name = svcentry.get('name')
 
                     try:
-                        svcproxy = await base.enter_context(await s_telepath.openurl(f'aha://{name}'))
+                        svcproxy = await s_telepath.openurl(f'aha://{name}', reqvalidcert=self.reqValidCert)
+                        svcproxy = await base.enter_context(svcproxy)
 
                         svcindx = await svcproxy.getNexsIndx()
                         cands.append((svcindx, svcproxy))
@@ -3708,7 +3852,6 @@ class Cell(s_nexus.Pusher, s_telepath.Aware):
 
     async def genHttpSess(self, iden):
 
-        # TODO age out http sessions
         sess = self.sessions.get(iden)
         if sess is not None:
             return sess
@@ -3974,7 +4117,7 @@ class Cell(s_nexus.Pusher, s_telepath.Aware):
 
         ahainfo = {'name': self.ahasvcname}
 
-        self.dmon = await s_daemon.Daemon.anit(ahainfo=ahainfo)
+        self.dmon = await s_daemon.Daemon.anit(ahainfo=ahainfo, reqvalidcert=self.reqValidCert)
         self.dmon.share('*', self)
 
     async def _initSlabFile(self, path, readonly=False, ephemeral=False, commitpulse=False, **opts):

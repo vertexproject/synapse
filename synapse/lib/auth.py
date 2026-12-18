@@ -393,19 +393,6 @@ class Auth(s_nexus.Pusher):
     def _getRoleIden(self, name):
         return self.roleidenbyname.get(name)
 
-    # TODO convert getUserByName() and getRoleByName()
-    # back from async? These were plumbed to avoid infecting
-    # type norm/repr functions with async...
-    def _getRoleByName(self, name):
-        roleiden = self.roleidenbynamecache.get(name)
-        if roleiden is not None:
-            return self.role(roleiden)
-
-    def _getUserByName(self, name):
-        useriden = self.useridenbynamecache.get(name)
-        if useriden is not None:
-            return self.user(useriden)
-
     @s_nexus.Pusher.onPushAuto('user:profile:set')
     async def setUserProfileValu(self, iden, name, valu):
         user = await self.reqUser(iden)
@@ -903,7 +890,7 @@ class Auth(s_nexus.Pusher):
         udef = user.pack()
         self.userbyidencache.pop(user.iden)
         self.useridenbynamecache.pop(user.name)
-        self._liveusers.pop(user.iden, None)
+        self._orphanUser(user)
 
         email = user.info.get('email')
         if email is not None:
@@ -984,6 +971,40 @@ class Auth(s_nexus.Pusher):
             return
 
         self._genUser(info)
+
+    def refreshLiveUsers(self):
+        '''
+        Reconcile every live User instance with the slab in place, so a reference
+        held outside the auth caches (a running query, a telepath link) observes an
+        out-of-band auth change. A User deleted from the slab is orphaned.
+        '''
+        # This is intentionally a sync function to prevent any state schisms happening when called.
+        for iden, user in list(self._liveusers.items()):
+
+            info = self.userdefs.get(iden)
+            if info is None:
+                self._orphanUser(user)
+                continue
+
+            self._genUser(info)
+
+    def _orphanUser(self, user):
+        # Stop tracking a deleted User and mark it so a reference held outside
+        # auth fails closed, at least as it would if the user were locked. The
+        # gate admin flags are cleared too, since isAdmin() does not consult locked.
+        # A gate info dict may also be held by the AuthGate (gateusers), so the
+        # User is given copies rather than having the shared dicts edited in place.
+        # Intentionally sync, so no partially orphaned User is ever observable.
+        self._liveusers.pop(user.iden, None)
+
+        authgates = {gateiden: {**gateinfo, 'admin': False} for gateiden, gateinfo in user.authgates.items()}
+
+        user.info['locked'] = True
+        user.info['admin'] = False
+        user.info['authgates'] = authgates
+        user.authgates = authgates
+
+        user.clearAuthCache()
 
 class AuthGate:
     '''

@@ -598,7 +598,7 @@ Similarly, if you execute additional Storm inline after the macro runs, that Sto
   - All users can see (read) and execute any macro. If a user attempts to execute a macro that performs actions for which the user does not have permissions, the macro will fail with an `AuthDeny` error.
 
   > [!TIP]
-  > Macro permissions can be modified / managed by using the [`$lib.macro.grant()`](../stormtypes_libs.md#stormlibs-lib-macro-grant) library. (In Optic, individual macro permissions can be managed through the [Storm Editor Tool](/docs/synapse-enterprise-optic/latest/user_interface/userguides/storm_editor_tool.md).) Macros support Synapse's [easy permissions](../adminguide.md#admin_bkd_easyperms) (easy perms) convention for setting simplified permissions on objects. You must be **admin** of a macro to modify its permissions. See the [Examples](storm_ref_automation.md#auto-macro-examples) section below for examples of modifying macro permissions.
+  > Macro permissions can be modified / managed by using the [`macro.grant`](storm_ref_cmd.md#storm-macro-grant) command or the [`$lib.macro.grant()`](../stormtypes_libs.md#stormlibs-lib-macro-grant) library. (In Optic, individual macro permissions can be managed through the [Storm Editor Tool](/docs/synapse-enterprise-optic/latest/user_interface/userguides/storm_editor_tool.md).) Macros support Synapse's [easy permissions](../adminguide.md#admin_bkd_easyperms) (easy perms) convention for setting simplified permissions on objects. You must be **admin** of a macro to modify its permissions. See the [Examples](storm_ref_automation.md#auto-macro-examples) section below for examples of modifying macro permissions.
 
 - **Managing Macros.** Macros can be created, viewed, and managed using the various Storm [macro](storm_ref_cmd.md#storm-macro) commands or the [`$lib.macro`](../stormtypes_libs.md#stormlibs-lib-macro) libraries. In [Optic](../glossary.md#gloss-optic), macros can be created and edited using the [Storm Editor Tool](/docs/synapse-enterprise-optic/latest/user_interface/userguides/storm_editor_tool.md).
 
@@ -619,7 +619,7 @@ Macros are a convenient way to save and run frequently used Storm without having
 
 ### Syntax
 
-In Storm, macros are created, modified, viewed, and deleted using the Storm [macro](storm_ref_cmd.md#storm-macro) commands. Permissions for macros are managed using the [`$lib.macro.grant()`](../stormtypes_libs.md#stormlibs-lib-macro-grant) library.
+In Storm, macros are created, modified, viewed, and deleted using the Storm [macro](storm_ref_cmd.md#storm-macro) commands. Permissions for macros are managed using the [`macro.grant`](storm_ref_cmd.md#storm-macro-grant) command or the [`$lib.macro.grant()`](../stormtypes_libs.md#stormlibs-lib-macro-grant) library.
 
 In [Optic](../glossary.md#gloss-optic), macros and their permissions can also be managed through the [Storm Editor Tool](/docs/synapse-enterprise-optic/latest/user_interface/userguides/storm_editor_tool.md).
 
@@ -760,7 +760,7 @@ Instead of running multiple Storm commands, an analyst can now run a single macr
 
 **Modify macro permissions - examples**
 
-You can modify permissions on a macro using the [`$lib.macro.grant()`](../stormtypes_libs.md#stormlibs-lib-macro-grant) library to grant (or revoke) access. (In [Optic](../glossary.md#gloss-optic), individual macro permissions can be managed through the [Storm Editor Tool](/docs/synapse-enterprise-optic/latest/user_interface/userguides/storm_editor_tool.md).) Use the [`$lib.auth.users.byname()`](../stormtypes_libs.md#stormlibs-lib-auth-users-byname) and [`$lib.auth.roles.byname()`](../stormtypes_libs.md#stormlibs-lib-auth-roles-byname) libraries to obtain a user or role object and retrieve the associated identifier (iden).
+You can modify permissions on a macro using the [`macro.grant`](storm_ref_cmd.md#storm-macro-grant) command or the [`$lib.macro.grant()`](../stormtypes_libs.md#stormlibs-lib-macro-grant) library to grant (or revoke) access. For example, `macro.grant foobar --user ron --level read` gives the user `ron` read access to the macro `foobar`, and `macro.grant foobar --user ron --revoke` removes that access. (In [Optic](../glossary.md#gloss-optic), individual macro permissions can be managed through the [Storm Editor Tool](/docs/synapse-enterprise-optic/latest/user_interface/userguides/storm_editor_tool.md).) Use the [`$lib.auth.users.byname()`](../stormtypes_libs.md#stormlibs-lib-auth-users-byname) and [`$lib.auth.roles.byname()`](../stormtypes_libs.md#stormlibs-lib-auth-roles-byname) libraries to obtain a user or role object and retrieve the associated identifier (iden).
 
 ```mdstorm --hide
 auth.user.add 'ron the cat' --email ron@vertex.link

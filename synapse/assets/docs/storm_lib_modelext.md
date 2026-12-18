@@ -47,6 +47,8 @@ Add a form named `_foocorp:name` whose values are lowercased, with whitespace st
 $lib.model.ext.addForm(_foocorp:name, str, ({'lower': true, 'strip': true}), ({'doc': 'Foocorp name.'}))
 ```
 
+An extended guid form may set the [`deconflict`](userguides/storm_ref_type_specific.md#guid-deconflict-option) type option, inherit it from an interface such as `meta:reported`, or set it to an empty list to opt out of the strategies of its interfaces. Its strategies may only name the model properties of its parent form and interfaces, and may not name extended properties, including those of its parent form. A form whose strategies name any other property is not added.
+
 <a id="modelext-props"></a>
 
 ## Extended Properties
@@ -80,8 +82,8 @@ _foocorp:name=visi
         :_aliases = ['visi', 'visi stark']
         :_aliases.size = 2
         :_score = 90
-        .created = 2026-10-09T14:39:27.082733Z
-        .updated = 2026-10-09T14:39:27.083399Z
+        .created = 2026-12-11T18:11:56.326208Z
+        .updated = 2026-12-11T18:11:56.327956Z
 ```
 
 ```storm
@@ -98,8 +100,8 @@ inet:fqdn=vertex.link
         :iszone = true
         :zone = vertex.link
         :_classification = benign
-        .created = 2026-10-09T14:39:27.112502Z
-        .updated = 2026-10-09T14:39:27.113893Z
+        .created = 2026-12-11T18:11:56.421797Z
+        .updated = 2026-12-11T18:11:56.425621Z
 ```
 
 A value which is not valid for the property type is rejected:
@@ -140,8 +142,8 @@ inet:fqdn=vertex.link
         :iszone = true
         :zone = vertex.link
         :_classification = benign
-        .created = 2026-10-09T14:39:27.112502Z
-        .updated = 2026-10-09T14:39:27.150601Z
+        .created = 2026-12-11T18:11:56.421797Z
+        .updated = 2026-12-11T18:11:56.500274Z
         #rep.foocorp:_score = 80
 ```
 
@@ -159,8 +161,8 @@ inet:fqdn=vertex.link
         :iszone = true
         :zone = vertex.link
         :_classification = benign
-        .created = 2026-10-09T14:39:27.112502Z
-        .updated = 2026-10-09T14:39:27.150601Z
+        .created = 2026-12-11T18:11:56.421797Z
+        .updated = 2026-12-11T18:11:56.500274Z
         #rep.foocorp:_score = 80
 ```
 
@@ -201,8 +203,8 @@ _foocorp:name=visi
         :_aliases = ['visi', 'visi stark']
         :_aliases.size = 2
         :_score = 90
-        .created = 2026-10-09T14:39:27.082733Z
-        .updated = 2026-10-09T14:39:27.176274Z
+        .created = 2026-12-11T18:11:56.326208Z
+        .updated = 2026-12-11T18:11:56.612532Z
         -(*)> * = 1
          -(_seenon)> * = 1
           -(_seenon)> inet:fqdn = 1
@@ -257,8 +259,8 @@ _foocorp:name=visi
         :_aliases = ['visi', 'visi stark']
         :_aliases.size = 2
         :_score = 90
-        .created = 2026-10-09T14:39:27.082733Z
-        .updated = 2026-10-09T14:39:27.197635Z
+        .created = 2026-12-11T18:11:56.326208Z
+        .updated = 2026-12-11T18:11:56.672659Z
 ```
 
 ```storm
@@ -281,8 +283,8 @@ inet:fqdn=vertex.link
         :iszone = true
         :zone = vertex.link
         :_classification = benign
-        .created = 2026-10-09T14:39:27.112502Z
-        .updated = 2026-10-09T14:39:27.2037Z
+        .created = 2026-12-11T18:11:56.421797Z
+        .updated = 2026-12-11T18:11:56.683969Z
         #rep.foocorp
 ```
 

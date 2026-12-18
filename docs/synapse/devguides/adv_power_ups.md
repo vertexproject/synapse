@@ -53,6 +53,19 @@ Because the package is delivered by the service, Storm inside it calls back into
 $svc = $lib.service.get(mypowerup)
 ```
 
+Storm may only call a service API method from a readonly Storm runtime if the method is marked readonly safe. Mark
+an API method which makes no changes with `stormfunc(readonly=True)`:
+
+```python
+import synapse.lib.stormtypes as s_stormtypes
+
+class MyPowerUpApi(s_cell.CellApi, s_stormsvc.StormSvc):
+
+    @s_stormtypes.stormfunc(readonly=True)
+    async def getThing(self, name):
+        return await self.cell.getThing(name)
+```
+
 In a mirrored deployment the leader retrieves the package and replicates it, so a mirror loads and persists it without reaching the service itself.
 
 If the package ships a `files` directory (see [Package Files](power-ups.md#package-files)), the Cortex retrieves each file from the service into its Axon before the package `onload` runs. A file is requested by the path it is served under rather than by its SHA256, so the service keeps serving it across rebuilds even as the contents change; the Cortex still verifies what it receives against the SHA256 the ( possibly signed ) package declares.

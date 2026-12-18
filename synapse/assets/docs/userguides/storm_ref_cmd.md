@@ -1177,32 +1177,32 @@ storm> inet:ip#rep.trend.earth_preta | count --yield
 inet:ip=66.129.222.1
         :type = unicast
         :version = 4
-        .created = 2026-12-05T01:48:40.96267Z
-        .updated = 2026-12-05T01:48:40.964601Z
+        .created = 2026-12-18T17:00:55.851665Z
+        .updated = 2026-12-18T17:00:55.852489Z
         #rep.trend.earth_preta
 inet:ip=184.82.164.104
         :type = unicast
         :version = 4
-        .created = 2026-12-05T01:48:40.96644Z
-        .updated = 2026-12-05T01:48:40.967137Z
+        .created = 2026-12-18T17:00:55.853246Z
+        .updated = 2026-12-18T17:00:55.853544Z
         #rep.trend.earth_preta
 inet:ip=209.161.249.125
         :type = unicast
         :version = 4
-        .created = 2026-12-05T01:48:40.967936Z
-        .updated = 2026-12-05T01:48:40.968481Z
+        .created = 2026-12-18T17:00:55.853877Z
+        .updated = 2026-12-18T17:00:55.854119Z
         #rep.trend.earth_preta
 inet:ip=69.90.65.240
         :type = unicast
         :version = 4
-        .created = 2026-12-05T01:48:40.969192Z
-        .updated = 2026-12-05T01:48:40.969682Z
+        .created = 2026-12-18T17:00:55.854448Z
+        .updated = 2026-12-18T17:00:55.854686Z
         #rep.trend.earth_preta
 inet:ip=70.62.232.98
         :type = unicast
         :version = 4
-        .created = 2026-12-05T01:48:40.970412Z
-        .updated = 2026-12-05T01:48:40.970987Z
+        .created = 2026-12-18T17:00:55.855005Z
+        .updated = 2026-12-18T17:00:55.855241Z
         #rep.trend.earth_preta
 Counted 5 nodes.
 ```
@@ -2567,8 +2567,8 @@ storm> inet:ip#rep.paloalto.stately_taurus | limit 1
 inet:ip=67.53.148.77
         :type = unicast
         :version = 4
-        .created = 2026-12-05T01:48:41.107643Z
-        .updated = 2026-12-05T01:48:41.108872Z
+        .created = 2026-12-18T17:00:55.906868Z
+        .updated = 2026-12-18T17:00:55.907399Z
         #rep.paloalto.stately_taurus
 ```
 
@@ -2592,6 +2592,7 @@ Storm includes `macro.*` commands that allow you to work with macros (see [Macro
 - [macro.get](storm_ref_cmd.md#storm-macro-get)
 - [macro.exec](storm_ref_cmd.md#storm-macro-exec)
 - [macro.del](storm_ref_cmd.md#storm-macro-del)
+- [macro.grant](storm_ref_cmd.md#storm-macro-grant)
 
 Help for individual `macro.*` commands can be displayed using:
 
@@ -2727,6 +2728,48 @@ Arguments:
   <name>                      : The name of the macro to delete.
 ```
 
+<a id="storm-macro-grant"></a>
+
+### macro.grant
+
+The `macro.grant` command sets or revokes the permissions granted to a user or role on the specified macro. The permission level is one of `deny`, `read`, `edit`, or `admin`. Admin permission on the macro is required.
+
+**Syntax:**
+
+```stormdoc
+storm> macro.grant --help
+
+Set or revoke the permissions granted to a user or role on a macro.
+
+Examples:
+
+    // Give blackout read access to the foobar macro
+    macro.grant foobar --user blackout --level read
+
+    // Give the contributor role edit access to the foobar macro
+    macro.grant foobar --role contributor --level edit
+
+    // Revoke blackout's access to the foobar macro
+    macro.grant foobar --user blackout --revoke
+
+    // Explicitly deny blackout access to the foobar macro
+    macro.grant foobar --user blackout --level deny
+
+Usage: macro.grant [options] <name>
+
+Options:
+
+  --help                      : Display the command usage.
+  --user <user>               : The name of the user to update.
+  --role <role>               : The name of the role to update.
+  --level <level>             : The permission level to set (deny, read, edit, or admin).
+  --revoke                    : Specify this flag when revoking an existing permission.
+
+Arguments:
+
+  <name>                      : The name of the macro to set permissions on.
+```
+
 <a id="storm-max"></a>
 
 ## max
@@ -2799,8 +2842,8 @@ inet:dns:a=('woot.com', '246.21.93.214')
         :seen.max = 2014-10-19T06:15:04Z
         :seen.duration = 287D 03:40:08
         :seen.precision = microsecond
-        .created = 2026-12-05T01:48:41.142983Z
-        .updated = 2026-12-05T01:48:41.143685Z
+        .created = 2026-12-18T17:00:55.926437Z
+        .updated = 2026-12-18T17:00:55.92679Z
 ```
 
 Return the two most recent DNS A records for `woot.com`, in descending order by `:seen`
@@ -2815,8 +2858,8 @@ inet:dns:a=('woot.com', '246.21.93.214')
         :seen.max = 2014-10-19T06:15:04Z
         :seen.duration = 287D 03:40:08
         :seen.precision = microsecond
-        .created = 2026-12-05T01:48:41.142983Z
-        .updated = 2026-12-05T01:48:41.143685Z
+        .created = 2026-12-18T17:00:55.926437Z
+        .updated = 2026-12-18T17:00:55.92679Z
 inet:dns:a=('woot.com', '107.21.53.159')
         :fqdn = woot.com
         :ip = 107.21.53.159
@@ -2825,8 +2868,8 @@ inet:dns:a=('woot.com', '107.21.53.159')
         :seen.max = 2014-08-14T00:00:00Z
         :seen.duration = 1D 00:00:00
         :seen.precision = microsecond
-        .created = 2026-12-05T01:48:41.137605Z
-        .updated = 2026-12-05T01:48:41.139837Z
+        .created = 2026-12-18T17:00:55.923936Z
+        .updated = 2026-12-18T17:00:55.924913Z
 ```
 
 Return the DNS A record for `woot.com` with the longest duration:
@@ -2841,8 +2884,8 @@ inet:dns:a=('woot.com', '246.21.93.214')
         :seen.max = 2014-10-19T06:15:04Z
         :seen.duration = 287D 03:40:08
         :seen.precision = microsecond
-        .created = 2026-12-05T01:48:41.142983Z
-        .updated = 2026-12-05T01:48:41.143685Z
+        .created = 2026-12-18T17:00:55.926437Z
+        .updated = 2026-12-18T17:00:55.92679Z
 ```
 
 Return a WHOIS record for the most recently registered (`:created`) FQDN associated with the threat cluster Sparkling Unicorn (`#cno.threat.sparkling_unicorn`):
@@ -2852,8 +2895,8 @@ storm> inet:fqdn#cno.threat.sparkling_unicorn -> inet:whois:record | max :create
 inet:whois:record=5200d9b0914e2bfe8bac590aa3f517fc
         :created = 2026-03-26T13:00:00Z
         :fqdn = derp.net
-        .created = 2026-12-05T01:48:41.172769Z
-        .updated = 2026-12-05T01:48:41.172769Z
+        .created = 2026-12-18T17:00:55.944572Z
+        .updated = 2026-12-18T17:00:55.944572Z
 ```
 
 <a id="storm-merge"></a>
@@ -3001,8 +3044,8 @@ inet:dns:a=('woot.com', '75.101.146.4')
         :seen.max = 2013-09-22T00:00:00Z
         :seen.duration = 1D 00:00:00
         :seen.precision = microsecond
-        .created = 2026-12-05T01:48:41.141223Z
-        .updated = 2026-12-05T01:48:41.141991Z
+        .created = 2026-12-18T17:00:55.925546Z
+        .updated = 2026-12-18T17:00:55.925914Z
 ```
 
 Return the two oldest DNS A records for `woot.com`, in ascending order by `:seen`:
@@ -3017,8 +3060,8 @@ inet:dns:a=('woot.com', '75.101.146.4')
         :seen.max = 2013-09-22T00:00:00Z
         :seen.duration = 1D 00:00:00
         :seen.precision = microsecond
-        .created = 2026-12-05T01:48:41.141223Z
-        .updated = 2026-12-05T01:48:41.141991Z
+        .created = 2026-12-18T17:00:55.925546Z
+        .updated = 2026-12-18T17:00:55.925914Z
 inet:dns:a=('woot.com', '246.21.93.214')
         :fqdn = woot.com
         :ip = 246.21.93.214
@@ -3027,8 +3070,8 @@ inet:dns:a=('woot.com', '246.21.93.214')
         :seen.max = 2014-10-19T06:15:04Z
         :seen.duration = 287D 03:40:08
         :seen.precision = microsecond
-        .created = 2026-12-05T01:48:41.142983Z
-        .updated = 2026-12-05T01:48:41.143685Z
+        .created = 2026-12-18T17:00:55.926437Z
+        .updated = 2026-12-18T17:00:55.92679Z
 ```
 
 Return the DNS A record for `woot.com` with the shortest duration:
@@ -3043,8 +3086,8 @@ inet:dns:a=('woot.com', '53.25.18.25')
         :seen.max = 2014-08-13T18:09:22Z
         :seen.duration = 05:24:27
         :seen.precision = microsecond
-        .created = 2026-12-05T01:48:41.144607Z
-        .updated = 2026-12-05T01:48:41.145251Z
+        .created = 2026-12-18T17:00:55.927288Z
+        .updated = 2026-12-18T17:00:55.927655Z
 ```
 
 Return a WHOIS record for the earliest registered (`:created`) FQDN associated with the threat cluster Sparkling Unicorn (`#cno.threat.sparkling_unicorn`):
@@ -3054,8 +3097,8 @@ storm> inet:fqdn#cno.threat.sparkling_unicorn -> inet:whois:record | min :create
 inet:whois:record=b3f03e02c398aeeafe40b80c9fbed15c
         :created = 2025-10-23T09:00:00Z
         :fqdn = hurr.com
-        .created = 2026-12-05T01:48:41.17161Z
-        .updated = 2026-12-05T01:48:41.17161Z
+        .created = 2026-12-18T17:00:55.944025Z
+        .updated = 2026-12-18T17:00:55.944025Z
 ```
 
 <a id="storm-model"></a>
@@ -3816,8 +3859,8 @@ storm> inet:service:message | scrape :text
 inet:service:message=c7b00606bd374d4cd9d925d0696e325e
         :platform = 723636292813abbc9884384d3c0caa9f
         :text = IP address 8.8.8.8 and FQDN woot.com seen doing bad things
-        .created = 2026-12-05T01:48:41.287203Z
-        .updated = 2026-12-05T01:48:41.287203Z
+        .created = 2026-12-18T17:00:55.993721Z
+        .updated = 2026-12-18T17:00:55.993721Z
 ```
 
 Scrape the text of a social media post for FQDNs and IP addresses, link the nodes to the original post, and return (yield) the created nodes:
@@ -3827,8 +3870,8 @@ storm> inet:service:message | scrape :text --forms (inet:fqdn, inet:ip) --refs -
 inet:ip=8.8.8.8
         :type = unicast
         :version = 4
-        .created = 2026-12-05T01:48:41.293902Z
-        .updated = 2026-12-05T01:48:41.293902Z
+        .created = 2026-12-18T17:00:55.99617Z
+        .updated = 2026-12-18T17:00:55.99617Z
         <(*)- * = 1
          <(refs)- * = 1
           <(refs)- inet:service:message = 1
@@ -3838,8 +3881,8 @@ inet:fqdn=woot.com
         :issuffix = false
         :iszone = true
         :zone = woot.com
-        .created = 2026-12-05T01:48:41.137605Z
-        .updated = 2026-12-05T01:48:41.13881Z
+        .created = 2026-12-18T17:00:55.923936Z
+        .updated = 2026-12-18T17:00:55.924461Z
         <(*)- * = 1
          <(refs)- * = 1
           <(refs)- inet:service:message = 1
@@ -3981,18 +4024,18 @@ storm> inet:email sleep 1.0
 inet:email=bar@gmail.com
         :fqdn = gmail.com
         :username = bar
-        .created = 2026-12-05T01:48:41.326345Z
-        .updated = 2026-12-05T01:48:41.326345Z
+        .created = 2026-12-18T17:00:56.006347Z
+        .updated = 2026-12-18T17:00:56.006347Z
 inet:email=baz@gmail.com
         :fqdn = gmail.com
         :username = baz
-        .created = 2026-12-05T01:48:41.327405Z
-        .updated = 2026-12-05T01:48:41.327405Z
+        .created = 2026-12-18T17:00:56.006768Z
+        .updated = 2026-12-18T17:00:56.006768Z
 inet:email=foo@gmail.com
         :fqdn = gmail.com
         :username = foo
-        .created = 2026-12-05T01:48:41.323696Z
-        .updated = 2026-12-05T01:48:41.323696Z
+        .created = 2026-12-18T17:00:56.00533Z
+        .updated = 2026-12-18T17:00:56.00533Z
 ```
 
 <a id="storm-sort"></a>
@@ -4069,8 +4112,8 @@ inet:dns:a=('woot.com', '75.101.146.4')
         :seen.max = 2013-09-22T00:00:00Z
         :seen.duration = 1D 00:00:00
         :seen.precision = microsecond
-        .created = 2026-12-05T01:48:41.141223Z
-        .updated = 2026-12-05T01:48:41.141991Z
+        .created = 2026-12-18T17:00:55.925546Z
+        .updated = 2026-12-18T17:00:55.925914Z
 inet:dns:a=('woot.com', '246.21.93.214')
         :fqdn = woot.com
         :ip = 246.21.93.214
@@ -4079,8 +4122,8 @@ inet:dns:a=('woot.com', '246.21.93.214')
         :seen.max = 2014-10-19T06:15:04Z
         :seen.duration = 287D 03:40:08
         :seen.precision = microsecond
-        .created = 2026-12-05T01:48:41.142983Z
-        .updated = 2026-12-05T01:48:41.143685Z
+        .created = 2026-12-18T17:00:55.926437Z
+        .updated = 2026-12-18T17:00:55.92679Z
 inet:dns:a=('woot.com', '107.21.53.159')
         :fqdn = woot.com
         :ip = 107.21.53.159
@@ -4089,8 +4132,8 @@ inet:dns:a=('woot.com', '107.21.53.159')
         :seen.max = 2014-08-14T00:00:00Z
         :seen.duration = 1D 00:00:00
         :seen.precision = microsecond
-        .created = 2026-12-05T01:48:41.137605Z
-        .updated = 2026-12-05T01:48:41.139837Z
+        .created = 2026-12-18T17:00:55.923936Z
+        .updated = 2026-12-18T17:00:55.924913Z
 inet:dns:a=('woot.com', '53.25.18.25')
         :fqdn = woot.com
         :ip = 53.25.18.25
@@ -4099,8 +4142,8 @@ inet:dns:a=('woot.com', '53.25.18.25')
         :seen.max = 2014-08-13T18:09:22Z
         :seen.duration = 05:24:27
         :seen.precision = microsecond
-        .created = 2026-12-05T01:48:41.144607Z
-        .updated = 2026-12-05T01:48:41.145251Z
+        .created = 2026-12-18T17:00:55.927288Z
+        .updated = 2026-12-18T17:00:55.927655Z
 ```
 
 Return the DNS A records for `woot.com`, most recently seen first:
@@ -4115,8 +4158,8 @@ inet:dns:a=('woot.com', '246.21.93.214')
         :seen.max = 2014-10-19T06:15:04Z
         :seen.duration = 287D 03:40:08
         :seen.precision = microsecond
-        .created = 2026-12-05T01:48:41.142983Z
-        .updated = 2026-12-05T01:48:41.143685Z
+        .created = 2026-12-18T17:00:55.926437Z
+        .updated = 2026-12-18T17:00:55.92679Z
 inet:dns:a=('woot.com', '107.21.53.159')
         :fqdn = woot.com
         :ip = 107.21.53.159
@@ -4125,8 +4168,8 @@ inet:dns:a=('woot.com', '107.21.53.159')
         :seen.max = 2014-08-14T00:00:00Z
         :seen.duration = 1D 00:00:00
         :seen.precision = microsecond
-        .created = 2026-12-05T01:48:41.137605Z
-        .updated = 2026-12-05T01:48:41.139837Z
+        .created = 2026-12-18T17:00:55.923936Z
+        .updated = 2026-12-18T17:00:55.924913Z
 inet:dns:a=('woot.com', '53.25.18.25')
         :fqdn = woot.com
         :ip = 53.25.18.25
@@ -4135,8 +4178,8 @@ inet:dns:a=('woot.com', '53.25.18.25')
         :seen.max = 2014-08-13T18:09:22Z
         :seen.duration = 05:24:27
         :seen.precision = microsecond
-        .created = 2026-12-05T01:48:41.144607Z
-        .updated = 2026-12-05T01:48:41.145251Z
+        .created = 2026-12-18T17:00:55.927288Z
+        .updated = 2026-12-18T17:00:55.927655Z
 inet:dns:a=('woot.com', '75.101.146.4')
         :fqdn = woot.com
         :ip = 75.101.146.4
@@ -4145,8 +4188,8 @@ inet:dns:a=('woot.com', '75.101.146.4')
         :seen.max = 2013-09-22T00:00:00Z
         :seen.duration = 1D 00:00:00
         :seen.precision = microsecond
-        .created = 2026-12-05T01:48:41.141223Z
-        .updated = 2026-12-05T01:48:41.141991Z
+        .created = 2026-12-18T17:00:55.925546Z
+        .updated = 2026-12-18T17:00:55.925914Z
 ```
 
 Return the DNS A records for `woot.com` from the shortest to the longest duration:
@@ -4161,8 +4204,8 @@ inet:dns:a=('woot.com', '53.25.18.25')
         :seen.max = 2014-08-13T18:09:22Z
         :seen.duration = 05:24:27
         :seen.precision = microsecond
-        .created = 2026-12-05T01:48:41.144607Z
-        .updated = 2026-12-05T01:48:41.145251Z
+        .created = 2026-12-18T17:00:55.927288Z
+        .updated = 2026-12-18T17:00:55.927655Z
 inet:dns:a=('woot.com', '107.21.53.159')
         :fqdn = woot.com
         :ip = 107.21.53.159
@@ -4171,8 +4214,8 @@ inet:dns:a=('woot.com', '107.21.53.159')
         :seen.max = 2014-08-14T00:00:00Z
         :seen.duration = 1D 00:00:00
         :seen.precision = microsecond
-        .created = 2026-12-05T01:48:41.137605Z
-        .updated = 2026-12-05T01:48:41.139837Z
+        .created = 2026-12-18T17:00:55.923936Z
+        .updated = 2026-12-18T17:00:55.924913Z
 inet:dns:a=('woot.com', '75.101.146.4')
         :fqdn = woot.com
         :ip = 75.101.146.4
@@ -4181,8 +4224,8 @@ inet:dns:a=('woot.com', '75.101.146.4')
         :seen.max = 2013-09-22T00:00:00Z
         :seen.duration = 1D 00:00:00
         :seen.precision = microsecond
-        .created = 2026-12-05T01:48:41.141223Z
-        .updated = 2026-12-05T01:48:41.141991Z
+        .created = 2026-12-18T17:00:55.925546Z
+        .updated = 2026-12-18T17:00:55.925914Z
 inet:dns:a=('woot.com', '246.21.93.214')
         :fqdn = woot.com
         :ip = 246.21.93.214
@@ -4191,8 +4234,8 @@ inet:dns:a=('woot.com', '246.21.93.214')
         :seen.max = 2014-10-19T06:15:04Z
         :seen.duration = 287D 03:40:08
         :seen.precision = microsecond
-        .created = 2026-12-05T01:48:41.142983Z
-        .updated = 2026-12-05T01:48:41.143685Z
+        .created = 2026-12-18T17:00:55.926437Z
+        .updated = 2026-12-18T17:00:55.92679Z
 ```
 
 **Usage Notes:**
@@ -4569,13 +4612,13 @@ inet:fqdn=foo.mydomain.com
         :issuffix = false
         :iszone = false
         :zone = mydomain.com
-        .created = 2026-12-05T01:48:44.398406Z
-        .updated = 2026-12-05T01:48:44.40207Z
+        .created = 2026-12-18T17:00:59.049785Z
+        .updated = 2026-12-18T17:00:59.050832Z
 inet:ip=8.8.8.8
         :type = unicast
         :version = 4
-        .created = 2026-12-05T01:48:41.293902Z
-        .updated = 2026-12-05T01:48:41.293902Z
+        .created = 2026-12-18T17:00:55.99617Z
+        .updated = 2026-12-18T17:00:55.99617Z
         <(*)- * = 1
          <(refs)- * = 1
           <(refs)- inet:service:message = 1
@@ -4585,26 +4628,26 @@ inet:fqdn=bar.mydomain.com
         :issuffix = false
         :iszone = false
         :zone = mydomain.com
-        .created = 2026-12-05T01:48:44.404142Z
-        .updated = 2026-12-05T01:48:44.405537Z
+        .created = 2026-12-18T17:00:59.051367Z
+        .updated = 2026-12-18T17:00:59.051737Z
 inet:ip=34.56.78.90
         :type = unicast
         :version = 4
-        .created = 2026-12-05T01:48:44.404142Z
-        .updated = 2026-12-05T01:48:44.404142Z
+        .created = 2026-12-18T17:00:59.051367Z
+        .updated = 2026-12-18T17:00:59.051367Z
 inet:fqdn=baz.mydomain.com
         :domain = mydomain.com
         :host = baz
         :issuffix = false
         :iszone = false
         :zone = mydomain.com
-        .created = 2026-12-05T01:48:44.407707Z
-        .updated = 2026-12-05T01:48:44.408619Z
+        .created = 2026-12-18T17:00:59.052423Z
+        .updated = 2026-12-18T17:00:59.052771Z
 inet:ip=127.0.0.2
         :type = loopback
         :version = 4
-        .created = 2026-12-05T01:48:44.407707Z
-        .updated = 2026-12-05T01:48:44.407707Z
+        .created = 2026-12-18T17:00:59.052423Z
+        .updated = 2026-12-18T17:00:59.052423Z
 ```
 
 Return the set of FQDNs and IP addresses associated with a set of DNS A records along with the original DNS A records:
@@ -4617,57 +4660,57 @@ inet:fqdn=foo.mydomain.com
         :issuffix = false
         :iszone = false
         :zone = mydomain.com
-        .created = 2026-12-05T01:48:44.398406Z
-        .updated = 2026-12-05T01:48:44.40207Z
+        .created = 2026-12-18T17:00:59.049785Z
+        .updated = 2026-12-18T17:00:59.050832Z
 inet:ip=8.8.8.8
         :type = unicast
         :version = 4
-        .created = 2026-12-05T01:48:41.293902Z
-        .updated = 2026-12-05T01:48:41.293902Z
+        .created = 2026-12-18T17:00:55.99617Z
+        .updated = 2026-12-18T17:00:55.99617Z
         <(*)- * = 1
          <(refs)- * = 1
           <(refs)- inet:service:message = 1
 inet:dns:a=('foo.mydomain.com', '8.8.8.8')
         :fqdn = foo.mydomain.com
         :ip = 8.8.8.8
-        .created = 2026-12-05T01:48:44.398406Z
-        .updated = 2026-12-05T01:48:44.398406Z
+        .created = 2026-12-18T17:00:59.049785Z
+        .updated = 2026-12-18T17:00:59.049785Z
 inet:fqdn=bar.mydomain.com
         :domain = mydomain.com
         :host = bar
         :issuffix = false
         :iszone = false
         :zone = mydomain.com
-        .created = 2026-12-05T01:48:44.404142Z
-        .updated = 2026-12-05T01:48:44.405537Z
+        .created = 2026-12-18T17:00:59.051367Z
+        .updated = 2026-12-18T17:00:59.051737Z
 inet:ip=34.56.78.90
         :type = unicast
         :version = 4
-        .created = 2026-12-05T01:48:44.404142Z
-        .updated = 2026-12-05T01:48:44.404142Z
+        .created = 2026-12-18T17:00:59.051367Z
+        .updated = 2026-12-18T17:00:59.051367Z
 inet:dns:a=('bar.mydomain.com', '34.56.78.90')
         :fqdn = bar.mydomain.com
         :ip = 34.56.78.90
-        .created = 2026-12-05T01:48:44.404142Z
-        .updated = 2026-12-05T01:48:44.404142Z
+        .created = 2026-12-18T17:00:59.051367Z
+        .updated = 2026-12-18T17:00:59.051367Z
 inet:fqdn=baz.mydomain.com
         :domain = mydomain.com
         :host = baz
         :issuffix = false
         :iszone = false
         :zone = mydomain.com
-        .created = 2026-12-05T01:48:44.407707Z
-        .updated = 2026-12-05T01:48:44.408619Z
+        .created = 2026-12-18T17:00:59.052423Z
+        .updated = 2026-12-18T17:00:59.052771Z
 inet:ip=127.0.0.2
         :type = loopback
         :version = 4
-        .created = 2026-12-05T01:48:44.407707Z
-        .updated = 2026-12-05T01:48:44.407707Z
+        .created = 2026-12-18T17:00:59.052423Z
+        .updated = 2026-12-18T17:00:59.052423Z
 inet:dns:a=('baz.mydomain.com', '127.0.0.2')
         :fqdn = baz.mydomain.com
         :ip = 127.0.0.2
-        .created = 2026-12-05T01:48:44.407707Z
-        .updated = 2026-12-05T01:48:44.407707Z
+        .created = 2026-12-18T17:00:59.052423Z
+        .updated = 2026-12-18T17:00:59.052423Z
 ```
 
 **Usage Notes:**
@@ -4712,44 +4755,44 @@ storm> syn:tag=cno | tree { $node.value -> syn:tag:up }
 syn:tag=cno
         :base = cno
         :depth = 0
-        .created = 2026-12-05T01:48:41.167177Z
-        .updated = 2026-12-05T01:48:41.167177Z
+        .created = 2026-12-18T17:00:55.941996Z
+        .updated = 2026-12-18T17:00:55.941996Z
 syn:tag=cno.threat
         :base = threat
         :depth = 1
         :up = cno
-        .created = 2026-12-05T01:48:41.167177Z
-        .updated = 2026-12-05T01:48:41.167177Z
+        .created = 2026-12-18T17:00:55.941996Z
+        .updated = 2026-12-18T17:00:55.941996Z
 syn:tag=cno.threat.sparkling_unicorn
         :base = sparkling_unicorn
         :depth = 2
         :up = cno.threat
-        .created = 2026-12-05T01:48:41.167177Z
-        .updated = 2026-12-05T01:48:41.167177Z
+        .created = 2026-12-18T17:00:55.941996Z
+        .updated = 2026-12-18T17:00:55.941996Z
 syn:tag=cno.ttp
         :base = ttp
         :depth = 1
         :up = cno
-        .created = 2026-12-05T01:48:44.431555Z
-        .updated = 2026-12-05T01:48:44.431555Z
+        .created = 2026-12-18T17:00:59.062653Z
+        .updated = 2026-12-18T17:00:59.062653Z
 syn:tag=cno.ttp.phish
         :base = phish
         :depth = 2
         :up = cno.ttp
-        .created = 2026-12-05T01:48:44.431555Z
-        .updated = 2026-12-05T01:48:44.431555Z
+        .created = 2026-12-18T17:00:59.062653Z
+        .updated = 2026-12-18T17:00:59.062653Z
 syn:tag=cno.mal
         :base = mal
         :depth = 1
         :up = cno
-        .created = 2026-12-05T01:48:44.433394Z
-        .updated = 2026-12-05T01:48:44.433394Z
+        .created = 2026-12-18T17:00:59.063407Z
+        .updated = 2026-12-18T17:00:59.063407Z
 syn:tag=cno.mal.redtree
         :base = redtree
         :depth = 2
         :up = cno.mal
-        .created = 2026-12-05T01:48:44.433394Z
-        .updated = 2026-12-05T01:48:44.433394Z
+        .created = 2026-12-18T17:00:59.063407Z
+        .updated = 2026-12-18T17:00:59.063407Z
 ```
 
 **Usage Notes:**

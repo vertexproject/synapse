@@ -3,7 +3,12 @@ modeldefs = (
 
         'types': (
 
-            ('pol:country', ('guid', {}), {
+            ('pol:country', ('guid', {
+                    'deconflict': (
+                        {'name': 'by code', 'props': ('code',)},
+                        {'name': 'by name', 'props': ('name',)},
+                    ),
+                }), {
                 'interfaces': (
                     ('risk:targetable', {}),
                 ),
@@ -227,8 +232,6 @@ modeldefs = (
                         'doc': 'The name of the polling place.'}),
                 ),
                 'doc': 'An official place where ballots may be cast for a specific election.'}),
-            # TODO districts
-            # TODO referendums
         ),
 
     },

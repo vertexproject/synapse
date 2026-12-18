@@ -690,14 +690,16 @@ class StormtypesModelextTest(s_test.SynTest):
             self.notin('_test:iface:proc', core.model.ifaceprops['inet:proto:request:proc'])
             self.notin('_test:iface:proc', core.model.ifaceprops['it:host:activity:proc'])
 
-            await core.stormlist('''
-                $forminfo = ({"interfaces": [["newp", {}]]})
-                $lib.model.ext.addForm(_test:iface, str, ({}), $forminfo)
-            ''')
-            self.nn(core.model.form('_test:iface'))
+            # a form with an interface which does not exist is not added, and leaves nothing behind
+            with self.raises(s_exc.NoSuchIface):
+                await core.callStorm('''
+                    $forminfo = ({"interfaces": [["newp", {}]]})
+                    $lib.model.ext.addForm(_test:iface, str, ({}), $forminfo)
+                ''')
 
-            await core.callStorm('$lib.model.ext.delForm(_test:iface)')
             self.none(core.model.form('_test:iface'))
+            self.none(core.model.type('_test:iface'))
+            self.none(core.extforms.get('_test:iface'))
 
     async def test_lib_stormlib_modelext_array_prop(self):
         '''

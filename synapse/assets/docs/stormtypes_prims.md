@@ -885,6 +885,132 @@ A dictionary like object that holds a reference to a command options namespace.
 ( This allows late-evaluation of command arguments rather than forcing capture )
 
 
+<a id="stormprims-counter-f527"></a>
+
+## counter
+
+Implements the Storm API for a counter.
+
+Callers (instantiation) of this class must have already checked that the user has at least
+PERM_READ to the counter.
+
+
+<a id="stormprims-counter-created"></a>
+
+### created
+
+The time the counter was added.
+
+**Returns:**
+The return type is `time`.
+
+<a id="stormprims-counter-creator"></a>
+
+### creator
+
+The iden of the user who added the counter.
+
+**Returns:**
+The return type is [`str`](#stormprims-str-f527).
+
+<a id="stormprims-counter-iden"></a>
+
+### iden
+
+The iden of the counter.
+
+**Returns:**
+The type is [`str`](#stormprims-str-f527).
+
+<a id="stormprims-counter-name"></a>
+
+### name
+
+The name of the counter. Setting it requires edit permission on the counter.
+
+**Returns:**
+The return type is [`str`](#stormprims-str-f527).
+When this is used to set the value, it does not have a return type.
+
+<a id="stormprims-counter-next"></a>
+
+### next()
+
+Return the value of the counter and advance it by one.
+
+Notes:
+    Requires edit permission on the counter. On a mirror the value is issued by the leader,
+    so each call returns a distinct value.
+
+
+**Returns:**
+The value of the counter before it was advanced. The return type is `int`.
+
+<a id="stormprims-counter-permissions"></a>
+
+### permissions
+
+The permissions of users and roles on the counter.
+
+**Returns:**
+The return type is [`dict`](#stormprims-dict-f527).
+
+<a id="stormprims-counter-set"></a>
+
+### set(nextval)
+
+Set the value the next call to `next()` returns.
+
+Notes:
+    Requires admin permission on the counter. Setting a value at or below one already issued
+    makes `next()` return those numbers again.
+
+
+**Args:**
+
+- `nextval` (`int`): The value the next call to `next()` returns.
+
+
+**Returns:**
+The return type is `null`.
+
+<a id="stormprims-counter-setPerm"></a>
+
+### setPerm(iden, level)
+
+Set the permission level of a user or role on the counter.
+
+Notes:
+    Requires admin permission on the counter.
+
+
+**Args:**
+
+- `iden` (`str`): The iden of the user or role.
+- `level` (`int`): The easyperm level for the iden. `(null)` to remove an existing permission.
+
+
+**Returns:**
+`(true)` if the permission was set. The return type is [`boolean`](#stormprims-boolean-f527).
+
+<a id="stormprims-counter-updated"></a>
+
+### updated
+
+The time the name or value of the counter was last set.
+
+**Returns:**
+The return type is `time`.
+
+<a id="stormprims-counter-value"></a>
+
+### value
+
+The value the next call to `next()` returns.
+
+**Returns:**
+The return type is `int`.
+
 <a id="stormprims-cronjob-f527"></a>
 
 ## cronjob
@@ -6179,6 +6305,9 @@ An example of calling a method which is a generator::
     for $item in $prox.genrStuff($data) {
         $doStuff($item)
     }
+
+A method may only be called from a readonly Storm runtime if the remote
+object marks it readonly safe with `@s_stormtypes.stormfunc(readonly=True)`.
 
 
 

@@ -1,5 +1,93 @@
 # Synapse Changelog
 
+## v3.10.0 - 2026-12-18
+
+<a id="v3-10-0-model-changes"></a>
+
+### Model Changes
+
+- Updated the `crypto:x509:cert:key` property to also accept `crypto:key:ecdsa`
+  values.
+- Updated the default display columns of `risk:attack`, `risk:compromise`, and
+  `risk:extortion` to show `period.began` and `period.ended` instead of
+  `period`.
+- Updated the default display columns of `it:app:yara:rule` to `name`,
+  `created`, `updated`, `creator:name`, and `text`.
+- Added default display columns to authored activity, network flow, hosted file
+  and URL, vulnerability exposure, and Sigma, Snort, and Suricata rule and
+  match forms.
+- Added deconfliction strategies to the `meta:reported` interface and to
+  `doc:report`, `entity:contact`, `entity:motive`, `geo:place`, `it:hardware`,
+  `it:software`, `ou:org`, `pol:country`, `risk:alert`, and `risk:vulnerable`.
+
+<a id="v3-10-0-features-and-enhancements"></a>
+
+### Features and Enhancements
+
+- Added the `macro.grant` Storm command to set or revoke the permissions
+  granted to a user or role on a macro.
+- Updated form `display` columns to accept virtual properties, such as `.port`
+  or `period.min`.
+- Added the AHA `provision:ttl` configuration option, default 24 hours, after
+  which unused provisioning and enrollment URLs expire and are removed.
+  Existing URLs created before this release are removed on upgrade.
+- Added support for Storm service and Telepath API methods to be marked
+  readonly safe with `stormfunc(readonly=True)`, allowing them to be called
+  from readonly Storm runtimes.
+- Added AHA Telepath and HTTP APIs and the `synapse.tools.aha.revoke` tool to
+  revoke a TLS certificate by fingerprint, and updated services to reject and
+  close Telepath links which use a revoked certificate.
+- Added `$lib.counter` Storm library for persistent sequential counters.
+- Added the `deconflict` type option for guid forms and included each form's
+  effective strategies in the model dictionary.
+- Added the `selector` Storm `node:opts` option, which reports the interface or
+  form name used to lift, pivot, or walk to each node.
+
+<a id="v3-10-0-bugfixes"></a>
+
+### Bugfixes
+
+- Fixed the default STIX export configuration setting the `account_type` of
+  every `inet:service:account` with a platform to `twitter`, rather than to the
+  `:name` of the account's platform.
+- Fixed the default STIX export configuration writing `null` `user_id` and
+  `account_login` values for an `inet:service:account` without `:id` or
+  `:username`. An account with neither exports its guid as `user_id`.
+- Fixed `$view.merge()` merging deletions from a fork into the parent view when
+  the user had a broad add or set permission (`node.prop.set`, `node.tag.add`,
+  `node.data.set` or `node.edge.add`) but not the delete permission.
+- Fixed `$view.wipeLayer()` removing deletions from a layer when the user had a
+  broad delete permission (`node.prop.del`, `node.tag.del`, `node.data.del` or
+  `node.edge.del`) but not the add or set permission.
+- Fixed `$view.merge()` not applying `node.tag.del.<tag>` rules, including deny
+  rules, to tag property deletions the same as when deleting the tag property
+  directly.
+- Fixed AHA clone URLs remaining usable after a completed clone.
+- Fixed `synapse.tools.aha.del` and `$lib.aha.del` leaving the AHA leadership
+  term of a service which failed during boot before registering, which made
+  later services of its type follow a leader that did not exist.
+- Fixed the `divert` command not being allowed in readonly Storm runtimes.
+- Fixed calling a Telepath proxy method from a readonly Storm runtime raising
+  an `AttributeError` instead of an `IsReadOnly` error.
+- Fixed lifting nodes by the `.size` virtual property of an array property
+  raising a `NoSuchVirt` error.
+- Fixed `$lib.service.get()` not being allowed in readonly Storm runtimes.
+- Fixed a Cortex failing to load an extended type or form at startup when it
+  was based on, or named in its type options, one which sorted after it.
+- Fixed `$lib.model.ext.addForm()` leaving part of an extended form in the data
+  model when adding it failed.
+- Fixed the message refusing to start a 3.x service on 2.x storage, which
+  printed the Synapse version as a tuple.
+- Fixed deleting a user not revoking the access of that user's open Telepath
+  connections, running Storm queries, and Storm dmons.
+
+<a id="v3-10-0-deprecations"></a>
+
+### Deprecations
+
+- Deprecated the `ssl_opts` argument to `$lib.crypto.jwt.verify()` in favor of
+  the new `ssl` argument. It will be removed on or after 2027-02-01.
+
 ## v3.9.0 - 2026-12-08
 
 <a id="v3-9-0-automatic-migrations"></a>

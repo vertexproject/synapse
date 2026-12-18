@@ -93,14 +93,14 @@ crypto:hash:*
 ```stormdoc
 storm> crypto:hash:*
 crypto:hash:md5=cf30b7550f04a9372c3257c9b5cff3e9
-        .created = 2026-11-02T21:36:46.732456Z
-        .updated = 2026-11-02T21:36:46.732456Z
+        .created = 2026-12-15T15:30:46.254949Z
+        .updated = 2026-12-15T15:30:46.254949Z
 crypto:hash:sha1=04301b59c6eb71db2f701086b617a98c6e026872
-        .created = 2026-11-02T21:36:46.732852Z
-        .updated = 2026-11-02T21:36:46.732852Z
+        .created = 2026-12-15T15:30:46.256752Z
+        .updated = 2026-12-15T15:30:46.256752Z
 crypto:hash:ssdeep=384:XgUIheHmcKKkBIGBGHEBZrK8gFJNFpmX:Q8mIkAw+lFJnsX
-        .created = 2026-11-02T21:36:46.733231Z
-        .updated = 2026-11-02T21:36:46.733231Z
+        .created = 2026-12-15T15:30:46.258237Z
+        .updated = 2026-12-15T15:30:46.258237Z
 ```
 
 **Note**: cryptographic hashes in Synapse implement the `crypto:hash` interface, and can alternatively be lifted using the [interface name](../glossary.md#gloss-interface).
@@ -116,8 +116,8 @@ storm> it:host:acc*
 it:host:account=24366fa03b2c8bba7d1deee66fc57885
         :host = 8bf2679451e16f64961e283c797df23c
         :username = ozzie
-        .created = 2026-11-02T21:36:46.742494Z
-        .updated = 2026-11-02T21:36:46.742494Z
+        .created = 2026-12-15T15:30:46.289761Z
+        .updated = 2026-12-15T15:30:46.289761Z
 it:host:posix:account=41c3a2889c7e549f07c80e9a59433685
         :home = /home/ozzie
         :home.dir = /home
@@ -127,8 +127,8 @@ it:host:posix:account=41c3a2889c7e549f07c80e9a59433685
         :shell.dir = /bin
         :shell.base = bash
         :username = ozzie
-        .created = 2026-11-02T21:36:46.743146Z
-        .updated = 2026-11-02T21:36:46.743146Z
+        .created = 2026-12-15T15:30:46.292669Z
+        .updated = 2026-12-15T15:30:46.292669Z
 it:host:windows:account=57ed60ffc7846d6dbbbde3e5ee2c6259
         :home = c:/users/ron the cat
         :home.dir = c:/users
@@ -136,8 +136,8 @@ it:host:windows:account=57ed60ffc7846d6dbbbde3e5ee2c6259
         :host = 786d4cb9ca06c4a0ccb781d92be294c3
         :id = S-1-5-21-4772941793-982498634-1278416829-1074
         :username = ron the cat
-        .created = 2026-11-02T21:36:46.744126Z
-        .updated = 2026-11-02T21:36:46.744126Z
+        .created = 2026-12-15T15:30:46.297664Z
+        .updated = 2026-12-15T15:30:46.297664Z
 ```
 
 > [!TIP]
@@ -154,24 +154,24 @@ storm> inet:dns:a*
 inet:dns:a=('woot.com', '1.1.1.1')
         :fqdn = woot.com
         :ip = 1.1.1.1
-        .created = 2026-11-02T21:36:46.754477Z
-        .updated = 2026-11-02T21:36:46.754477Z
+        .created = 2026-12-15T15:30:46.32459Z
+        .updated = 2026-12-15T15:30:46.32459Z
 inet:dns:aaaa=('woot.com', '2600:1419:9c00:283::356e')
         :fqdn = woot.com
         :ip = 2600:1419:9c00:283::356e
-        .created = 2026-11-02T21:36:46.755344Z
-        .updated = 2026-11-02T21:36:46.755344Z
+        .created = 2026-12-15T15:30:46.327566Z
+        .updated = 2026-12-15T15:30:46.327566Z
 inet:dns:answer=069c4148e4befa0c387148f87d3a0027
         :record = ('onemm.net', 'dns1.registrar-servers.com')
         :ttl = 00:05:00
-        .created = 2026-11-02T21:36:46.756098Z
-        .updated = 2026-11-02T21:36:46.756098Z
+        .created = 2026-12-15T15:30:46.330237Z
+        .updated = 2026-12-15T15:30:46.330237Z
 inet:dns:mx:answer=7e186a61542ad58ce7ffb8f0541791a2
         :priority = 10
         :record = ('onemm.net', 'eforward1.registrar-servers.com')
         :ttl = 00:10:00
-        .created = 2026-11-02T21:36:46.75671Z
-        .updated = 2026-11-02T21:36:46.75671Z
+        .created = 2026-12-15T15:30:46.332285Z
+        .updated = 2026-12-15T15:30:46.332285Z
 ```
 > [!TIP]
 > The query above returns three nodes that match based on form name (`inet:dns:a`, `inet:dns:aaaa`, and `inet:dns:answer`). The query also returns an `inet:dns:mx:answer` node, whose form extends `inet:dns:answer`.
@@ -216,14 +216,14 @@ crypto:hash
 ```stormdoc
 storm> crypto:hash
 crypto:hash:md5=cf30b7550f04a9372c3257c9b5cff3e9
-        .created = 2026-11-02T21:36:46.732456Z
-        .updated = 2026-11-02T21:36:46.732456Z
+        .created = 2026-12-15T15:30:46.254949Z
+        .updated = 2026-12-15T15:30:46.254949Z
 crypto:hash:sha1=04301b59c6eb71db2f701086b617a98c6e026872
-        .created = 2026-11-02T21:36:46.732852Z
-        .updated = 2026-11-02T21:36:46.732852Z
+        .created = 2026-12-15T15:30:46.256752Z
+        .updated = 2026-12-15T15:30:46.256752Z
 crypto:hash:ssdeep=384:XgUIheHmcKKkBIGBGHEBZrK8gFJNFpmX:Q8mIkAw+lFJnsX
-        .created = 2026-11-02T21:36:46.733231Z
-        .updated = 2026-11-02T21:36:46.733231Z
+        .created = 2026-12-15T15:30:46.258237Z
+        .updated = 2026-12-15T15:30:46.258237Z
 ```
 
 Lift all host event nodes (all nodes of all forms that implement the `it:host:event` interface):
@@ -236,16 +236,16 @@ storm> it:host:event
 it:exec:fetch=f2ce4b194e58cccc9d2fce0aea614c3c
         :time = 2026-06-09T14:16:03Z
         :url = https://vertex.link/
-        .created = 2026-11-02T21:36:46.764055Z
-        .updated = 2026-11-02T21:36:46.764055Z
+        .created = 2026-12-15T15:30:46.415521Z
+        .updated = 2026-12-15T15:30:46.415521Z
 it:exec:file:add=3b31a6976c742df40c811807848e5d1a
         :path = c:/windows/system32/myfile.exe
         :path.dir = c:/windows/system32
         :path.base = myfile.exe
         :path.ext = exe
         :time = 2026-04-23T05:44:27Z
-        .created = 2026-11-02T21:36:46.762973Z
-        .updated = 2026-11-02T21:36:46.762973Z
+        .created = 2026-12-15T15:30:46.411484Z
+        .updated = 2026-12-15T15:30:46.411484Z
 ```
 
 <a id="lift-form-parent"></a>
@@ -280,8 +280,8 @@ it:host:windows:account=57ed60ffc7846d6dbbbde3e5ee2c6259
         :host = 786d4cb9ca06c4a0ccb781d92be294c3
         :id = S-1-5-21-4772941793-982498634-1278416829-1074
         :username = ron the cat
-        .created = 2026-11-02T21:36:46.744126Z
-        .updated = 2026-11-02T21:36:46.744126Z
+        .created = 2026-12-15T15:30:46.297664Z
+        .updated = 2026-12-15T15:30:46.297664Z
 it:host:posix:account=41c3a2889c7e549f07c80e9a59433685
         :home = /home/ozzie
         :home.dir = /home
@@ -291,13 +291,13 @@ it:host:posix:account=41c3a2889c7e549f07c80e9a59433685
         :shell.dir = /bin
         :shell.base = bash
         :username = ozzie
-        .created = 2026-11-02T21:36:46.743146Z
-        .updated = 2026-11-02T21:36:46.743146Z
+        .created = 2026-12-15T15:30:46.292669Z
+        .updated = 2026-12-15T15:30:46.292669Z
 it:host:account=24366fa03b2c8bba7d1deee66fc57885
         :host = 8bf2679451e16f64961e283c797df23c
         :username = ozzie
-        .created = 2026-11-02T21:36:46.742494Z
-        .updated = 2026-11-02T21:36:46.742494Z
+        .created = 2026-12-15T15:30:46.289761Z
+        .updated = 2026-12-15T15:30:46.289761Z
 ```
 
 <a id="lift-prop"></a>
@@ -340,20 +340,20 @@ risk:threat=e5839bf32585fb6615b8b3ee77b751f5
         :name = Storm-1125
         :place:name = Belarus
         :reporter:name = Microsoft
-        .created = 2026-11-02T21:36:46.789792Z
-        .updated = 2026-11-02T21:36:46.789792Z
+        .created = 2026-12-15T15:30:46.497067Z
+        .updated = 2026-12-15T15:30:46.497067Z
 risk:threat=8c482126cc73985ebb1fc18a4c313759
         :name = COSMIC WOLF
         :place:name = Türkiye
         :reporter:name = Crowdstrike
-        .created = 2026-11-02T21:36:46.790677Z
-        .updated = 2026-11-02T21:36:46.790677Z
+        .created = 2026-12-15T15:30:46.499682Z
+        .updated = 2026-12-15T15:30:46.499682Z
 risk:threat=2dc0a676301dbfbcee5a7d20b6ddf7f5
         :name = PLATINUM COLONY
         :place:name = United States
         :reporter:name = Sophos
-        .created = 2026-11-02T21:36:46.791316Z
-        .updated = 2026-11-02T21:36:46.791316Z
+        .created = 2026-12-15T15:30:46.501791Z
+        .updated = 2026-12-15T15:30:46.501791Z
 ```
 
 <a id="lift-prop-virt"></a>
@@ -380,20 +380,20 @@ file:path=c:/windows/system32/myfile.exe
         .dir = c:/windows/system32
         .base = myfile.exe
         .ext = exe
-        .created = 2026-11-02T21:36:46.762973Z
-        .updated = 2026-11-02T21:36:46.762973Z
+        .created = 2026-12-15T15:30:46.411484Z
+        .updated = 2026-12-15T15:30:46.411484Z
 file:path=/home/ozzie/Documents/myfile.txt
         .dir = /home/ozzie/Documents
         .base = myfile.txt
         .ext = txt
-        .created = 2026-11-02T21:36:46.802399Z
-        .updated = 2026-11-02T21:36:46.802399Z
+        .created = 2026-12-15T15:30:46.512442Z
+        .updated = 2026-12-15T15:30:46.512442Z
 file:path=c:/users/ron the cat/snack_budget.xlsx
         .dir = c:/users/ron the cat
         .base = snack_budget.xlsx
         .ext = xlsx
-        .created = 2026-11-02T21:36:46.803967Z
-        .updated = 2026-11-02T21:36:46.803967Z
+        .created = 2026-12-15T15:30:46.514395Z
+        .updated = 2026-12-15T15:30:46.514395Z
 ```
 
 Lift the network flows (`inet:flow`) where the client has an associated port (`.port`):
@@ -411,8 +411,36 @@ inet:flow=d2e1e775e1e5f071e0437e0ccc3269c5
         :server = tcp://23.76.57.252:443
         :server.ip = 23.76.57.252
         :server.port = 443
-        .created = 2026-11-02T21:36:46.816238Z
-        .updated = 2026-11-02T21:36:46.816238Z
+        .created = 2026-12-15T15:30:46.566147Z
+        .updated = 2026-12-15T15:30:46.566147Z
+```
+
+Lift the email messages (`inet:email:message` nodes) that have attachments, ordered by how many (`.size`):
+
+```storm
+inet:email:message:attachments.size
+```
+
+```stormdoc
+storm> inet:email:message:attachments.size
+inet:email:message=1eae887e7bd7bce64f8dd912d18a0ef6
+        :attachments = ['b202418b61ec7e33e5a151417653952d']
+        :attachments.size = 1
+        :date = 2026-03-02T00:00:00Z
+        :from = ozzie@gmail.com
+        :subject = Notes from today
+        :to = ron_the_cat@proton.me
+        .created = 2026-12-15T15:30:46.689994Z
+        .updated = 2026-12-15T15:30:46.696405Z
+inet:email:message=3230e462966b388e4308f8697bc21a87
+        :attachments = ['17ac134c7cf1bf294a64bd99114918a2', 'b202418b61ec7e33e5a151417653952d']
+        :attachments.size = 2
+        :date = 2026-03-03T00:00:00Z
+        :from = ozzie@gmail.com
+        :subject = Report and notes
+        :to = ron_the_cat@proton.me
+        .created = 2026-12-15T15:30:46.698584Z
+        .updated = 2026-12-15T15:30:46.699331Z
 ```
 
 <a id="lift-prop-meta"></a>
@@ -497,13 +525,13 @@ it:exec:file:add=3b31a6976c742df40c811807848e5d1a
         :path.base = myfile.exe
         :path.ext = exe
         :time = 2026-04-23T05:44:27Z
-        .created = 2026-11-02T21:36:46.762973Z
-        .updated = 2026-11-02T21:36:46.762973Z
+        .created = 2026-12-15T15:30:46.411484Z
+        .updated = 2026-12-15T15:30:46.411484Z
 it:exec:fetch=f2ce4b194e58cccc9d2fce0aea614c3c
         :time = 2026-06-09T14:16:03Z
         :url = https://vertex.link/
-        .created = 2026-11-02T21:36:46.764055Z
-        .updated = 2026-11-02T21:36:46.764055Z
+        .created = 2026-12-15T15:30:46.415521Z
+        .updated = 2026-12-15T15:30:46.415521Z
 ```
 
 Lift all "authorable" nodes (all nodes of all forms that implement the `doc:authorable` interface) that have a `:creator:name` property:
@@ -518,21 +546,21 @@ it:app:yara:rule=2bfbc10e0473443d3d8cad299e98b6fc
         :created = 2025-12-22T00:00:00Z
         :creator:name = ozzie
         :text = Here is some detection logic.
-        .created = 2026-11-02T21:36:46.835855Z
-        .updated = 2026-11-02T21:36:46.835855Z
+        .created = 2026-12-15T15:30:46.788968Z
+        .updated = 2026-12-15T15:30:46.788968Z
 doc:report=c31ea497ceb9093f65ac8404d8994c30
         :creator:name = ozzie
         :published = 2026-02-07T00:00:00Z
         :publisher:name = vertex
         :title = Finally Some Good News
-        .created = 2026-11-02T21:36:46.834632Z
-        .updated = 2026-11-02T21:36:46.834632Z
+        .created = 2026-12-15T15:30:46.782268Z
+        .updated = 2026-12-15T15:30:46.782268Z
 doc:resume=df8861a98ee3d7bf3fd7e1ed898be7c0
         :created = 2027-04-12T00:00:00Z
         :creator:name = ron the cat
         :summary = Very food-motivated, will work hard for snacks.
-        .created = 2026-11-02T21:36:46.835283Z
-        .updated = 2026-11-02T21:36:46.835283Z
+        .created = 2026-12-15T15:30:46.786176Z
+        .updated = 2026-12-15T15:30:46.786176Z
 ```
 
 <a id="lift-prop-parent"></a>
@@ -564,8 +592,8 @@ it:host:posix:account=41c3a2889c7e549f07c80e9a59433685
         :shell.dir = /bin
         :shell.base = bash
         :username = ozzie
-        .created = 2026-11-02T21:36:46.743146Z
-        .updated = 2026-11-02T21:36:46.743146Z
+        .created = 2026-12-15T15:30:46.292669Z
+        .updated = 2026-12-15T15:30:46.292669Z
 it:host:windows:account=57ed60ffc7846d6dbbbde3e5ee2c6259
         :home = c:/users/ron the cat
         :home.dir = c:/users
@@ -573,8 +601,8 @@ it:host:windows:account=57ed60ffc7846d6dbbbde3e5ee2c6259
         :host = 786d4cb9ca06c4a0ccb781d92be294c3
         :id = S-1-5-21-4772941793-982498634-1278416829-1074
         :username = ron the cat
-        .created = 2026-11-02T21:36:46.744126Z
-        .updated = 2026-11-02T21:36:46.744126Z
+        .created = 2026-12-15T15:30:46.297664Z
+        .updated = 2026-12-15T15:30:46.297664Z
 ```
 
 <a id="lift-prop-standard"></a>
@@ -731,8 +759,8 @@ risk:compromise=0ba9429212d4740a132fb542aa210092
         :actor = 83117756880f808061ec46cc24117e73
         :name = very bad compromise
         :reporter:name = vertex
-        .created = 2026-11-02T21:36:46.898398Z
-        .updated = 2026-11-02T21:36:46.898398Z
+        .created = 2026-12-15T15:30:47.018834Z
+        .updated = 2026-12-15T15:30:47.018834Z
 ```
 
 Lift all of the email messages (`inet:email:message` nodes) with three or more attachments:
@@ -821,15 +849,15 @@ it:app:yara:rule=2bfbc10e0473443d3d8cad299e98b6fc
         :created = 2025-12-22T00:00:00Z
         :creator:name = ozzie
         :text = Here is some detection logic.
-        .created = 2026-11-02T21:36:46.835855Z
-        .updated = 2026-11-02T21:36:46.835855Z
+        .created = 2026-12-15T15:30:46.788968Z
+        .updated = 2026-12-15T15:30:46.788968Z
 doc:report=c31ea497ceb9093f65ac8404d8994c30
         :creator:name = ozzie
         :published = 2026-02-07T00:00:00Z
         :publisher:name = vertex
         :title = Finally Some Good News
-        .created = 2026-11-02T21:36:46.834632Z
-        .updated = 2026-11-02T21:36:46.834632Z
+        .created = 2026-12-15T15:30:46.782268Z
+        .updated = 2026-12-15T15:30:46.782268Z
 ```
 
 Lift the host event nodes (all nodes of all forms that implement the `it:host:event` interface) associated with the host name `ron-pc`:
@@ -844,8 +872,8 @@ it:exec:fetch=b3b5ebdc5b2d709e271a8dcab2c3e090
         :host = 3f50d79de334c2c270d382549865e87a
         :time = 2026-05-27T23:11:42Z
         :url = https://www.allthesnacks.com/
-        .created = 2026-11-02T21:36:46.937982Z
-        .updated = 2026-11-02T21:36:46.937982Z
+        .created = 2026-12-15T15:30:47.142643Z
+        .updated = 2026-12-15T15:30:47.142643Z
 it:exec:file:add=fab981f0e11c794e27343d9317aef71d
         :host = 3f50d79de334c2c270d382549865e87a
         :path = c:/users/ron the cat/myfile.txt
@@ -853,8 +881,8 @@ it:exec:file:add=fab981f0e11c794e27343d9317aef71d
         :path.base = myfile.txt
         :path.ext = txt
         :time = 2026-03-17T02:44:17Z
-        .created = 2026-11-02T21:36:46.937229Z
-        .updated = 2026-11-02T21:36:46.937229Z
+        .created = 2026-12-15T15:30:47.139974Z
+        .updated = 2026-12-15T15:30:47.139974Z
 ```
 
 > [!TIP]
@@ -892,15 +920,15 @@ risk:mitigation=79adc931278339ec3c6e3c9b7b29e08b
         :id = M1043
         :name = credential access protection (enterprise)
         :reporter:name = mitre
-        .created = 2026-11-02T21:36:46.945721Z
-        .updated = 2026-11-02T21:36:46.945721Z
+        .created = 2026-12-15T15:30:47.166681Z
+        .updated = 2026-12-15T15:30:47.166681Z
 meta:technique=9e992f2ce89d28df3c95123668e7c246
         :desc = Adversaries may attempt to access credential material stored in the process memory of the Local Security Authority Subsystem Service (LSASS).
         :id = T1003.001
         :name = LSASS memory (enterprise)
         :reporter:name = mitre
-        .created = 2026-11-02T21:36:46.944164Z
-        .updated = 2026-11-02T21:36:46.944164Z
+        .created = 2026-12-15T15:30:47.163287Z
+        .updated = 2026-12-15T15:30:47.163287Z
 ```
 
 Lift every stored file entry node with the specified file path:
@@ -917,8 +945,8 @@ file:mime:rar:entry=98fac5c3aed98cec9689425b523925d3
         :path.dir = c:/windows/system32/fonts
         :path.base = cmd.exe
         :path.ext = exe
-        .created = 2026-11-02T21:36:46.953121Z
-        .updated = 2026-11-02T21:36:46.953121Z
+        .created = 2026-12-15T15:30:47.189723Z
+        .updated = 2026-12-15T15:30:47.189723Z
 file:system:entry=a0800e96b16871449fed2dd2826566ad
         :created = 2026-06-22T09:25:14Z
         :host = 3f50d79de334c2c270d382549865e87a
@@ -926,8 +954,8 @@ file:system:entry=a0800e96b16871449fed2dd2826566ad
         :path.dir = c:/windows/system32/fonts
         :path.base = cmd.exe
         :path.ext = exe
-        .created = 2026-11-02T21:36:46.952357Z
-        .updated = 2026-11-02T21:36:46.952357Z
+        .created = 2026-12-15T15:30:47.18632Z
+        .updated = 2026-12-15T15:30:47.18632Z
 ```
 
 The stored file entry (`file:stored:entry`) parent form represents a file (`file:bytes`) stored in a specific location, with optional associated timestamps (e.g., `:created`, `:accessed`, etc.). It is extended by forms including `file:system:entry` (a file on a host file system) and archive files such as `file:archive:entry` or `file:mime:rar:entry`.
@@ -991,12 +1019,12 @@ ou:org:name~='^v.*x'
 storm> ou:org:name~='^v.*x'
 ou:org=0fbf25abeefbcf796de9bfd78ec917b3
         :name = Vertex
-        .created = 2026-11-02T21:36:46.963095Z
-        .updated = 2026-11-02T21:36:46.963095Z
+        .created = 2026-12-15T15:30:47.22815Z
+        .updated = 2026-12-15T15:30:47.22815Z
 ou:org=76a2c125510978776b41747a705aebc8
         :name = Vx Underground
-        .created = 2026-11-02T21:36:46.963596Z
-        .updated = 2026-11-02T21:36:46.963596Z
+        .created = 2026-12-15T15:30:47.229725Z
+        .updated = 2026-12-15T15:30:47.229725Z
 ```
 
 <a id="lift-prefix"></a>
@@ -1044,14 +1072,14 @@ file:mime:msdoc=c24d0127ad122c674fd1fa107ba479ca
         :application:name = Microsoft Word
         :author:name = DESKTOP-BCXJXDX
         :title = Perfectly Safe Document
-        .created = 2026-11-02T21:36:46.979011Z
-        .updated = 2026-11-02T21:36:46.979011Z
+        .created = 2026-12-15T15:30:47.277937Z
+        .updated = 2026-12-15T15:30:47.277937Z
 file:mime:msxls=c83dbc3bc82780aee5d62cc961e3fde7
         :application:name = Microsoft Excel
         :author:name = DESKTOP-KOCEDSI
         :title = Fine to Enable Macros
-        .created = 2026-11-02T21:36:46.980235Z
-        .updated = 2026-11-02T21:36:46.980235Z
+        .created = 2026-12-15T15:30:47.282528Z
+        .updated = 2026-12-15T15:30:47.282528Z
 ```
 
 Lift the tags (`syn:tag` nodes) in the `rep.alienvault` tree where the third tag element starts with the numeral `0`:
@@ -1066,14 +1094,14 @@ syn:tag=rep.alienvault.0_day
         :base = 0_day
         :depth = 2
         :up = rep.alienvault
-        .created = 2026-11-02T21:36:46.984541Z
-        .updated = 2026-11-02T21:36:46.984541Z
+        .created = 2026-12-15T15:30:47.296593Z
+        .updated = 2026-12-15T15:30:47.296593Z
 syn:tag=rep.alienvault.0ktapus
         :base = 0ktapus
         :depth = 2
         :up = rep.alienvault
-        .created = 2026-11-02T21:36:46.985151Z
-        .updated = 2026-11-02T21:36:46.985151Z
+        .created = 2026-12-15T15:30:47.298965Z
+        .updated = 2026-12-15T15:30:47.298965Z
 ```
 
 > [!TIP]
@@ -1115,8 +1143,8 @@ inet:dns:a=('geometrypath.com', '197.43.22.108')
         :seen.max = 2025-10-06T17:57:55Z
         :seen.duration = 200D 23:49:12
         :seen.precision = microsecond
-        .created = 2026-11-02T21:36:46.995161Z
-        .updated = 2026-11-02T21:36:46.995856Z
+        .created = 2026-12-15T15:30:47.327688Z
+        .updated = 2026-12-15T15:30:47.329911Z
 inet:dns:a=('easymathpath.com', '135.125.78.187')
         :fqdn = easymathpath.com
         :ip = 135.125.78.187
@@ -1125,8 +1153,8 @@ inet:dns:a=('easymathpath.com', '135.125.78.187')
         :seen.max = 2025-07-22T01:50:54Z
         :seen.duration = 23D 13:36:47
         :seen.precision = microsecond
-        .created = 2026-11-02T21:36:46.991191Z
-        .updated = 2026-11-02T21:36:46.991918Z
+        .created = 2026-12-15T15:30:47.314447Z
+        .updated = 2026-12-15T15:30:47.318968Z
 inet:dns:a=('mathpath.com', '206.57.19.28')
         :fqdn = mathpath.com
         :ip = 206.57.19.28
@@ -1135,8 +1163,8 @@ inet:dns:a=('mathpath.com', '206.57.19.28')
         :seen.max = 2025-07-28T23:29:15Z
         :seen.duration = 21D 08:42:11
         :seen.precision = microsecond
-        .created = 2026-11-02T21:36:46.993908Z
-        .updated = 2026-11-02T21:36:46.994586Z
+        .created = 2026-12-15T15:30:47.323675Z
+        .updated = 2026-12-15T15:30:47.325667Z
 inet:dns:a=('hardmathpath.com', '42.27.18.56')
         :fqdn = hardmathpath.com
         :ip = 42.27.18.56
@@ -1145,8 +1173,8 @@ inet:dns:a=('hardmathpath.com', '42.27.18.56')
         :seen.max = 2025-09-06T05:26:19Z
         :seen.duration = 53D 07:23:19
         :seen.precision = microsecond
-        .created = 2026-11-02T21:36:46.992581Z
-        .updated = 2026-11-02T21:36:46.993313Z
+        .created = 2026-12-15T15:30:47.32065Z
+        .updated = 2026-12-15T15:30:47.322468Z
 ```
 
 Lift the DNS requests that occurred on May 3, 2023 between 2100 and 2200:
@@ -1160,8 +1188,8 @@ storm> inet:dns:request:time@=('2023/05/03 21:00', '2023/05/03 22:00')
 inet:dns:request=cf6ef1bb3c260a805d08a1bc9c9cd312
         :query:name = vertex.link
         :time = 2023-05-03T21:09:04Z
-        .created = 2026-11-02T21:36:47.000483Z
-        .updated = 2026-11-02T21:36:47.000483Z
+        .created = 2026-12-15T15:30:47.341556Z
+        .updated = 2026-12-15T15:30:47.341556Z
 ```
 
 Lift the reports that were published within the past day:
@@ -1301,26 +1329,26 @@ syn:tag=rep.talos.plugx
         :base = plugx
         :depth = 2
         :up = rep.talos
-        .created = 2026-11-02T21:36:47.054968Z
-        .updated = 2026-11-02T21:36:47.054968Z
+        .created = 2026-12-15T15:30:47.535264Z
+        .updated = 2026-12-15T15:30:47.535264Z
 syn:tag=rep.eset.korplug
         :base = korplug
         :depth = 2
         :up = rep.eset
-        .created = 2026-11-02T21:36:47.056086Z
-        .updated = 2026-11-02T21:36:47.056086Z
+        .created = 2026-12-15T15:30:47.543193Z
+        .updated = 2026-12-15T15:30:47.543193Z
 syn:tag=rep.mandiant.sogu
         :base = sogu
         :depth = 2
         :up = rep.mandiant
-        .created = 2026-11-02T21:36:47.056821Z
-        .updated = 2026-11-02T21:36:47.056821Z
+        .created = 2026-12-15T15:30:47.546848Z
+        .updated = 2026-12-15T15:30:47.546848Z
 syn:tag=rep.alienvault.kaba
         :base = kaba
         :depth = 2
         :up = rep.alienvault
-        .created = 2026-11-02T21:36:47.057271Z
-        .updated = 2026-11-02T21:36:47.057271Z
+        .created = 2026-12-15T15:30:47.550455Z
+        .updated = 2026-12-15T15:30:47.550455Z
 ```
 
 <a id="lift-proximity"></a>
@@ -1385,15 +1413,15 @@ risk:threat=99c6229aa0975472a861462f6e16e5f3
         :names = ['double dragon']
         :names.size = 1
         :reporter:name = lookout
-        .created = 2026-11-02T21:36:47.074951Z
-        .updated = 2026-11-02T21:36:47.075242Z
+        .created = 2026-12-15T15:30:47.618225Z
+        .updated = 2026-12-15T15:30:47.620515Z
 risk:threat=e8eae5548b6e081db86d82daeca61849
         :name = iron liberty
         :names = ['dragonfly']
         :names.size = 1
         :reporter:name = sophos
-        .created = 2026-11-02T21:36:47.075805Z
-        .updated = 2026-11-02T21:36:47.07603Z
+        .created = 2026-12-15T15:30:47.623307Z
+        .updated = 2026-12-15T15:30:47.624916Z
 ```
 
 **Usage Notes:**
@@ -1447,14 +1475,14 @@ inet:fqdn=kg-news.org
         :issuffix = false
         :iszone = true
         :zone = kg-news.org
-        .created = 2026-11-02T21:36:47.084951Z
-        .updated = 2026-11-02T21:36:47.085705Z
+        .created = 2026-12-15T15:30:47.661858Z
+        .updated = 2026-12-15T15:30:47.666Z
         #rep.eset.sednit
 inet:ip=92.114.92.125
         :type = unicast
         :version = 4
-        .created = 2026-11-02T21:36:47.086275Z
-        .updated = 2026-11-02T21:36:47.08649Z
+        .created = 2026-12-15T15:30:47.669357Z
+        .updated = 2026-12-15T15:30:47.670691Z
         #rep.eset.sednit
 ```
 
@@ -1472,14 +1500,14 @@ inet:fqdn=ca2.vpn.airdns.org
         :issuffix = false
         :iszone = false
         :zone = airdns.org
-        .created = 2026-11-02T21:36:47.090439Z
-        .updated = 2026-11-02T21:36:47.092444Z
+        .created = 2026-12-15T15:30:47.719486Z
+        .updated = 2026-12-15T15:30:47.726017Z
         #cno.infra.anon.vpn
 inet:ip=104.244.73.193
         :type = unicast
         :version = 4
-        .created = 2026-11-02T21:36:47.09318Z
-        .updated = 2026-11-02T21:36:47.093573Z
+        .created = 2026-12-15T15:30:47.728651Z
+        .updated = 2026-12-15T15:30:47.730022Z
         #cno.infra.anon.tor.exit
 ```
 
@@ -1527,8 +1555,8 @@ entity:campaign=a9bc5220a496202339356cf33e3442ed
         :period.duration = 5D 00:00:00
         :period.precision = microsecond
         :reporter:name = Vertex
-        .created = 2026-11-02T21:36:47.107467Z
-        .updated = 2026-11-02T21:36:47.107799Z
+        .created = 2026-12-15T15:30:47.787006Z
+        .updated = 2026-12-15T15:30:47.788398Z
         #cno.threat.wobbly_emu
 risk:attack=77a65b686c0478674eb9532a2aa09ea0
         :actor:name = Wobbly Emu
@@ -1539,8 +1567,8 @@ risk:attack=77a65b686c0478674eb9532a2aa09ea0
         :period.duration = 00:00:00.000001
         :period.precision = microsecond
         :reporter:name = Vertex
-        .created = 2026-11-02T21:36:47.104833Z
-        .updated = 2026-11-02T21:36:47.105862Z
+        .created = 2026-12-15T15:30:47.781985Z
+        .updated = 2026-12-15T15:30:47.784098Z
         #cno.threat.wobbly_emu
 risk:extortion=585c0a4a558126c7d22c2eab48808a05
         :actor:name = Wobbly Emu
@@ -1551,8 +1579,8 @@ risk:extortion=585c0a4a558126c7d22c2eab48808a05
         :period.duration = 00:00:00.000001
         :period.precision = microsecond
         :reporter:name = Vertex
-        .created = 2026-11-02T21:36:47.108547Z
-        .updated = 2026-11-02T21:36:47.108808Z
+        .created = 2026-12-15T15:30:47.789975Z
+        .updated = 2026-12-15T15:30:47.790885Z
         #cno.threat.wobbly_emu
 ```
 
@@ -1624,14 +1652,14 @@ inet:fqdn=marsupialsrule.com
         :issuffix = false
         :iszone = true
         :zone = marsupialsrule.com
-        .created = 2026-11-02T21:36:47.1409Z
-        .updated = 2026-11-02T21:36:47.142775Z
+        .created = 2026-12-15T15:30:47.915879Z
+        .updated = 2026-12-15T15:30:47.918989Z
         #cno.threat.vicious_wombat:tlp = amber
 inet:ip=5.6.7.8
         :type = unicast
         :version = 4
-        .created = 2026-11-02T21:36:46.814556Z
-        .updated = 2026-11-02T21:36:47.13849Z
+        .created = 2026-12-15T15:30:46.561556Z
+        .updated = 2026-12-15T15:30:47.913219Z
         #cno.threat.vicious_wombat:tlp = amber-strict
 ```
 
@@ -1646,14 +1674,14 @@ storm> inet:ip#cno.infra.dns.sink.hole:confidence
 inet:ip=45.56.77.175
         :type = unicast
         :version = 4
-        .created = 2026-11-02T21:36:47.152832Z
-        .updated = 2026-11-02T21:36:47.153594Z
+        .created = 2026-12-15T15:30:47.941651Z
+        .updated = 2026-12-15T15:30:47.942488Z
         #cno.infra.dns.sink.hole:confidence = low
 inet:ip=69.195.129.72
         :type = unicast
         :version = 4
-        .created = 2026-11-02T21:36:46.857615Z
-        .updated = 2026-11-02T21:36:47.151678Z
+        .created = 2026-12-15T15:30:46.863526Z
+        .updated = 2026-12-15T15:30:47.940283Z
         #cno.infra.dns.sink.hole:confidence = high
 ```
 
@@ -1687,8 +1715,8 @@ storm> #cno.threat.vicious_wombat:tlp<amber
 inet:email=fuzzywuzzy@cutebutdeadly.org
         :fqdn = cutebutdeadly.org
         :username = fuzzywuzzy
-        .created = 2026-11-02T21:36:47.164803Z
-        .updated = 2026-11-02T21:36:47.165791Z
+        .created = 2026-12-15T15:30:47.968129Z
+        .updated = 2026-12-15T15:30:47.969772Z
         #cno.threat.vicious_wombat:tlp = clear
 inet:fqdn=combatwombat.net
         :domain = net
@@ -1696,8 +1724,8 @@ inet:fqdn=combatwombat.net
         :issuffix = false
         :iszone = true
         :zone = combatwombat.net
-        .created = 2026-11-02T21:36:47.163088Z
-        .updated = 2026-11-02T21:36:47.163965Z
+        .created = 2026-12-15T15:30:47.964418Z
+        .updated = 2026-12-15T15:30:47.966805Z
         #cno.threat.vicious_wombat:tlp = green
 ```
 
@@ -1715,8 +1743,8 @@ storm> inet:ip#cno.infra.dns.sink.hole:confidence=high
 inet:ip=69.195.129.72
         :type = unicast
         :version = 4
-        .created = 2026-11-02T21:36:46.857615Z
-        .updated = 2026-11-02T21:36:47.151678Z
+        .created = 2026-12-15T15:30:46.863526Z
+        .updated = 2026-12-15T15:30:47.940283Z
         #cno.infra.dns.sink.hole:confidence = high
 ```
 
@@ -1801,34 +1829,34 @@ inet:ip=197.155.229.194
         :place:loc = zw.ha.harare
         :type = unicast
         :version = 4
-        .created = 2026-11-02T21:36:47.187377Z
-        .updated = 2026-11-02T21:36:47.187616Z
+        .created = 2026-12-15T15:30:48.06874Z
+        .updated = 2026-12-15T15:30:48.069916Z
 inet:ip=41.221.147.14
         :place:loc = zw
         :type = unicast
         :version = 4
-        .created = 2026-11-02T21:36:47.188014Z
-        .updated = 2026-11-02T21:36:47.188188Z
+        .created = 2026-12-15T15:30:48.071678Z
+        .updated = 2026-12-15T15:30:48.072772Z
 inet:ip=41.164.23.42
         :asn = 36937
         :place:loc = za.wc.worcester
         :type = unicast
         :version = 4
-        .created = 2026-11-02T21:36:46.781506Z
-        .updated = 2026-11-02T21:36:47.188606Z
+        .created = 2026-12-15T15:30:46.471499Z
+        .updated = 2026-12-15T15:30:48.074405Z
 inet:ip=155.254.9.3
         :asn = 19754
         :place:loc = us.mt.three forks
         :type = unicast
         :version = 4
-        .created = 2026-11-02T21:36:46.782364Z
-        .updated = 2026-11-02T21:36:47.189004Z
+        .created = 2026-12-15T15:30:46.474697Z
+        .updated = 2026-12-15T15:30:48.076189Z
 inet:ip=102.64.66.222
         :place:loc = tz.02.dar es salaam
         :type = unicast
         :version = 4
-        .created = 2026-11-02T21:36:47.189373Z
-        .updated = 2026-11-02T21:36:47.189557Z
+        .created = 2026-12-15T15:30:48.077784Z
+        .updated = 2026-12-15T15:30:48.079113Z
 ```
 
 Lift five IP addresses (`inet:ip` nodes) (sorted descending based on the integer value of the `inet:ip` primary property):
@@ -1843,31 +1871,31 @@ inet:ip=2607:9000:0:85:68a3:75b4:13ab:770a
         :scope = global
         :type = unicast
         :version = 6
-        .created = 2026-11-02T21:36:47.115229Z
-        .updated = 2026-11-02T21:36:47.115543Z
+        .created = 2026-12-15T15:30:47.820178Z
+        .updated = 2026-12-15T15:30:47.821151Z
         #cno.infra.anon.vpn = 2023-08-15T00:12:15Z - 2023-12-05T23:12:54Z
 inet:ip=2600:1419:9c00:283::356e
         :scope = global
         :type = unicast
         :version = 6
-        .created = 2026-11-02T21:36:46.755344Z
-        .updated = 2026-11-02T21:36:46.755344Z
+        .created = 2026-12-15T15:30:46.327566Z
+        .updated = 2026-12-15T15:30:46.327566Z
 inet:ip=255.255.255.255
         :type = private
         :version = 4
-        .created = 2026-11-02T21:36:47.194859Z
-        .updated = 2026-11-02T21:36:47.194859Z
+        .created = 2026-12-15T15:30:48.100181Z
+        .updated = 2026-12-15T15:30:48.100181Z
 inet:ip=223.159.33.195
         :type = unicast
         :version = 4
-        .created = 2026-11-02T21:36:47.195319Z
-        .updated = 2026-11-02T21:36:47.195319Z
+        .created = 2026-12-15T15:30:48.102216Z
+        .updated = 2026-12-15T15:30:48.102216Z
 inet:ip=217.148.143.196
         :asn = 9009
         :type = unicast
         :version = 4
-        .created = 2026-11-02T21:36:47.049978Z
-        .updated = 2026-11-02T21:36:47.050174Z
+        .created = 2026-12-15T15:30:47.51428Z
+        .updated = 2026-12-15T15:30:47.514996Z
 ```
 
 Lift the five most recently-created email addresses (`inet:email` nodes) (sorted descending by the `.created` property value):
@@ -1881,28 +1909,28 @@ storm> reverse ( inet:email.created ) | limit 5
 inet:email=illia.volochii@gmail.com
         :fqdn = gmail.com
         :username = illia.volochii
-        .created = 2026-11-02T21:36:47.20981Z
-        .updated = 2026-11-02T21:36:47.20981Z
+        .created = 2026-12-15T15:30:48.177448Z
+        .updated = 2026-12-15T15:30:48.177448Z
 inet:email=dholth@fastmail.fm
         :fqdn = fastmail.fm
         :username = dholth
-        .created = 2026-11-02T21:36:47.208666Z
-        .updated = 2026-11-02T21:36:47.208666Z
+        .created = 2026-12-15T15:30:48.17298Z
+        .updated = 2026-12-15T15:30:48.17298Z
 inet:email=alex.gronholm@nextday.fi
         :fqdn = nextday.fi
         :username = alex.gronholm
-        .created = 2026-11-02T21:36:47.207439Z
-        .updated = 2026-11-02T21:36:47.207439Z
+        .created = 2026-12-15T15:30:48.16815Z
+        .updated = 2026-12-15T15:30:48.16815Z
 inet:email=support@hammer-software.com
         :fqdn = hammer-software.com
         :username = support
-        .created = 2026-11-02T21:36:47.206426Z
-        .updated = 2026-11-02T21:36:47.206426Z
+        .created = 2026-12-15T15:30:48.164439Z
+        .updated = 2026-12-15T15:30:48.164439Z
 inet:email=20231128124623.11d85d83ed11a341@adnoc.ae
         :fqdn = adnoc.ae
         :username = 20231128124623.11d85d83ed11a341
-        .created = 2026-11-02T21:36:47.205891Z
-        .updated = 2026-11-02T21:36:47.205891Z
+        .created = 2026-12-15T15:30:48.162452Z
+        .updated = 2026-12-15T15:30:48.162452Z
 ```
 
 > [!NOTE]
@@ -1933,8 +1961,8 @@ inet:ip=8.8.8.8
         :asn = 15169
         :type = unicast
         :version = 4
-        .created = 2026-11-02T21:36:47.05054Z
-        .updated = 2026-11-02T21:36:47.050735Z
+        .created = 2026-12-15T15:30:47.516249Z
+        .updated = 2026-12-15T15:30:47.517139Z
 ```
 
 The try operator is generally not necessary for interactive Storm queries. However, it can be very useful for more complex Storm queries or Storm-based automation (see [Storm Reference - Automation](storm_ref_automation.md#storm-ref-automation)), where a single badly-formatted lift operation (potentially relying on input or data from a third-party data source) could cause the query to fail during execution.
@@ -1971,6 +1999,6 @@ storm> inet:email?='ron[at]vertex.link' inet:email?='ozzie@vertex.link'
 inet:email=ozzie@vertex.link
         :fqdn = vertex.link
         :username = ozzie
-        .created = 2026-11-02T21:36:47.226603Z
-        .updated = 2026-11-02T21:36:47.226603Z
+        .created = 2026-12-15T15:30:48.242198Z
+        .updated = 2026-12-15T15:30:48.242198Z
 ```

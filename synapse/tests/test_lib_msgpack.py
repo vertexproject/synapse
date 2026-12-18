@@ -99,6 +99,7 @@ class MsgPackTest(s_t_utils.SynTest):
             self.sorteq(items, [t0, t1])
 
             fd.close()
+
     def test_msgpack_iterfd(self):
         self.checkIterfd(s_msgpack.en)
         self.checkIterfd(s_msgpack._fallback_en)

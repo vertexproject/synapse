@@ -1489,7 +1489,6 @@ class AstTest(s_test.SynTest):
             self.len(5, await core.nodes('test:str=foo :net -> *'))
             self.len(4, await core.nodes('test:str=foo :net -> inet:ip'))
 
-            # TODO: skip min/max props somehow to avoid getting them twice?
             self.len(6, await core.nodes('inet:net=1.2.3.4/30 -> *'))
             self.len(6, await core.nodes('inet:net=1.2.3.4/30 -> inet:ip'))
 
@@ -4224,13 +4223,7 @@ class AstTest(s_test.SynTest):
                     calls = []
 
                     self.len(2, await core.nodes('test:int::type::somestr=bar'))
-                    # TODO polyprop pivlift optimization
                     self.eq(calls, [('prop', 'test:int:type')])
-                    # self.eq(calls, [
-                    #    ('valu', 'test:str2:somestr', '=', 'bar'),
-                    #    ('valu', 'test:str:somestr', '=', 'bar'),
-                    #    ('valu', 'test:int:type', '=', 'foo')
-                    # ])
 
     async def test_ast_pivchain_form_scope(self):
         '''
@@ -5897,6 +5890,154 @@ class AstTest(s_test.SynTest):
             _assert_edge(msgs, small, {'type': 'prop', 'prop': 'polyarry2', 'reverse': True}, nidx=1)
             _assert_edge(msgs, small, {'type': 'edge', 'verb': 'refs', 'reverse': True}, nidx=2)
             _assert_edge(msgs, small, {'type': 'edge', 'verb': '_someedge', 'reverse': True}, nidx=3)
+
+            # selector records the interface or form name that selected a node
+            await core.addTagProp('_score', ('int', {}), {})
+            q = '''[
+                (it:host=(h0,) :name=foo +#foo.bar=2021 +#foo.bar:_score=10)
+                (it:physical:host=(h1,) :name=foo +#foo.bar=2021 +#foo.bar:_score=10)
+                (it:virtual:host=(h2,) :name=bar :parent={it:physical:host=(h1,)})
+                (it:cloud:host=(h3,) :name=foo :id=abc :parent={it:physical:host=(h1,)})
+                (file:bytes=(f0,) :md5=d41d8cd98f00b204e9800998ecf8427e :sha1=da39a3ee5e6b4b0d3255bfef95601890afd80709)
+                (meta:rule=(r0,) :ids=(foo,))
+                (it:app:yara:rule=(r1,) :ids=(foo,))
+                (test:str=walk +(refs)> {it:host crypto:hash})
+                (test:str=it:host)
+                (inet:http:request=(r0,) :server=tcp://1.2.3.4:80)
+            ]'''
+            msgs = await core.stormlist(q)
+            self.stormHasNoWarnErr(msgs)
+
+            ifhash = {'type': 'interface', 'name': 'crypto:hash'}
+            ifsvc = {'type': 'interface', 'name': 'inet:service:object'}
+            pahost = {'type': 'form', 'name': 'it:host'}
+            pavirt = {'type': 'form', 'name': 'it:virtual:host'}
+            parule = {'type': 'form', 'name': 'meta:rule'}
+            phost = {'type': 'form', 'name': 'it:physical:host'}
+            chost = {'type': 'form', 'name': 'it:cloud:host'}
+            fstr = {'type': 'form', 'name': 'test:str'}
+            freq = {'type': 'form', 'name': 'inet:http:request'}
+
+            async def selector(text, opts=None):
+                if opts is None:
+                    opts = {'node:opts': {'selector': True}}
+
+                msgs = await core.stormlist(text, opts=opts)
+                self.stormHasNoWarnErr(msgs)
+                return sorted([(m[1][0][0], m[1][1].get('selector')) for m in msgs if m[0] == 'node'], key=str)
+
+            hosts = [
+                ('it:cloud:host', pahost),
+                ('it:host', pahost),
+                ('it:physical:host', pahost),
+                ('it:virtual:host', pahost),
+            ]
+            fooh = [
+                ('it:cloud:host', pahost),
+                ('it:host', pahost),
+                ('it:physical:host', pahost),
+            ]
+            tagh = [
+                ('it:host', pahost),
+                ('it:physical:host', pahost),
+            ]
+            hashes = [
+                ('crypto:hash:md5', ifhash),
+                ('crypto:hash:sha1', ifhash),
+            ]
+            rules = [('it:app:yara:rule', parule), ('meta:rule', parule)]
+
+            # lifts
+            self.eq(hashes, await selector('crypto:hash'))
+            self.eq(hosts, await selector('it:host'))
+            self.eq([('it:cloud:host', pavirt), ('it:virtual:host', pavirt)], await selector('it:virtual:host'))
+            self.eq(hosts, await selector('it:host:name'))
+            self.eq(fooh, await selector('it:host:name=foo'))
+            self.eq([('it:cloud:host', pahost), ('it:virtual:host', pahost)], await selector('it:host:parent::name=foo'))
+            self.eq([('it:cloud:host', ifsvc)], await selector('inet:service:object:id=abc'))
+            self.eq(hosts, await selector('it:host.created'))
+            self.eq(hosts, await selector('it:host.created>2000'))
+            self.eq(rules, await selector('meta:rule:ids*[=foo]'))
+            self.eq(rules, await selector('meta:rule:ids*[.type=base:id]'))
+            self.eq(tagh, await selector('it:host#foo.bar'))
+            self.eq(tagh, await selector('it:host#foo.bar=2021'))
+            self.eq(tagh, await selector('it:host#(foo.bar).min'))
+            self.eq(tagh, await selector('it:host#(foo.bar).min=2021'))
+            self.eq(tagh, await selector('it:host#foo.bar:_score=10'))
+            self.eq(sorted([('test:str', fstr)] + hosts, key=str), await selector('test:str=it:host $f=$node.value *$f'))
+
+            # a concrete form selects its own nodes; prefixes and tags set no selector
+            self.eq([('it:physical:host', phost)], await selector('it:physical:host'))
+            prefix = await selector('it:host*')
+            self.len(6, prefix)
+            self.true(all(n[1] is None for n in prefix))
+            self.eq([('it:host', None), ('it:physical:host', None), ('test:complexcomp', None)], await selector('#foo.bar'))
+
+            # filters and non-yielding commands keep it
+            self.eq(fooh, await selector('it:host +:name=foo | uniq | tee { +:name=foo }'))
+            self.eq(sorted(fooh * 2, key=str), await selector('it:host +:name=foo for $x in (1, 2) {}'))
+
+            # the same node may be selected by different names
+            self.eq([('it:cloud:host', pahost), ('it:host', pahost), ('it:physical:host', pahost), ('it:physical:host', phost)],
+                    await selector('tee { it:host:name=foo } { it:physical:host }'))
+
+            # explicit interface and parent form pivots set it
+            self.eq(hashes, await selector('file:bytes -> crypto:hash'))
+            self.eq([('it:physical:host', pahost)] * 2, await selector('it:host :parent -> it:host'))
+            self.eq([('it:physical:host', pahost)] * 2, await selector('$f=it:host it:host :parent -> $f'))
+            self.eq([('it:physical:host', phost)] * 2, await selector('it:host :parent -> it:physical:host'))
+            self.eq([('it:cloud:host', pahost), ('it:virtual:host', pahost)], await selector('it:physical:host -> it:host:parent'))
+
+            ifreq = {'type': 'interface', 'name': 'inet:proto:request'}
+            opts = {'node:opts': {'selector': True},
+                    'vars': {'p': 'inet:proto:request:server', 'l': ['inet:proto:request:server', 'inet:http:request:server']}}
+            self.eq([('inet:http:request', ifreq)], await selector('inet:server -> $p', opts=opts))
+            self.eq([('inet:http:request', freq), ('inet:http:request', ifreq)], await selector('inet:server -> $l', opts=opts))
+            self.eq([('inet:http:request', ifreq)], await selector('inet:ip=1.2.3.4 -> inet:proto:request:server.ip'))
+            self.eq([('inet:http:request', ifreq)], await selector('inet:ip=1.2.3.4 -> ($p).ip', opts=opts))
+            self.eq([('inet:http:request', freq), ('inet:http:request', ifreq)], await selector('inet:ip=1.2.3.4 -> ($l).ip', opts=opts))
+
+            # other pivots clear it
+            self.eq([('file:bytes', None)] * 2, await selector('crypto:hash <- *'))
+            self.eq([('crypto:hash:md5', None), ('crypto:hash:sha1', None)], await selector('file:bytes -> *'))
+
+            # edge walks with an interface or parent form destination set it
+            self.eq(hosts, await selector('test:str=walk -(refs)> it:host'))
+            self.eq(sorted(hashes + hosts, key=str), await selector('test:str=walk -(refs)> (crypto:hash, it:host)'))
+            self.eq([('it:cloud:host', pahost)], await selector('test:str=walk -(refs)> it:host:id'))
+            self.eq([('it:physical:host', phost)], await selector('test:str=walk -(refs)> it:physical:host'))
+            self.eq(sorted(hashes + [('it:physical:host', None)], key=str), await selector('test:str=walk -(refs)> (crypto:hash, it:physical*)'))
+            self.eq([('test:str', None)] * 4, await selector('it:host <(refs)- *'))
+
+            # a walk to several names prefers the node's own form, then the nearest parent form, then interfaces
+            self.eq([('it:cloud:host', chost)], await selector('test:str=walk -(refs)> (it:host, it:cloud:host) +it:cloud:host'))
+            self.eq([('it:cloud:host', pavirt)], await selector('test:str=walk -(refs)> (it:host, it:virtual:host) +it:cloud:host'))
+            self.eq([('it:cloud:host', pahost)], await selector('test:str=walk -(refs)> (inet:service:object, it:host) +it:cloud:host'))
+            self.eq([('it:cloud:host', ifsvc)], await selector('test:str=walk -(refs)> (meta:rule, inet:service:object) +it:cloud:host'))
+
+            # walks only use the destination names which matched the node, and never a wildcard
+            q = '''[
+                (it:cloud:host=(h4,) :name=noid)
+                (test:str=walk2 +(refs)> { it:cloud:host=(h4,) it:physical:host=(h1,) })
+                (test:str=n2 <(refs)+ { it:cloud:host=(h4,) })
+            ]'''
+            msgs = await core.stormlist(q)
+            self.stormHasNoWarnErr(msgs)
+
+            self.eq([('it:cloud:host', pahost)], await selector('test:str=walk2 -(refs)> (it:cloud:host:id, it:host) +:name=noid'))
+            self.eq([('it:cloud:host', ifsvc)], await selector('test:str=walk2 -(refs)> (it:host:id, inet:service:object)'))
+            self.eq([('it:cloud:host', pahost)], await selector('test:str=walk2 -(refs)> it:host:name=noid'))
+            self.eq([('it:cloud:host', chost)], await selector('test:str=walk2 -(refs)> (it:host:name, it:cloud:host:name)=noid'))
+            self.eq([('it:cloud:host', pahost), ('it:host', pahost), ('it:physical:host', pahost)],
+                    await selector('test:str=walk -(refs)> (it:host:name, it:cloud:host:id)=foo'))
+            self.eq([('it:cloud:host', pahost)], await selector('test:str=walk2 -(refs)> (it:host, it:physical:host)=(h4,)'))
+            self.eq([('it:cloud:host', None), ('it:physical:host', None)], await selector('test:str=walk2 -(refs)> (it:host, *)'))
+            self.eq([('it:cloud:host', pahost)], await selector('test:str=n2 <(refs)- it:host'))
+
+            # a wildcard which also matches the node leaves it unset unless a named destination matched it
+            self.eq([('it:physical:host', None)], await selector('test:str=walk2 -(refs)> it:physical*'))
+            self.eq([('it:cloud:host', None)], await selector('test:str=walk2 -(refs)> (it:host:id, it:cloud*)'))
+            self.eq([('it:cloud:host', pahost)], await selector('test:str=walk -(refs)> (it:host:id, it:cloud*)'))
 
     async def test_ast_varlistset(self):
 

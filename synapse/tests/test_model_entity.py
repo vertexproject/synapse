@@ -204,6 +204,10 @@ class EntityModelTest(s_t_utils.SynTest):
             # entity:authored links an actor to anything implementing doc:authorable.
             self.true(core.model.form('entity:authored').implements('entity:activity'))
 
+            display = core.model.type('entity:authored').info.get('display')
+            self.eq(['actor:name', 'actor::username', 'authorable::title', 'authorable::name', 'authorable::id'],
+                    [col['opts']['name'] for col in display['columns']])
+
             nodes = await core.nodes('''
                 $soft = {[ it:software=({"name": "beavertail"}) ]}
                 [ entity:authored=*
@@ -345,8 +349,6 @@ class EntityModelTest(s_t_utils.SynTest):
 
             self.eq(nodes[0].ndef[1], await core.callStorm('return({entity:campaign=({"id": "Bar"})})'))
 
-            # FIXME this seems like it should work...
-            # self.len(1, await core.nodes('entity:campaign --> entity:goal'))
             self.len(1, await core.nodes('entity:campaign -(supported)> entity:goal'))
             self.len(1, await core.nodes('entity:campaign:id=Foo :slogan -> lang:phrase'))
 

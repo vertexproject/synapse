@@ -1506,6 +1506,7 @@ class LibService(Lib):
         self.runt.confirm(('service', 'del'))
         return await self.runt.view.core.delStormSvc(name)
 
+    @stormfunc(readonly=True)
     async def _libSvcGet(self, name):
         ssvc = self.runt.view.core.getStormSvc(name)
         if ssvc is None:
@@ -2019,7 +2020,6 @@ class LibBase(Lib):
         valu = await tostor(valu)
 
         typeitem = self._reqTypeByName(name)
-        # TODO an eventual mapping between model types and storm prims
 
         norm, info = await typeitem.norm(valu)
         return typeitem.tostorm(norm, virts=info.get('virts'))
@@ -2912,8 +2912,6 @@ class LibAxon(Lib):
             'md5': hashes.get('md5'),
             'sha1': hashes.get('sha1'),
             'sha256': sha256,
-        # TODO: update once we know where this ends up in the model
-        #    'seen': now,
         }
 
         valu = {'sha256': sha256}
@@ -4586,6 +4584,9 @@ class Proxy(StormType):
             $doStuff($item)
         }
 
+    A method may only be called from a readonly Storm runtime if the remote
+    object marks it readonly safe with `@s_stormtypes.stormfunc(readonly=True)`.
+
     '''
     _storm_typename = 'telepath:proxy'
 
@@ -4604,11 +4605,16 @@ class Proxy(StormType):
 
         meth = getattr(self.proxy, name, None)
 
+        readonly = False
+        info = self.proxy.methinfo.get(name)
+        if info is not None:
+            readonly = info.get('storm:readonly', False)
+
         if isinstance(meth, s_telepath.GenrMethod):
-            return ProxyGenrMethod(meth)
+            return ProxyGenrMethod(meth, readonly=readonly)
 
         if isinstance(meth, s_telepath.Method):
-            return ProxyMethod(self.runt, meth)
+            return ProxyMethod(self.runt, meth, readonly=readonly)
 
     async def stormrepr(self):
         return f'{self._storm_typename}: {self.proxy}'
@@ -4627,15 +4633,16 @@ class ProxyMethod(StormType):
 
     _storm_typename = 'telepath:proxy:method'
 
-    def __init__(self, runt, meth, path=None):
+    def __init__(self, runt, meth, path=None, readonly=False):
         StormType.__init__(self, path=path)
         self.runt = runt
         self.meth = meth
+        self._storm_readonly = readonly
+        self._storm_funcpath = meth.name
 
     async def __call__(self, *args, **kwargs):
         args = await toprim(args)
         kwargs = await toprim(kwargs)
-        # TODO: storm types fromprim()
         ret = await self.meth(*args, **kwargs)
         if isinstance(ret, s_telepath.Share):
             self.runt.bus.onfini(ret)
@@ -4659,15 +4666,16 @@ class ProxyGenrMethod(StormType):
     '''
     _storm_typename = 'telepath:proxy:genrmethod'
 
-    def __init__(self, meth, path=None):
+    def __init__(self, meth, path=None, readonly=False):
         StormType.__init__(self, path=path)
         self.meth = meth
+        self._storm_readonly = readonly
+        self._storm_funcpath = meth.name
 
     async def __call__(self, *args, **kwargs):
         args = await toprim(args)
         kwargs = await toprim(kwargs)
         async for prim in self.meth(*args, **kwargs):
-            # TODO: storm types fromprim()
             yield prim
 
     async def stormrepr(self):
@@ -6604,7 +6612,6 @@ class Query(Prim):
 
 @registry.registerType
 class NodeProps(Dict):
-    # TODO How to document setitem ?
     '''
     A Storm Primitive representing the properties on a Node.
     '''
@@ -8279,7 +8286,7 @@ class Layer(Prim):
 
         self.runt.confirm(('telepath', 'open'))
 
-        async with await s_telepath.openurl(url):
+        async with await s_telepath.openurl(url, reqvalidcert=self.runt.view.core.reqValidCert):
             pass
 
         pdef = {
@@ -8320,7 +8327,7 @@ class Layer(Prim):
 
         self.runt.confirm(('telepath', 'open'))
 
-        async with await s_telepath.openurl(url):
+        async with await s_telepath.openurl(url, reqvalidcert=self.runt.view.core.reqValidCert):
             pass
 
         pdef = {
@@ -11243,7 +11250,6 @@ def fromprim(valu, path=None, basetypes=True):
         if isinstance(valu, str):
             return Str(valu, path=path)
 
-    # TODO: make s_node.Node a storm type itself?
     if isinstance(valu, s_node.NodeBase):
         return Node(valu, path=path)
 

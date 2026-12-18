@@ -15,6 +15,7 @@ from unittest import mock
 import synapse.exc as s_exc
 import synapse.axon as s_axon
 import synapse.common as s_common
+import synapse.telepath as s_telepath
 
 import synapse.lib.json as s_json
 import synapse.lib.time as s_time
@@ -4334,6 +4335,15 @@ class StormTypesTest(s_test.SynTest):
             async def ipv4s(self):
                 return ('1.2.3.4', '5.6.7.8')
 
+            @s_stormtypes.stormfunc(readonly=True)
+            async def rodoit(self, x):
+                return x + 30
+
+            @s_stormtypes.stormfunc(readonly=True)
+            async def rofqdns(self):
+                yield 'woot.com'
+                yield 'vertex.link'
+
         async with self.getTestCore() as core:
 
             fake = FakeService()
@@ -4366,6 +4376,29 @@ class StormTypesTest(s_test.SynTest):
 
             mesgs = await core.stormlist('$lib.print($lib.telepath.open($url).fqdns)', opts=opts)
             self.stormIsInPrint("telepath:proxy:genrmethod: <synapse.telepath.GenrMethod", mesgs)
+
+            # $lib.telepath.open() is not readonly safe, so hand a readonly runtime an open proxy
+            async def runro(text, prox):
+                query = await core.getStormQuery(text)
+                async with core.getStormRuntime(query, opts={'readonly': True, 'vars': {'prox': None}}) as runt:
+                    await runt.setVar('prox', s_stormtypes.Proxy(runt, prox))
+                    await alist(runt.execute())
+                    return runt.getVar('retn')
+
+            async with await s_telepath.openurl(lurl) as prox:
+
+                self.eq(40, await runro('$retn = $prox.rodoit($(10))', prox))
+
+                q = '$retn = () for $fqdn in $prox.rofqdns() { $retn.append($fqdn) }'
+                self.eq(['woot.com', 'vertex.link'], await runro(q, prox))
+
+                with self.raises(s_exc.IsReadOnly) as cm:
+                    await runro('$retn = $prox.doit($(10))', prox)
+                self.eq('doit() is not marked readonly safe.', cm.exception.get('mesg'))
+
+                with self.raises(s_exc.IsReadOnly) as cm:
+                    await runro('for $fqdn in $prox.fqdns() { }', prox)
+                self.eq('fqdns() is not marked readonly safe.', cm.exception.get('mesg'))
 
             unfo = await core.addUser('lowuesr')
             user = unfo.get('iden')
@@ -6761,7 +6794,6 @@ class StormTypesTest(s_test.SynTest):
                 self.stormIsInErr("Unexpected token '}' at line 1, column 10", mesgs)
 
                 ##################
-                # TODO - this is not a good way to test this since nodeedit log offsets map to nexus log offsets
                 nexteditoffs = await core.getNexsIndx() + 6
 
                 await core.nodes('$lib.queue.add(foo)')

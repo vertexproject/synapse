@@ -1196,7 +1196,6 @@ class Url(s_types.Str):
         queryrem = ''
         if '?' in valu:
             valu, queryrem = valu.split('?', 1)
-            # TODO break out query params separately
 
         # the authority ends at the first / or # (the query was split off above)
         fragpart = ''
@@ -1677,6 +1676,16 @@ modeldefs = (
                     ('base:activity', {}),
                     ('inet:proto:link', {}),
                 ),
+                'display': {
+                    'columns': (
+                        {'type': 'prop', 'opts': {'name': 'period.began'}},
+                        {'type': 'prop', 'opts': {'name': 'period.ended'}},
+                        {'type': 'prop', 'opts': {'name': 'client.ip'}},
+                        {'type': 'prop', 'opts': {'name': 'client.port'}},
+                        {'type': 'prop', 'opts': {'name': 'server.ip'}},
+                        {'type': 'prop', 'opts': {'name': 'server.port'}},
+                    ),
+                },
                 'props': (
                     ('server:txfiles', ('file:attachment', {}), {
                         'array': {},
@@ -2055,6 +2064,14 @@ modeldefs = (
                     ('meta:usable', {}),
                     ('meta:observable', {}),
                 ),
+                'display': {
+                    'columns': (
+                        {'type': 'prop', 'opts': {'name': 'url'}},
+                        {'type': 'prop', 'opts': {'name': 'file::sha256'}},
+                        {'type': 'prop', 'opts': {'name': 'seen.min'}},
+                        {'type': 'prop', 'opts': {'name': 'seen.max'}},
+                    ),
+                },
                 'props': (
                     ('url', ('inet:url', {}), {
                         'computed': True,

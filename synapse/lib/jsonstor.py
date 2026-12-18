@@ -18,10 +18,6 @@ class JsonStor(s_base.Base):
     '''
     A filesystem like storage mechanism that allows hirarchical lookup of
     reference counted "objects" that have individually editable properties.
-
-    #TODO json validation by path glob matches? (persists?)
-    #TODO GUID ACCESS with index generation by type
-    #TODO registered types jsonschema with optional write-back validation
     '''
     async def __anit__(self, slab, pref):
 
@@ -415,10 +411,6 @@ class JsonStorCell(s_cell.Cell):
 
     cellapi = JsonStorApi
 
-    # JsonStor storage is forward compatible and is migrated in place.
-    # TODO - Allow this before leaving beta and we allow the migration for existing services.
-    # reject2xStorage = False
-
     async def initServiceStorage(self):
         self.jsonstor = await JsonStor.anit(self.slab, 'jsonstor')
         self.multique = await s_lmdbslab.MultiQueue.anit(self.slab, 'multique')
@@ -601,7 +593,8 @@ class HasJsonStor:
         # returns a live proxy via the telepath client; a cell configured
         # without an AHA client fails to resolve the jsonstor only when it is
         # actually used.
-        self._has_jsonstor_client = await s_telepath.ClientV2.anit('aha://jsonstor...', onlink=self._onLinkJsonStor)
+        self._has_jsonstor_client = await s_telepath.ClientV2.anit('aha://jsonstor...', onlink=self._onLinkJsonStor,
+                                                                  reqvalidcert=self.reqValidCert)
         self.onfini(self._has_jsonstor_client)
 
         # set up our jsonstor before delegating so the rest of the storage init

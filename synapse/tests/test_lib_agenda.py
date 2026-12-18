@@ -2103,3 +2103,35 @@ class AgendaTest(s_t_utils.SynTest):
                     cdef00 = await core00.callStorm(get_cron, opts=opts)
                     self.eq(cdef00.get('affinity'), '01.cortex...')
                     self.true(cdef00.get('lastresult', '').startswith('finished successfully'))
+
+                    # a cron job whose affinity service presents a revoked cert runs locally
+                    hash01 = core01.certdir.getHostCertHash('01.cortex.synapse')
+                    await aha.revokeAhaCert(hash01)
+
+                    for _ in range(200):
+                        if core00.isCertRevoked(hash01):
+                            break
+                        await asyncio.sleep(0.05)
+
+                    self.true(core00.isCertRevoked(hash01))
+
+                    evt.clear()
+                    guid = s_common.guid()
+                    cdef = {
+                        'user': core00.auth.rootuser.iden,
+                        'creator': core00.auth.rootuser.iden,
+                        'iden': guid,
+                        'storm': '[inet:asn=43]',
+                        'reqs': {'now': True},
+                        'affinity': '01.cortex...',
+                    }
+
+                    with self.getLoggerStream('synapse.lib.agenda') as stream:
+                        await core00.addCronJob(cdef)
+                        await stream.expect(f'Certificate has been revoked certhash={hash01}.', timeout=12)
+
+                    self.true(await asyncio.wait_for(evt.wait(), timeout=12))
+
+                    cdef00 = await core00.callStorm(get_cron, opts={'vars': {'iden': guid}})
+                    self.true(cdef00.get('lastresult', '').startswith('finished successfully'))
+                    self.len(1, await core00.nodes('inet:asn=43'))

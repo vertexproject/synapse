@@ -9,6 +9,7 @@
 - [aha.mirror](syn_tools_aha_mirror.md)
 - [aha.provision.service](syn_tools_aha_provision_service.md)
 - [aha.provision.user](syn_tools_aha_provision_user.md)
+- [aha.revoke](syn_tools_aha_revoke.md)
 - [axon.copy](syn_tools_axon_copy.md)
 - [axon.put](syn_tools_axon_put.md)
 - [axon.get](syn_tools_axon_get.md)

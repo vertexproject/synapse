@@ -1,5 +1,6 @@
 import os
 import copy
+import regex
 import random
 import asyncio
 import logging
@@ -14,6 +15,7 @@ import synapse.telepath as s_telepath
 import synapse.lib.base as s_base
 import synapse.lib.cell as s_cell
 import synapse.lib.coro as s_coro
+import synapse.lib.const as s_const
 import synapse.lib.nexus as s_nexus
 import synapse.lib.queue as s_queue
 import synapse.lib.config as s_config
@@ -25,6 +27,8 @@ import synapse.lib.urlhelp as s_urlhelp
 import synapse.lib.provision as s_provision
 
 logger = logging.getLogger(__name__)
+
+certhashre = regex.compile('^[0-9a-f]{64}$')
 
 _provSvcSchema = {
     'type': 'object',
@@ -106,6 +110,38 @@ class AhaServicesV3(s_httpapi.Handler):
 
         return self.sendRestRetn(ret)
 
+class AhaCertsRevokeV3(s_httpapi.Handler):
+
+    async def post(self):
+
+        if not await self.reqAuthAdmin():
+            return
+
+        body = self.getJsonBody(validator=s_schemas.reqValidAhaRevokeCert)
+        if body is None:
+            return
+
+        useriden = await self.useriden()
+
+        try:
+            info = await self.cell.revokeAhaCert(body['certhash'], reason=body.get('reason'), user=useriden)
+        except s_exc.SynErr as e:
+            return self.sendRestExc(e, status_code=s_httpapi.HTTPStatus.BAD_REQUEST)
+
+        return self.sendRestRetn(info)
+
+class AhaCertsRevokedV3(s_httpapi.Handler):
+
+    async def get(self):
+
+        if not await self.reqAuthAdmin():
+            return
+
+        if not await self.reqNoBody():
+            return
+
+        return self.sendRestRetn([info async for info in self.cell.getRevokedCerts()])
+
 class AhaApi(s_cell.CellApi):
 
     @s_cell.adminapi()
@@ -166,13 +202,38 @@ class AhaApi(s_cell.CellApi):
             yield svcentry
 
     @s_cell.adminapi()
-    async def getAhaTopo(self):
+    async def getAhaTopo(self, *, durahash=None):
         '''
-        Yield AHA topology messages ( svc:add / svc:del / svc:sync ) beginning
-        with a snapshot of all current services followed by live updates.
+        Yield AHA topology messages ( aha:servers / svc:add / svc:mod / svc:del /
+        svc:lead / cert:revoke / svc:sync ) beginning with a snapshot of the AHA
+        servers, all current services, and the durable messages ( cert:revoke )
+        after the durahash, followed by live updates.
+
+        Durable messages carry a durahash, which is the SHA256 of the message,
+        and the prevhash of the durable message before it.
+
+        A mirror which does not have the durahash first syncs with its leader,
+        so it only raises BadDuraHash when the leader does not have it either.
+
+        Args:
+            durahash (str): The durahash of the last durable message the caller has handled.
+
+        Raises:
+            s_exc.BadDuraHash: If AHA does not have a durable message with the durahash.
         '''
-        async for mesg in self.cell.getAhaTopo():
+        async for mesg in self.cell.getAhaTopo(durahash=durahash):
             yield mesg
+
+    @s_cell.adminapi(log=True)
+    async def revokeAhaCert(self, certhash, *, reason=None):
+        '''
+        Revoke a TLS certificate by the lowercase hex SHA256 hash of its DER bytes.
+
+        The optional reason is a string of at most 1024 characters.
+
+        Returns the revoked certificate record, or None if it was already revoked.
+        '''
+        return await self.cell.revokeAhaCert(certhash, reason=reason, user=self.user.iden)
 
     async def getAhaSvcsByType(self, celltype, *, online=True):
         '''
@@ -260,7 +321,8 @@ class AhaApi(s_cell.CellApi):
 
     async def delAhaSvc(self, name):
         '''
-        Remove an AHA service entry.
+        Remove an AHA service entry, and the leadership term naming the service when
+        no service of its type remains. Returns True if either was removed.
         '''
         await self._reqUserAllowed(('aha', 'service', 'del'))
         return await self.cell.delAhaSvc(name)
@@ -387,33 +449,42 @@ class ProvDmon(s_daemon.Daemon):
         await s_daemon.Daemon.__anit__(self)
 
     async def _getSharedItem(self, name):
+
+        # an expired entry is removed and refused as if it were missing
+        now = s_common.now()
+
         provinfo = await self.aha.getAhaSvcProv(name)
         if provinfo is not None:
             await self.aha.delAhaSvcProv(name)
-            conf = provinfo.get('conf', {})
-            anam = conf.get('aha:name')
-            anet = conf.get('aha:network')
-            mesg = f'Retrieved service provisioning info for {anam}.{anet} iden {name}'
-            logger.info(mesg, extra=self.aha.getLogExtra(iden=name, name=anam, netw=anet))
-            return ProvApi(self.aha, provinfo)
+            if provinfo.get('expires', 0) > now:
+                conf = provinfo.get('conf', {})
+                anam = conf.get('aha:name')
+                anet = conf.get('aha:network')
+                mesg = f'Retrieved service provisioning info for {anam}.{anet} iden {name}'
+                logger.info(mesg, extra=self.aha.getLogExtra(iden=name, name=anam, netw=anet))
+                return ProvApi(self.aha, provinfo)
 
         userinfo = await self.aha.getAhaUserEnroll(name)
         if userinfo is not None:
-            unam = userinfo.get('name')
-            mesg = f'Retrieved user provisioning info for {unam} iden {name}'
-            logger.info(mesg, extra=self.aha.getLogExtra(iden=name, name=unam))
             await self.aha.delAhaUserEnroll(name)
-            return EnrollApi(self.aha, userinfo)
+            if userinfo.get('expires', 0) > now:
+                unam = userinfo.get('name')
+                mesg = f'Retrieved user provisioning info for {unam} iden {name}'
+                logger.info(mesg, extra=self.aha.getLogExtra(iden=name, name=unam))
+                return EnrollApi(self.aha, userinfo)
 
         clone = await self.aha.getAhaClone(name)
         if clone is not None:
-            host = clone.get('host')
-            mesg = f'Retrieved AHA clone info for {host} iden {name}'
-            logger.info(mesg, extra=self.aha.getLogExtra(iden=name, host=host))
-            return CloneApi(self.aha, clone)
+            if clone.get('expires', 0) > now:
+                host = clone.get('host')
+                mesg = f'Retrieved AHA clone info for {host} iden {name}'
+                logger.info(mesg, extra=self.aha.getLogExtra(iden=name, host=host))
+                return CloneApi(self.aha, clone)
+
+            await self.aha.delAhaClone(name)
 
         mesg = f'Invalid provisioning identifier name={name}. This could be' \
-               f' caused by the re-use of a provisioning URL.'
+               f' caused by the re-use or expiration of a provisioning URL.'
         raise s_exc.NoSuchName(mesg=mesg, name=name)
 
 class CloneApi:
@@ -429,9 +500,18 @@ class CloneApi:
         return await self.aha.readyToMirror()
 
     async def initBackupStream(self):
+
+        last = None
         async with self.aha.getLocalProxy() as proxy:
             async for mesg in proxy.initBackupStream():
+                last = mesg[0]
                 yield mesg
+
+        # a completed backup uses the clone URL; a failed one may be retried
+        if last == 'fini':
+            iden = self.clone.get('iden')
+            await self.aha.delAhaClone(iden)
+            logger.info(f'Deleted used AHA clone enrollment iden={iden}', extra=self.aha.getLogExtra(iden=iden))
 
 class EnrollApi:
 
@@ -544,6 +624,12 @@ class AhaCell(s_cell.Cell):
             'type': ['string', 'null'],
             'pattern': '^ssl://.+$'
         },
+        'provision:ttl': {
+            'description': 'The number of seconds an unused provisioning or enrollment URL remains valid.',
+            'type': 'integer',
+            'minimum': 1,
+            'default': 86400,
+        },
     }
 
     # Rename the class and remove these two overrides in 3.0.0
@@ -652,11 +738,20 @@ class AhaCell(s_cell.Cell):
 
     async def initServiceStorage(self):
 
+        # the earliest expiration awaited by the leader and the event which wakes it
+        self.provnext = None
+        self.provwake = asyncio.Event()
+
         self.slab.initdb('aha:provs')
         self.slab.initdb('aha:enrolls')
 
         self.slab.initdb('aha:clones')
         self.slab.initdb('aha:servers')
+
+        # durable topology messages replayed to clients: nexus offs -> (name, info)
+        self.slab.initdb('aha:topo:durable')
+        # durahash -> nexus offs of the durable topology message
+        self.slab.initdb('aha:topo:durahash')
 
         self.slab.initdb('svc:type:index')
 
@@ -682,6 +777,8 @@ class AhaCell(s_cell.Cell):
 
         self.topowindows = []
 
+        await self.initCellVers('aha:storage', (self._migrateProvTtl,))
+
     async def getAhaServer(self, host, port):
         lkey = s_msgpack.en((host, port))
         byts = self.slab.get(lkey, db='aha:servers')
@@ -702,7 +799,6 @@ class AhaCell(s_cell.Cell):
 
     @s_nexus.Pusher.onPush('aha:server:add')
     async def _addAhaServer(self, server):
-        # TODO schema
         host = server.get('host')
         port = server.get('port')
 
@@ -739,7 +835,26 @@ class AhaCell(s_cell.Cell):
             servers.append(s_msgpack.un(byts))
         return servers
 
-    async def getAhaTopo(self):
+    async def getAhaTopo(self, durahash=None):
+
+        # the nexus offs of the last durable message the caller has
+        offs = None
+        if durahash is not None:
+
+            if not isinstance(durahash, str):
+                raise s_exc.BadArg(mesg='The durahash must be a string.', durahash=durahash)
+
+            offs = self._getTopoDuraOffs(durahash)
+
+            # a mirror may lag the leader, so catch up before reporting a miss.
+            # a failed sync raises a non BadDuraHash error which the client retries.
+            if offs is None and not self.isactive:
+                await self.sync()
+                offs = self._getTopoDuraOffs(durahash)
+
+            if offs is None:
+                mesg = f'AHA has no durable topology message with durahash={durahash}.'
+                raise s_exc.BadDuraHash(mesg=mesg, durahash=durahash)
 
         async with await s_queue.Window.anit(maxsize=10000) as wind:
 
@@ -765,9 +880,18 @@ class AhaCell(s_cell.Cell):
             async for svcentry in self.getAhaSvcs():
                 yield ('svc:add', {'entry': svcentry})
 
+            async for offs, mesg in self._getTopoDurable(offs=offs):
+                yield mesg
+
             yield ('svc:sync', {})
 
             async for mesg in wind:
+
+                # skip durable messages which were already replayed
+                durahash = mesg[1].get('durahash')
+                if durahash is not None and offs is not None and self._getTopoDuraOffs(durahash) <= offs:
+                    continue
+
                 yield mesg
 
     async def _fireTopoMod(self, svcentry):
@@ -777,6 +901,95 @@ class AhaCell(s_cell.Cell):
     async def _fireTopoDel(self, name):
         for wind in tuple(self.topowindows):
             await wind.put(('svc:del', {'name': name}))
+
+    async def _addTopoDurable(self, offs, name, info):
+        # log a durable topology message under its nexus offs, chained to the
+        # one before it by durahash, and send it to every topology window.
+        # call from a nexus handler with passitem=True.
+        prevhash = None
+
+        last = self.slab.last(db='aha:topo:durable')
+        if last is not None:
+            prevhash = s_msgpack.un(last[1])[1]['durahash']
+
+        body = {'prevhash': prevhash, **info}
+        durahash = s_telepath.getDuraHash(name, body)
+
+        mesg = (name, {**body, 'durahash': durahash})
+
+        await self.slab.put(s_common.int64en(offs), s_msgpack.en(mesg), db='aha:topo:durable')
+        await self.slab.put(durahash.encode(), s_common.int64en(offs), db='aha:topo:durahash')
+
+        for wind in tuple(self.topowindows):
+            await wind.put(mesg)
+
+    def _getTopoDuraOffs(self, durahash):
+        byts = self.slab.get(durahash.encode(), db='aha:topo:durahash')
+        if byts is None:
+            return None
+
+        return s_common.int64un(byts)
+
+    async def _getTopoDurable(self, offs=None):
+        # yield ( offs, mesg ) for the durable messages after offs
+        lmin = s_common.int64en(0 if offs is None else offs + 1)
+        for lkey, byts in self.slab.scanByRange(lmin, db='aha:topo:durable'):
+            yield s_common.int64un(lkey), s_msgpack.un(byts)
+            await asyncio.sleep(0)
+
+    async def revokeAhaCert(self, certhash, reason=None, user=None):
+        '''
+        Revoke a TLS certificate by the lowercase hex SHA256 hash of its DER bytes.
+
+        The optional reason is a string of at most 1024 characters.
+
+        Returns the revoked certificate record, or None if it was already revoked.
+        '''
+        if not isinstance(certhash, str) or certhashre.fullmatch(certhash) is None:
+            mesg = 'The certificate hash must be a 64 character lowercase hex SHA256.'
+            raise s_exc.BadArg(mesg=mesg, certhash=certhash)
+
+        if reason is not None:
+
+            if not isinstance(reason, str):
+                mesg = 'The revocation reason must be a string.'
+                raise s_exc.BadArg(mesg=mesg, certhash=certhash)
+
+            if len(reason) > s_const.AHA_REVOKE_REASON_MAX:
+                mesg = f'The revocation reason must be at most {s_const.AHA_REVOKE_REASON_MAX} characters.'
+                raise s_exc.BadArg(mesg=mesg, certhash=certhash, size=len(reason))
+
+        if self.isCertRevoked(certhash):
+            return None
+
+        if user is None:
+            user = self.getDmonUser()
+
+        info = {
+            'certhash': certhash,
+            'time': s_common.now(),
+            'user': user,
+            'reason': reason,
+        }
+
+        return await self._push('aha:cert:revoke', info)
+
+    @s_nexus.Pusher.onPush('aha:cert:revoke', passitem=True)
+    async def _revokeAhaCert(self, info, nexsitem):
+
+        info = dict(info)
+        info['offs'] = nexsitem[0]
+
+        if await self._addRevokedCert(info):
+
+            certhash = info['certhash']
+            logger.warning(f'Revoked certificate [{certhash}].', extra=self.getLogExtra(certhash=certhash))
+
+            await self._addTopoDurable(info['offs'], 'cert:revoke', {'info': info})
+            await self.fire('aha:cert:revoke', info=info)
+            await self._finiRevokedLinks(certhash)
+
+        return self.getRevokedCert(info['certhash'])
 
     async def _fireTopoAhaServers(self):
         # the set of AHA servers changed ( e.g. a new clone called in ): push
@@ -789,6 +1002,8 @@ class AhaCell(s_cell.Cell):
         s_cell.Cell._initCellHttpApis(self)
         self.addHttpApi('/api/v3/aha/services', AhaServicesV3, {'cell': self})
         self.addHttpApi('/api/v3/aha/provision/service', AhaProvisionServiceV3, {'cell': self})
+        self.addHttpApi('/api/v3/aha/certs/revoke', AhaCertsRevokeV3, {'cell': self})
+        self.addHttpApi('/api/v3/aha/certs/revoked', AhaCertsRevokedV3, {'cell': self})
 
     async def callAhaSvcApi(self, name, todo, timeout=None):
         name = self._getAhaName(name)
@@ -944,6 +1159,7 @@ class AhaCell(s_cell.Cell):
         self.onfini(self._finiSvcClients)
 
         self.addActiveCoro(self._clearInactiveSessions)
+        self.addActiveCoro(self._runProvExpire)
 
         # the leader registers itself in its own registry.
         self.addActiveCoro(self._runAhaSelfReg)
@@ -1049,7 +1265,7 @@ class AhaCell(s_cell.Cell):
                 # loopback so the AHA-side getpeername() stamps a routable host on
                 # our service entry. hold the link open so we stay marked online
                 # until we are demoted ( this coro is cancelled ) or it drops.
-                async with await s_telepath.openurl(self.getMyUrl()) as proxy:
+                async with await s_telepath.openurl(self.getMyUrl(), reqvalidcert=self.reqValidCert) as proxy:
                     info = await self.getAhaInfo()
                     await proxy.addAhaSvc(f'{ahaname}...', info)
                     await proxy.waitfini()
@@ -1090,7 +1306,7 @@ class AhaCell(s_cell.Cell):
                 continue
 
             try:
-                async with await s_telepath.openurl(upstream) as proxy:
+                async with await s_telepath.openurl(upstream, reqvalidcert=self.reqValidCert) as proxy:
 
                     info = await self.getAhaInfo()
                     await proxy.addAhaSvc(f'{ahaname}...', info)
@@ -1229,6 +1445,75 @@ class AhaCell(s_cell.Cell):
 
         # Wait until we are cancelled or the cell is fini.
         await self.waitfini()
+
+    async def _migrateProvTtl(self):
+
+        # provisioning URLs created before provision:ttl existed never expire
+        count = 0
+        for db in ('aha:provs', 'aha:enrolls', 'aha:clones'):
+            for lkey, byts in self.slab.scanByFull(db=db):
+                if s_msgpack.un(byts).get('expires') is None:
+                    self.slab.delete(lkey, db=db)
+                    count += 1
+
+        logger.warning(f'Removed {count} AHA provisioning URLs which had no expiration.')
+
+    async def _runProvExpire(self):
+
+        todo = (
+            ('aha:provs', self.delAhaSvcProv, 'service provisioning'),
+            ('aha:enrolls', self.delAhaUserEnroll, 'user enrollment'),
+            ('aha:clones', self.delAhaClone, 'AHA clone enrollment'),
+        )
+
+        while not self.isfini:
+
+            self.provnext = None
+            self.provwake.clear()
+
+            now = s_common.now()
+            nexttime = None
+
+            for db, delfunc, kind in todo:
+
+                idens = []
+                for lkey, byts in self.slab.scanByFull(db=db):
+
+                    info = s_msgpack.un(byts)
+                    expires = info.get('expires', 0)
+                    if expires <= now:
+                        idens.append(info.get('iden'))
+                        continue
+
+                    if nexttime is None or expires < nexttime:
+                        nexttime = expires
+
+                for iden in idens:
+                    await delfunc(iden)
+                    logger.info(f'Deleted expired {kind} iden={iden}', extra=self.getLogExtra(iden=iden))
+
+            # an entry added while retiring was not scanned
+            if self.provwake.is_set():
+                continue
+
+            self.provnext = nexttime
+
+            # wait for the earliest expiration, or forever if there is none
+            while True:
+
+                timeout = None
+                if self.provnext is not None:
+                    timeout = max(0, self.provnext - s_common.now()) / s_const.second
+
+                if not await s_coro.event_wait(self.provwake, timeout):
+                    break
+
+                self.provwake.clear()
+
+    def _wakeProvExpire(self, expires):
+        if self.provnext is None or expires < self.provnext:
+            self.provnext = expires
+            self.provwake.set()
 
     async def _waitAhaSvcOnline(self, name, timeout=None):
 
@@ -1497,7 +1782,7 @@ class AhaCell(s_cell.Cell):
 
         svcurl = self.getAhaSvcUrl(svcentry)
 
-        client = self.clients[svcfull] = await s_telepath.ClientV2.anit(svcurl)
+        client = self.clients[svcfull] = await s_telepath.ClientV2.anit(svcurl, reqvalidcert=self.reqValidCert)
         async def fini():
             self.clients.pop(svcfull, None)
 
@@ -1520,8 +1805,18 @@ class AhaCell(s_cell.Cell):
             raise s_exc.NoSuchName(mesg=f'No AHA service is currently named "{svcname}".', name=svcname)
         return svcentry
 
-    @s_nexus.Pusher.onPushAuto('aha:svc:del')
     async def delAhaSvc(self, name):
+
+        name = self._getAhaName(name)
+
+        # avoid a noop nexus change...
+        if self._getSvcEntry(name) is None and not self._getLeadTypesByName(name):
+            return False
+
+        return await self._push('aha:svc:del', name)
+
+    @s_nexus.Pusher.onPush('aha:svc:del')
+    async def _delAhaSvc(self, name):
 
         name = self._getAhaName(name)
 
@@ -1536,15 +1831,25 @@ class AhaCell(s_cell.Cell):
 
         await self._fireTopoDel(name)
 
-        # if this was the last service of its type, pop the current leadership
-        # term so a future service of that type may start clean as the leader.
+        # pop the leadership term of each type left with no service so a future
+        # service of that type may start clean as the leader. a term may name
+        # this service even if it never registered an entry.
+        svctypes = self._getLeadTypesByName(name)
         if svcentry is not None:
             svctype = svcentry['info'].get('type')
-            if svctype is not None and not self._getSvcNamesByType(svctype):
+            if svctype is not None:
+                svctypes.add(svctype)
+
+        retn = svcentry is not None
+        for svctype in svctypes:
+            if not self._getSvcNamesByType(svctype):
                 self.slab.pop(svctype.encode(), db='aha:lead:term')
+                retn = True
 
         # mostly for testing...
         await self.fire('aha:svc:del', name=name)
+
+        return retn
 
     async def setAhaSvcDown(self, name, linkiden):
 
@@ -1758,6 +2063,15 @@ class AhaCell(s_cell.Cell):
         prefix = svctype.encode() + b'\x00'
         return [s_msgpack.un(byts) for _, byts in self.slab.scanByPref(prefix, db='aha:lead:terms')]
 
+    def _getLeadTypesByName(self, name):
+        # return the service types whose current leadership term names the service.
+        svctypes = set()
+        for lkey, byts in self.slab.scanByFull(db='aha:lead:term'):
+            if s_msgpack.un(byts).get('name') == name:
+                svctypes.add(lkey.decode())
+
+        return svctypes
+
     def _getNextLeadTerm(self, svctype, term, svcname):
         # Return the term, created after the caller's own ( term ), which forked
         # at the lowest service nexus offset, or None. A schism can only occur
@@ -1840,7 +2154,7 @@ class AhaCell(s_cell.Cell):
             if upstream is not None:
                 myurl = self.getMyUrl()
                 logger.warning('PROMOTION: Requesting leadership handoff from the current leader.')
-                async with await s_telepath.openurl(upstream) as lead:
+                async with await s_telepath.openurl(upstream, reqvalidcert=self.reqValidCert) as lead:
                     await lead.handoff(myurl)
                 return
 
@@ -2076,6 +2390,7 @@ class AhaCell(s_cell.Cell):
             'host': host,
             'port': port,
             'conf': conf,
+            'expires': self._getProvExpires(),
         }
         await self._push('aha:clone:add', clone)
 
@@ -2089,6 +2404,7 @@ class AhaCell(s_cell.Cell):
         iden = clone.get('iden')
         lkey = s_common.uhex(iden)
         await self.slab.put(lkey, s_msgpack.en(clone), db='aha:clones')
+        self._wakeProvExpire(clone.get('expires', 0))
 
     async def addAhaSvcProv(self, name, provinfo=None):
 
@@ -2133,12 +2449,18 @@ class AhaCell(s_cell.Cell):
 
         # services connect as the root user, which is already an admin on AHA.
 
+        provinfo['expires'] = self._getProvExpires()
+
         iden = await self._push('aha:svc:prov:add', provinfo)
 
         logger.info(f'Created service provisioning for {name}.{netw} with iden {iden}',
                      extra=self.getLogExtra(iden=iden, name=name, netw=netw))
 
         return self._getProvClientUrl(iden)
+
+    def _getProvExpires(self):
+        # stamped at creation so a later provision:ttl change does not alter existing URLs
+        return s_common.now() + self.conf.get('provision:ttl') * s_const.second
 
     def _getProvClientUrl(self, iden):
 
@@ -2178,6 +2500,7 @@ class AhaCell(s_cell.Cell):
     async def _addAhaSvcProv(self, provinfo):
         iden = provinfo.get('iden')
         await self.slab.put(iden.encode(), s_msgpack.en(provinfo), db='aha:provs')
+        self._wakeProvExpire(provinfo.get('expires', 0))
         return iden
 
     @s_nexus.Pusher.onPushAuto('aha:svc:prov:clear')
@@ -2208,6 +2531,10 @@ class AhaCell(s_cell.Cell):
     async def delAhaSvcProv(self, iden):
         self.slab.delete(iden.encode(), db='aha:provs')
 
+    @s_nexus.Pusher.onPushAuto('aha:clone:del')
+    async def delAhaClone(self, iden):
+        self.slab.delete(s_common.uhex(iden), db='aha:clones')
+
     async def addAhaUserEnroll(self, name, userinfo=None, again=False):
 
         if not name:
@@ -2235,6 +2562,7 @@ class AhaCell(s_cell.Cell):
         userinfo = {
             'name': name,
             'iden': s_common.guid(),
+            'expires': self._getProvExpires(),
         }
 
         iden = await self._push('aha:enroll:add', userinfo)
@@ -2253,6 +2581,7 @@ class AhaCell(s_cell.Cell):
     async def _addAhaUserEnroll(self, userinfo):
         iden = userinfo.get('iden')
         await self.slab.put(iden.encode(), s_msgpack.en(userinfo), db='aha:enrolls')
+        self._wakeProvExpire(userinfo.get('expires', 0))
         return iden
 
     @s_nexus.Pusher.onPushAuto('aha:enroll:del')

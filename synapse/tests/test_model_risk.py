@@ -14,15 +14,19 @@ class RiskModelTest(s_t_utils.SynTest):
         async with self.getTestCore() as core:
 
             display = core.model.type('risk:attack').info.get('display')
-            self.eq(['period', 'name', 'actor:name', 'victim:name', 'reporter:name'],
+            self.eq(['period.began', 'period.ended', 'name', 'actor:name', 'victim:name', 'reporter:name'],
                     [col['opts']['name'] for col in display['columns']])
 
             display = core.model.type('risk:compromise').info.get('display')
-            self.eq(['period', 'name', 'actor:name', 'victim:name', 'reporter:name', 'tag'],
+            self.eq(['period.began', 'period.ended', 'name', 'actor:name', 'victim:name', 'reporter:name', 'tag'],
                     [col['opts']['name'] for col in display['columns']])
 
             display = core.model.type('risk:extortion').info.get('display')
-            self.eq(['period', 'name', 'actor:name', 'victim:name', 'reporter:name'],
+            self.eq(['period.began', 'period.ended', 'name', 'actor:name', 'victim:name', 'reporter:name'],
+                    [col['opts']['name'] for col in display['columns']])
+
+            display = core.model.type('risk:vulnerable').info.get('display')
+            self.eq(['created', 'node.type', 'node::name', 'to.type', 'to::id', 'period.min', 'period.max'],
                     [col['opts']['name'] for col in display['columns']])
 
             display = core.model.type('risk:leak').info.get('display')

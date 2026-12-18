@@ -2117,6 +2117,63 @@ class MarkdownTest(s_test.SynTest):
             self.eq({'name': ':source::name', 'type': 'embed', 'embed': 'source::name'},
                     {k: v for (k, v) in valu[1].items() if k in ('name', 'type', 'embed')})
 
+            # a declared column may end in a virtual property, of the row's own prop or an embedded one
+            await core.nodes('[ entity:achieved=* :achievement={[ meta:award=* :name=nobel :period=(2020, 2021) ]} ]')
+            cols = (
+                {'type': 'prop', 'opts': {'name': 'achievement.type'}},
+                {'type': 'prop', 'opts': {'name': 'achievement::period.min'}},
+            )
+            with mock.patch.dict(core.model.form('entity:achieved').type.info, {'display': {'columns': cols}}):
+                valu = await core.callStorm('''
+                    $block = $lib.markdown.stormtable(${ entity:achieved })
+                    return(({"text": $block.valu, "columns": $block.data.opts.columns}))
+                ''')
+
+            self.isin('| :achievement.type | :achievement::period.min |', valu['text'])
+            self.isin('| meta:award | 2020-01-01T00:00:00Z |', valu['text'])
+            self.eq([('prop', ':achievement.type'), ('embed', ':achievement::period.min')],
+                    [(col['type'], col['name']) for col in valu['columns']])
+            self.eq('achievement.type', valu['columns'][0]['prop'])
+            self.eq('achievement::period.min', valu['columns'][1]['embed'])
+
+            # a virt renamed by its type, such as the activity began/ended, is named as renamed
+            await core.nodes('''
+                [ entity:had=* :period=(2019, 2022) :activity={[ meta:activity=* :period=(2020, 2021) ]} ]
+            ''')
+            cols = (
+                {'type': 'prop', 'opts': {'name': 'period.began'}},
+                {'type': 'prop', 'opts': {'name': 'activity::period.ended'}},
+            )
+            with mock.patch.dict(core.model.form('entity:had').type.info, {'display': {'columns': cols}}):
+                valu = await core.callStorm('''
+                    $block = $lib.markdown.stormtable(${ entity:had })
+                    return(({"text": $block.valu, "columns": $block.data.opts.columns}))
+                ''')
+
+            self.isin('| :period.began | :activity::period.ended |', valu['text'])
+            self.isin('| 2019-01-01T00:00:00Z | 2021-01-01T00:00:00Z |', valu['text'])
+            self.eq([('prop', ':period.began'), ('embed', ':activity::period.ended')],
+                    [(col['type'], col['name']) for col in valu['columns']])
+            self.eq('period.began', valu['columns'][0]['prop'])
+            self.eq('activity::period.ended', valu['columns'][1]['embed'])
+
+            # a declared column may name a virt of the row form's own type
+            await core.nodes('[ inet:server=tcp://1.2.3.4:443 ]')
+            cols = (
+                {'type': 'prop', 'opts': {'name': '.ip'}},
+                {'type': 'prop', 'opts': {'name': '.port'}},
+            )
+            with mock.patch.dict(core.model.form('inet:server').type.info, {'display': {'columns': cols}}):
+                valu = await core.callStorm('''
+                    $block = $lib.markdown.stormtable(${ inet:server })
+                    return(({"text": $block.valu, "columns": $block.data.opts.columns}))
+                ''')
+
+            self.isin('| .ip | .port |', valu['text'])
+            self.isin('| 1.2.3.4 | 443 |', valu['text'])
+            self.eq([('virt', '.ip', 'ip'), ('virt', '.port', 'port')],
+                    [(col['type'], col['name'], col['virt']) for col in valu['columns']])
+
             # a form declaring none still falls back to one column of primary values
             valu = await core.callStorm('return($lib.markdown.stormtable(${ inet:fqdn=evil.com }).valu)')
             self.isin('| inet:fqdn |', valu)

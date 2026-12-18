@@ -2,8 +2,11 @@ import os
 import http
 import socket
 import asyncio
+import contextlib
 
 from unittest import mock
+
+import cryptography.hazmat.primitives.hashes as c_hashes
 
 import synapse.exc as s_exc
 import synapse.axon as s_axon
@@ -15,7 +18,10 @@ import synapse.lib.aha as s_aha
 import synapse.lib.base as s_base
 import synapse.lib.cell as s_cell
 import synapse.lib.link as s_link
+import synapse.lib.const as s_const
+import synapse.lib.certdir as s_certdir
 import synapse.lib.logging as s_logging
+import synapse.lib.msgpack as s_msgpack
 import synapse.lib.stormsvc as s_stormsvc
 import synapse.lib.provision as s_provision
 
@@ -28,6 +34,27 @@ import synapse.tools.aha.provision.service as s_tools_provision_service
 import synapse.tests.utils as s_test
 
 realaddsvc = s_aha.AhaCell.addAhaSvc
+
+async def getTopoCerts(genr):
+    # collect the revocations replayed before the topology sync sentinel
+    infos = []
+    async with contextlib.aclosing(genr.__aiter__()) as items:
+        async for mesg in items:
+
+            if mesg[0] == 'svc:sync':
+                return infos
+
+            if mesg[0] == 'cert:revoke':
+                infos.append(mesg[1]['info'])
+
+def getDuraInfo(cell):
+    # the revocation record of the last durable message the cell has handled
+    last = cell.slab.last(db='cell:aha:durable')
+    if last is None:
+        return None
+
+    return s_msgpack.un(last[1])[1]['info']
+
 async def mockaddsvc(self, name, info):
     if getattr(self, 'testerr', False):
         raise s_exc.SynErr(mesg='newp')
@@ -148,6 +175,15 @@ class AhaTest(s_test.SynTest):
                     self.eq(aha0.iden, aha1.iden)
                     self.nn(aha1.conf.get('parent'))
 
+                    # the completed backup stream used up the clone URL
+                    cloniden = s_telepath.chopurl(purl)['path'].strip('/')
+                    self.none(await aha0.getAhaClone(cloniden))
+                    self.none(await aha1.getAhaClone(cloniden))
+
+                    with self.raises(s_exc.NoSuchName):
+                        async with await s_telepath.openurl(purl):
+                            self.fail('Connected to a used clone URL')  # pragma: no cover
+
                     # the clone is assigned the next sequential aha:name and
                     # registers itself as a mirror with the leader.
                     self.eq('001.aha', aha1.conf.get('aha:name'))
@@ -226,6 +262,94 @@ class AhaTest(s_test.SynTest):
 
                     mnfo = await aha1.getAhaSvc('test...')
                     self.none(mnfo)
+
+                    # cert revocations are replicated with the same nexus offs
+                    hash00 = 'a' * 64
+                    hash01 = 'b' * 64
+                    info00 = await aha0.revokeAhaCert(hash00, reason='lost')
+                    info01 = await aha0.revokeAhaCert(hash01)
+                    await aha1.sync()
+
+                    self.true(aha1.isCertRevoked(hash00))
+                    self.eq(info00, aha1.getRevokedCert(hash00))
+                    self.eq(info01, aha1.getRevokedCert(hash01))
+                    durable = await s_test.alist(aha0._getTopoDurable())
+                    self.len(2, durable)
+                    self.eq(durable, await s_test.alist(aha1._getTopoDurable()))
+
+                    # a durahash taken against the leader is valid against the mirror
+                    dura00 = durable[0][1][1]['durahash']
+                    dura01 = durable[1][1][1]['durahash']
+                    self.eq([info01], await getTopoCerts(aha1.getAhaTopo(durahash=dura00)))
+
+                    # a client using a durahash from the leader catches up from the mirror
+                    async with await s_telepath.AhaClient.anit(aha1.getLocalUrl(), durahash=dura00) as client:
+                        certs = []
+                        async def oncert(mesg):
+                            certs.append(mesg[1]['info'])
+
+                        client.on('cert:revoke', oncert)
+                        await client.waitTopoReady(timeout=10)
+                        self.eq([info01], certs)
+                        self.eq(dura01, client.durahash)
+
+                    # a client with no local store replays everything for an unknown durahash
+                    with self.getLoggerStream('synapse.telepath') as stream:
+                        async with await s_telepath.AhaClient.anit(aha1.getLocalUrl(), durahash='f' * 64) as client:
+                            certs = []
+                            client.on('cert:revoke', oncert)
+                            await client.waitTopoReady(timeout=10)
+                            await stream.expect(f'AHA has no durable topology message {"f" * 64}')
+                            self.eq([info00, info01], certs)
+                            self.eq(dura01, client.durahash)
+
+                    # a mirror lagging the leader syncs before looking up a durahash again
+                    syncs = []
+                    realsync = aha1.sync
+                    async def countsync():
+                        syncs.append(True)
+                        return await realsync()
+
+                    misses = [dura00]
+                    realoffs = aha1._getTopoDuraOffs
+                    def lagoffs(durahash):
+                        if durahash in misses:
+                            misses.remove(durahash)
+                            return None
+
+                        return realoffs(durahash)
+
+                    with mock.patch.object(aha1, 'sync', countsync):
+                        with mock.patch.object(aha1, '_getTopoDuraOffs', lagoffs):
+                            self.eq([info01], await getTopoCerts(aha1.getAhaTopo(durahash=dura00)))
+                            self.len(1, syncs)
+
+                        # a durahash the leader does not have either is still a miss
+                        with self.raises(s_exc.BadDuraHash):
+                            await getTopoCerts(aha1.getAhaTopo(durahash='f' * 64))
+
+                        self.len(2, syncs)
+
+                    # a mirror which cannot sync raises a retryable error and the client keeps its durahash
+                    async def failsync():
+                        raise s_exc.LinkErr(mesg='Mirror cannot reach leader for write request')
+
+                    pops = []
+                    async def popdurable():
+                        pops.append(True)
+
+                    with mock.patch.object(aha1, 'sync', failsync):
+
+                        with self.raises(s_exc.LinkErr):
+                            await getTopoCerts(aha1.getAhaTopo(durahash='f' * 64))
+
+                        with self.getLoggerStream('synapse.telepath') as stream:
+                            async with await s_telepath.AhaClient.anit(aha1.getLocalUrl(), durahash='f' * 64,
+                                                                       popdurable=popdurable) as client:
+                                await stream.expect('AHA topology sync task restarting')
+                                self.eq('f' * 64, client.durahash)
+                                self.len(0, pops)
+                                self.false(client.topoready.is_set())
 
                     self.true(aha0.isactive)
                     self.false(aha1.isactive)
@@ -540,6 +664,100 @@ class AhaTest(s_test.SynTest):
                     self.eq(info.get('status'), 'err')
                     self.eq(info.get('code'), 'BadArg')
 
+                # revoke a certificate by its SHA256 hash
+                revokeurl = f'https://localhost:{httpsport}/api/v3/aha/certs/revoke'
+                revokedurl = f'https://localhost:{httpsport}/api/v3/aha/certs/revoked'
+
+                async with sess.get(revokedurl) as resp:
+                    self.eq(resp.status, http.HTTPStatus.OK)
+                    self.eq(await resp.json(), {'status': 'ok', 'result': []})
+
+                certhash = 'a' * 64
+                async with sess.post(revokeurl, json={'certhash': certhash, 'reason': 'key leaked'}) as resp:
+                    self.eq(resp.status, http.HTTPStatus.OK)
+                    info = await resp.json()
+                    self.eq(info.get('status'), 'ok')
+                    record = info.get('result')
+                    self.eq(record['certhash'], certhash)
+                    self.eq(record['reason'], 'key leaked')
+                    self.eq(record['user'], aha.auth.rootuser.iden)
+                    self.nn(record['time'])
+                    self.nn(record['offs'])
+                    self.eq(record, aha.getRevokedCert(certhash))
+
+                # already revoked
+                async with sess.post(revokeurl, json={'certhash': certhash}) as resp:
+                    self.eq(resp.status, http.HTTPStatus.OK)
+                    self.eq(await resp.json(), {'status': 'ok', 'result': None})
+
+                certhash2 = 'b' * 64
+                async with sess.post(revokeurl, json={'certhash': certhash2}) as resp:
+                    self.eq(resp.status, http.HTTPStatus.OK)
+                    info = await resp.json()
+                    self.none(info['result']['reason'])
+
+                async with sess.get(revokedurl) as resp:
+                    self.eq(resp.status, http.HTTPStatus.OK)
+                    info = await resp.json()
+                    self.eq(info.get('status'), 'ok')
+                    self.eq([certhash, certhash2], [r['certhash'] for r in info.get('result')])
+
+                async with sess.post(revokeurl, json={'certhash': 'd' * 64, 'reason': 'a' * 1024}) as resp:
+                    self.eq(resp.status, http.HTTPStatus.OK)
+                    info = await resp.json()
+                    self.eq(info['result']['reason'], 'a' * 1024)
+
+                async with sess.get(revokedurl, json={'newp': 'hehe'}) as resp:
+                    self.eq(resp.status, http.HTTPStatus.BAD_REQUEST)
+                    info = await resp.json()
+                    self.eq(info.get('code'), 'BadArg')
+
+                for badhash in ('A' * 64, 'a' * 63, 'a' * 64 + '\n', 'g' * 64, 10):
+                    async with sess.post(revokeurl, json={'certhash': badhash}) as resp:
+                        self.eq(resp.status, http.HTTPStatus.BAD_REQUEST)
+                        info = await resp.json()
+                        self.eq(info.get('status'), 'err')
+                        self.eq(info.get('code'), 'SchemaViolation')
+
+                for badreason in ('a' * 1025, 10, ['hehe']):
+                    async with sess.post(revokeurl, json={'certhash': 'c' * 64, 'reason': badreason}) as resp:
+                        self.eq(resp.status, http.HTTPStatus.BAD_REQUEST)
+                        info = await resp.json()
+                        self.eq(info.get('code'), 'SchemaViolation')
+
+                self.false(aha.isCertRevoked('c' * 64))
+
+                with mock.patch.object(aha, 'revokeAhaCert', side_effect=s_exc.BadState(mesg='newp')):
+                    async with sess.post(revokeurl, json={'certhash': 'c' * 64}) as resp:
+                        self.eq(resp.status, http.HTTPStatus.BAD_REQUEST)
+                        info = await resp.json()
+                        self.eq(info.get('code'), 'BadState')
+                        self.eq(info.get('mesg'), 'newp')
+
+                async with sess.post(revokeurl, json={'certhash': certhash, 'newp': 'hehe'}) as resp:
+                    self.eq(resp.status, http.HTTPStatus.BAD_REQUEST)
+                    info = await resp.json()
+                    self.eq(info.get('code'), 'SchemaViolation')
+
+                async with sess.post(revokeurl, json={'reason': 'hehe'}) as resp:
+                    self.eq(resp.status, http.HTTPStatus.BAD_REQUEST)
+                    info = await resp.json()
+                    self.eq(info.get('code'), 'SchemaViolation')
+
+                async with sess.post(revokeurl, data=b'newp') as resp:
+                    self.eq(resp.status, http.HTTPStatus.BAD_REQUEST)
+                    info = await resp.json()
+                    self.eq(info.get('code'), 'SchemaViolation')
+
+            async with self.getHttpSess(port=httpsport) as sess:
+                async with sess.post(revokeurl, json={'certhash': 'c' * 64}) as resp:
+                    self.eq(resp.status, http.HTTPStatus.UNAUTHORIZED)
+                    info = await resp.json()
+                    self.eq(info.get('code'), 'AuthDeny')
+
+                async with sess.get(revokedurl) as resp:
+                    self.eq(resp.status, http.HTTPStatus.UNAUTHORIZED)
+
             # Sad path
             async with self.getHttpSess(auth=('lowuser', 'lowuser'), port=httpsport) as sess:
                 async with sess.get(svcsurl) as resp:
@@ -547,6 +765,18 @@ class AhaTest(s_test.SynTest):
                     info = await resp.json()
                     self.eq(info.get('status'), 'err')
                     self.eq(info.get('code'), 'AuthDeny')
+
+                async with sess.post(revokeurl, json={'certhash': 'c' * 64}) as resp:
+                    self.eq(resp.status, http.HTTPStatus.FORBIDDEN)
+                    info = await resp.json()
+                    self.eq(info.get('code'), 'AuthDeny')
+
+                async with sess.get(revokedurl) as resp:
+                    self.eq(resp.status, http.HTTPStatus.FORBIDDEN)
+                    info = await resp.json()
+                    self.eq(info.get('code'), 'AuthDeny')
+
+                self.false(aha.isCertRevoked('c' * 64))
 
             async with aha.getLocalProxy() as ahaproxy:
                 await ahaproxy.delAhaSvc('0.cell.synapse')
@@ -1065,8 +1295,38 @@ class AhaTest(s_test.SynTest):
             await aha.setLeadTerm('axon', '00.axon.synapse', 3)
             self.nn(await aha.getLeadTerm('axon'))
 
-            await aha.delAhaSvc('00.axon...')
+            self.true(await aha.delAhaSvc('00.axon...'))
             self.none(await aha.getLeadTerm('axon'))
+
+            # a service which took the term but failed to boot before registering
+            # leaves a term with no service entry
+            tj0 = await aha.regLeadTerm('jsonstor', '00.jsonstor.synapse', 5)
+            self.eq('00.jsonstor.synapse', tj0['name'])
+
+            # removing an unregistered service the term does not name keeps it
+            # and makes no nexus change
+            nexsindx = await aha.getNexsIndx()
+            self.false(await aha.delAhaSvc('01.jsonstor...'))
+            self.eq(nexsindx, await aha.getNexsIndx())
+            self.eq(tj0, await aha.getLeadTerm('jsonstor'))
+
+            # removing the unregistered service the term names pops it
+            self.true(await aha.delAhaSvc('00.jsonstor...'))
+            self.none(await aha.getLeadTerm('jsonstor'))
+
+            # so the next service of that type takes leadership
+            tj1 = await aha.regLeadTerm('jsonstor', '01.jsonstor.synapse', 7)
+            self.eq('01.jsonstor.synapse', tj1['name'])
+            self.eq(7, tj1['nexsoffs'])
+
+            # a term naming an unregistered service is kept while another service
+            # of its type remains registered
+            await aha.addAhaSvc('01.axon...', axoninfo)
+            ta0 = await aha.regLeadTerm('axon', '00.axon.synapse', 9)
+            self.eq('00.axon.synapse', ta0['name'])
+
+            self.false(await aha.delAhaSvc('00.axon...'))
+            self.eq(ta0, await aha.getLeadTerm('axon'))
 
     async def test_lib_aha_lead_term_schism_offset_order(self):
 
@@ -1848,6 +2108,309 @@ class AhaTest(s_test.SynTest):
                         async with await s_telepath.openurl(url) as prox:
                             self.fail(f'Connected to an expired clone URL {url}')  # pragma: no cover
 
+                # every URL is stamped with an expiration of the default provision:ttl
+                self.eq(86400, aha.conf.get('provision:ttl'))
+
+                tick = s_common.now()
+                async with aha.getLocalProxy() as proxy:
+                    provurl = await proxy.addAhaSvcProv('00.ttl')
+                    enrlurl = await proxy.addAhaUserEnroll('ttluser')
+                    clonurl = await proxy.addAhaClone('ttl.haha.com')
+                tock = s_common.now()
+
+                provinfo = await aha.getAhaSvcProv(s_telepath.chopurl(provurl)['path'].strip('/'))
+                userinfo = await aha.getAhaUserEnroll(s_telepath.chopurl(enrlurl)['path'].strip('/'))
+                clone = await aha.getAhaClone(s_telepath.chopurl(clonurl)['path'].strip('/'))
+                for info in (provinfo, userinfo, clone):
+                    self.ge(info['expires'], tick + 86400 * s_const.second)
+                    self.le(info['expires'], tock + 86400 * s_const.second)
+
+    async def test_lib_aha_provision_ttl(self):
+
+        def getIden(url):
+            return s_telepath.chopurl(url)['path'].strip('/')
+
+        for valu in (0, -1):
+            with self.raises(s_exc.BadConfValu):
+                async with self.getTestAha(conf={'provision:ttl': valu}):
+                    pass
+
+        async with self.getTestAha(conf={'provision:ttl': 1}) as aha:
+
+            # keep the leader from retiring these so the listener sees them expired
+            wake = mock.patch.object(aha, '_wakeProvExpire')
+            wake.start()
+
+            tick = s_common.now()
+            async with aha.getLocalProxy() as proxy:
+                provurl = await proxy.addAhaSvcProv('00.cell')
+                enrlurl = await proxy.addAhaUserEnroll('bob')
+                clonurl = await proxy.addAhaClone('hehe.haha.com')
+            tock = s_common.now()
+
+            provinfo = await aha.getAhaSvcProv(getIden(provurl))
+            userinfo = await aha.getAhaUserEnroll(getIden(enrlurl))
+            clone = await aha.getAhaClone(getIden(clonurl))
+            for info in (provinfo, userinfo, clone):
+                self.ge(info['expires'], tick + s_const.second)
+                self.le(info['expires'], tock + s_const.second)
+
+            # a later provision:ttl change does not alter existing URLs
+            aha.conf['provision:ttl'] = 86400
+            liveurl = await aha.addAhaSvcProv('01.cell')
+            self.ge((await aha.getAhaSvcProv(getIden(liveurl)))['expires'], tock + 86400 * s_const.second)
+
+            await asyncio.sleep((max(provinfo['expires'], userinfo['expires'], clone['expires']) - s_common.now()) / s_const.second + 0.1)
+
+            # nothing woke the leader, so expired URLs remain until used
+            self.none(aha.provnext)
+            self.nn(await aha.getAhaSvcProv(getIden(provurl)))
+            self.nn(await aha.getAhaUserEnroll(getIden(enrlurl)))
+            self.nn(await aha.getAhaClone(getIden(clonurl)))
+
+            for url in (provurl, enrlurl, clonurl):
+                with self.raises(s_exc.NoSuchName) as cm:
+                    async with await s_telepath.openurl(url):
+                        self.fail(f'Connected to an expired URL {url}')  # pragma: no cover
+                self.isin('expiration of a provisioning URL', cm.exception.get('mesg'))
+
+            self.none(await aha.getAhaSvcProv(getIden(provurl)))
+            self.none(await aha.getAhaUserEnroll(getIden(enrlurl)))
+            self.none(await aha.getAhaClone(getIden(clonurl)))
+
+            wake.stop()
+
+            # an unexpired clone URL remains usable until a backup stream completes
+            async with aha.getLocalProxy() as proxy:
+                clonurl = await proxy.addAhaClone('wow.haha.com')
+
+            cloniden = getIden(clonurl)
+
+            for _ in range(2):
+                async with await s_telepath.openurl(clonurl) as prox:
+                    self.eq('wow.haha.com', (await prox.getCloneDef())['host'])
+
+            # an interrupted backup stream leaves the clone URL usable
+            async def cutStream(self):
+                yield ('init', {})
+                raise s_exc.LinkShutDown(mesg='newp')
+
+            with mock.patch.object(s_cell.CellApi, 'initBackupStream', cutStream):
+                async with await s_telepath.openurl(clonurl) as prox:
+                    with self.raises(s_exc.LinkShutDown):
+                        await s_test.alist(prox.initBackupStream())
+
+            self.nn(await aha.getAhaClone(cloniden))
+
+            # as does a backup stream which ends in an error
+            async def errStream(self):
+                yield ('init', {})
+                yield ('err', {'errmsg': 'newp'})
+
+            with mock.patch.object(s_cell.CellApi, 'initBackupStream', errStream):
+                async with await s_telepath.openurl(clonurl) as prox:
+                    mesgs = await s_test.alist(prox.initBackupStream())
+
+            self.eq(('init', 'err'), tuple(m[0] for m in mesgs))
+            self.nn(await aha.getAhaClone(cloniden))
+
+            # a completed backup stream deletes the clone URL
+            with self.getLoggerStream('synapse.lib.aha') as stream:
+
+                async with await s_telepath.openurl(clonurl) as prox:
+                    mesgs = await s_test.alist(prox.initBackupStream())
+
+                self.eq('init', mesgs[0][0])
+                self.eq('fini', mesgs[-1][0])
+                await stream.expect(f'Deleted used AHA clone enrollment iden={cloniden}')
+
+            self.none(await aha.getAhaClone(cloniden))
+
+            with self.raises(s_exc.NoSuchName):
+                async with await s_telepath.openurl(clonurl):
+                    self.fail('Connected to a used clone URL')  # pragma: no cover
+
+            async with await s_telepath.openurl(liveurl) as prox:
+                self.eq('01.cell', (await prox.getProvInfo())['conf']['aha:name'])
+
+    async def test_lib_aha_provision_ttl_waiter(self):
+
+        def getIden(url):
+            return s_telepath.chopurl(url)['path'].strip('/')
+
+        def expiresIn(msec):
+            return lambda: s_common.now() + msec * 1000
+
+        zoinks = 'zoinks.aha.loop.vertex.link'
+
+        with self.getTestDir() as dirn:
+
+            dir0 = s_common.gendir(dirn, 'aha0')
+            dir1 = s_common.gendir(dirn, 'aha1')
+
+            async with self.getTestAha(dirn=dir0) as aha0:
+
+                # nothing is awaited without entries
+                self.none(aha0.provnext)
+                self.false(aha0.provwake.is_set())
+
+                purl = await aha0.addAhaClone(zoinks, port=0)
+                cloninfo = await aha0.getAhaClone(getIden(purl))
+                self.eq(cloninfo['expires'], aha0.provnext)
+
+                conf1 = {'clone': purl, 'dns:name': zoinks}
+                async with self.getTestAha(conf=conf1, dirn=dir1) as aha1:
+
+                    # the waiter only runs on the leader
+                    self.false(aha1.isactive)
+
+                    live = (
+                        getIden(await aha0.addAhaClone('live0.haha.com')),
+                        getIden(await aha0.addAhaSvcProv('00.live')),
+                        getIden(await aha0.addAhaUserEnroll('livuser')),
+                        getIden(await aha0.addAhaClone('live.haha.com')),
+                    )
+
+                    # later expirations do not change the awaited one
+                    self.eq(cloninfo['expires'], aha0.provnext)
+
+                    with self.getLoggerStream('synapse.lib.aha') as stream:
+
+                        # each earlier expiration wakes the waiter
+                        with mock.patch.object(aha0, '_getProvExpires', expiresIn(2000)):
+                            provurl = await aha0.addAhaSvcProv('00.dead')
+
+                        provinfo = await aha0.getAhaSvcProv(getIden(provurl))
+                        self.eq(provinfo['expires'], aha0.provnext)
+
+                        with mock.patch.object(aha0, '_getProvExpires', expiresIn(1200)):
+                            clonurl = await aha0.addAhaClone('dead.haha.com')
+
+                        cloninfo = await aha0.getAhaClone(getIden(clonurl))
+                        self.eq(cloninfo['expires'], aha0.provnext)
+
+                        with mock.patch.object(aha0, '_getProvExpires', expiresIn(400)):
+                            enrlurl = await aha0.addAhaUserEnroll('deaduser')
+
+                        userinfo = await aha0.getAhaUserEnroll(getIden(enrlurl))
+                        self.eq(userinfo['expires'], aha0.provnext)
+
+                        dead = (getIden(provurl), getIden(enrlurl), getIden(clonurl))
+
+                        # entries are retired in expiration order, each scheduling the next
+                        await stream.expect(f'Deleted expired user enrollment iden={dead[1]}')
+                        self.ge(s_common.now(), userinfo['expires'])
+                        self.eq(cloninfo['expires'], aha0.provnext)
+                        self.nn(await aha0.getAhaClone(dead[2]))
+
+                        await stream.expect(f'Deleted expired AHA clone enrollment iden={dead[2]}')
+                        self.ge(s_common.now(), cloninfo['expires'])
+                        self.eq(provinfo['expires'], aha0.provnext)
+                        self.nn(await aha0.getAhaSvcProv(dead[0]))
+
+                        await stream.expect(f'Deleted expired service provisioning iden={dead[0]}')
+                        self.ge(s_common.now(), provinfo['expires'])
+
+                    self.eq((await aha0.getAhaClone(live[0]))['expires'], aha0.provnext)
+
+                    # the mirror applied the deletes through the nexus without a waiter of its own
+                    await aha1.sync()
+                    self.true(aha1.provwake.is_set())
+
+                    dels = [(item[1], item[2][0]) async for offs, item in aha1.getNexusChanges(0, wait=False)
+                            if item[1] in ('aha:svc:prov:del', 'aha:enroll:del', 'aha:clone:del')]
+                    self.eq(dels, [
+                        ('aha:clone:del', getIden(purl)),
+                        ('aha:enroll:del', dead[1]),
+                        ('aha:clone:del', dead[2]),
+                        ('aha:svc:prov:del', dead[0]),
+                    ])
+
+                    for aha in (aha0, aha1):
+                        self.none(await aha.getAhaSvcProv(dead[0]))
+                        self.none(await aha.getAhaUserEnroll(dead[1]))
+                        self.none(await aha.getAhaClone(dead[2]))
+
+                        self.nn(await aha.getAhaClone(live[0]))
+                        self.nn(await aha.getAhaSvcProv(live[1]))
+                        self.nn(await aha.getAhaUserEnroll(live[2]))
+                        self.nn(await aha.getAhaClone(live[3]))
+
+                    for url in (provurl, enrlurl, clonurl):
+                        with self.raises(s_exc.NoSuchName):
+                            async with await s_telepath.openurl(url):
+                                self.fail(f'Connected to an expired URL {url}')  # pragma: no cover
+
+                    # an entry added while retiring, in a db already scanned, is still awaited
+                    added = []
+                    delclone = aha1.delAhaClone
+
+                    async def delAndAdd(iden):
+                        with mock.patch.object(aha1, '_getProvExpires', expiresIn(300)):
+                            added.append(getIden(await aha1.addAhaSvcProv('01.dead')))
+                        await delclone(iden)
+
+                    # a promoted mirror starts the waiter
+                    with mock.patch.object(aha1, 'delAhaClone', delAndAdd):
+
+                        async with aha1.getLocalProxy() as proxy:
+                            await proxy.promote()
+
+                        self.true(aha1.isactive)
+                        self.false(aha0.isactive)
+
+                        with self.getLoggerStream('synapse.lib.aha') as stream:
+
+                            with mock.patch.object(aha1, '_getProvExpires', expiresIn(300)):
+                                clonurl = await aha1.addAhaClone('dead.hehe.com')
+
+                            await stream.expect(f'Deleted expired AHA clone enrollment iden={getIden(clonurl)}')
+                            self.len(1, added)
+
+                            await stream.expect(f'Deleted expired service provisioning iden={added[0]}')
+
+                    self.none(await aha1.getAhaClone(getIden(clonurl)))
+                    self.none(await aha1.getAhaSvcProv(added[0]))
+                    self.eq((await aha1.getAhaClone(live[0]))['expires'], aha1.provnext)
+
+    async def test_lib_aha_provision_ttl_migration(self):
+
+        with self.getTestDir() as dirn:
+
+            async with self.getTestAha(dirn=dirn) as aha:
+
+                self.eq(1, aha.cellvers.get('aha:storage'))
+
+                provurl = await aha.addAhaSvcProv('00.legacy')
+                enrlurl = await aha.addAhaUserEnroll('legacy')
+                clonurl = await aha.addAhaClone('legacy.haha.com')
+                liveurl = await aha.addAhaSvcProv('00.live')
+
+                provkey = s_telepath.chopurl(provurl)['path'].strip('/').encode()
+                enrlkey = s_telepath.chopurl(enrlurl)['path'].strip('/').encode()
+                clonkey = s_common.uhex(s_telepath.chopurl(clonurl)['path'].strip('/'))
+                livekey = s_telepath.chopurl(liveurl)['path'].strip('/')
+
+                # mimic URLs created before provision:ttl existed
+                for db, lkey in (('aha:provs', provkey), ('aha:enrolls', enrlkey), ('aha:clones', clonkey)):
+                    info = s_msgpack.un(aha.slab.get(lkey, db=db))
+                    info.pop('expires')
+                    await aha.slab.put(lkey, s_msgpack.en(info), db=db)
+
+                aha.cellvers.set('aha:storage', 0)
+
+            with self.getLoggerStream('synapse.lib.aha') as stream:
+
+                async with self.getTestAha(dirn=dirn) as aha:
+
+                    await stream.expect('Removed 3 AHA provisioning URLs which had no expiration.')
+                    self.eq(1, aha.cellvers.get('aha:storage'))
+
+                    self.none(aha.slab.get(provkey, db='aha:provs'))
+                    self.none(aha.slab.get(enrlkey, db='aha:enrolls'))
+                    self.none(aha.slab.get(clonkey, db='aha:clones'))
+                    self.nn(await aha.getAhaSvcProv(livekey))
+
     async def test_lib_aha_mirrors(self):
 
         async with self.getTestAha() as aha:
@@ -1879,6 +2442,16 @@ class AhaTest(s_test.SynTest):
             # deterministic part of the topology snapshot below.
             await aha._waitAhaSvcOnline('000.aha...', timeout=10)
 
+            hash00 = 'a' * 64
+            hash01 = 'b' * 64
+            hash02 = 'c' * 64
+
+            # a revocation made before the stream opens is replayed in the snapshot
+            info00 = await aha.revokeAhaCert(hash00, reason='lost')
+            self.eq(hash00, info00['certhash'])
+            self.eq('lost', info00['reason'])
+            self.eq(aha.auth.rootuser.iden, info00['user'])
+
             queue = asyncio.Queue()
 
             async def consume():
@@ -1903,8 +2476,52 @@ class AhaTest(s_test.SynTest):
             self.isinstance(mesg[1]['urls'], (list, tuple))
             mesg = await nextmatch(lambda m: m[0] == 'svc:add')
             self.eq('000.aha.synapse', mesg[1]['entry']['name'])
+            mesg = await nextmatch(lambda m: m[0] in ('cert:revoke', 'svc:sync'))
+            dura00 = s_telepath.getDuraHash('cert:revoke', {'prevhash': None, 'info': info00})
+            self.eq(('cert:revoke', {'prevhash': None, 'info': info00, 'durahash': dura00}), mesg)
             await nextmatch(lambda m: m[0] == 'svc:sync')
             self.len(1, aha.topowindows)
+
+            # a new revocation is delivered live
+            info01 = await aha.revokeAhaCert(hash01)
+            mesg = await nextmatch(lambda m: m[0] == 'cert:revoke')
+            self.eq(info01, mesg[1]['info'])
+            self.eq(dura00, mesg[1]['prevhash'])
+            dura01 = mesg[1]['durahash']
+            self.eq(dura01, s_telepath.getDuraHash('cert:revoke', {'prevhash': dura00, 'info': info01}))
+
+            # the durahash does not depend on key order
+            info01r = dict(reversed(list(info01.items())))
+            self.eq(dura01, s_telepath.getDuraHash('cert:revoke', {'info': info01r, 'prevhash': dura00}))
+            self.none(info01['reason'])
+            self.lt(info00['offs'], info01['offs'])
+
+            # the snapshot replays only revocations after the durahash
+            self.eq([info00, info01], await getTopoCerts(aha.getAhaTopo()))
+            self.eq([info01], await getTopoCerts(aha.getAhaTopo(durahash=dura00)))
+            self.eq([], await getTopoCerts(aha.getAhaTopo(durahash=dura01)))
+
+            # a durahash AHA does not have ( e.g. AHA was restored from a backup ) raises
+            with self.raises(s_exc.BadDuraHash) as cm:
+                await getTopoCerts(aha.getAhaTopo(durahash='f' * 64))
+
+            self.eq('f' * 64, cm.exception.get('durahash'))
+
+            with self.raises(s_exc.BadArg):
+                await getTopoCerts(aha.getAhaTopo(durahash=10))
+
+            async with aha.getLocalProxy() as proxy:
+                self.eq([info01], await getTopoCerts(proxy.getAhaTopo(durahash=dura00)))
+
+                with self.raises(s_exc.BadDuraHash):
+                    await getTopoCerts(proxy.getAhaTopo(durahash='f' * 64))
+
+            # a live revocation made via the API carries the caller
+            async with aha.getLocalProxy() as proxy:
+                info02 = await proxy.revokeAhaCert(hash02, reason='retired')
+
+            mesg = await nextmatch(lambda m: m[0] == 'cert:revoke' and m[1]['info']['certhash'] == hash02)
+            self.eq(info02, mesg[1]['info'])
 
             onln = s_common.guid()
             info = {
@@ -1958,6 +2575,94 @@ class AhaTest(s_test.SynTest):
             await asyncio.gather(task, return_exceptions=True)
             self.len(0, aha.topowindows)
 
+            # a durable message which races the replay is not delivered twice
+            durable = await s_test.alist(aha._getTopoDurable())
+            dura02 = durable[-1][1][1]['durahash']
+
+            mesgs = []
+            async with contextlib.aclosing(aha.getAhaTopo(durahash=dura02)) as items:
+                async for mesg in items:
+
+                    if mesg[0] == 'aha:servers':
+                        info03 = await aha.revokeAhaCert('d' * 64)
+
+                    elif mesg[0] == 'svc:sync':
+                        info04 = await aha.revokeAhaCert('e' * 64)
+
+                    elif mesg[0] == 'cert:revoke':
+                        mesgs.append(mesg)
+                        if mesg[1]['info']['certhash'] == 'e' * 64:
+                            break
+
+            self.eq([info03, info04], [m[1]['info'] for m in mesgs])
+            self.eq(dura02, mesgs[0][1]['prevhash'])
+            self.len(0, aha.topowindows)
+
+    async def test_aha_cert_revoke(self):
+
+        async with self.getTestAha() as aha:
+
+            hash00 = 'a' * 64
+            hash01 = 'b' * 64
+
+            lowuser = await aha.addUser('lowuser')
+
+            async with aha.getLocalProxy(user='lowuser') as proxy:
+
+                # revoking a certificate and reading the records are admin only
+                with self.raises(s_exc.AuthDeny):
+                    await proxy.revokeAhaCert(hash00)
+
+                with self.raises(s_exc.AuthDeny):
+                    await proxy.getRevokedCert(hash00)
+
+                await aha.setUserAdmin(lowuser['iden'], True)
+
+                for bad in ('A' * 64, 'a' * 63, 'a' * 65, 'a' * 64 + '\n', 'g' * 64, '', 10):
+                    with self.raises(s_exc.BadArg):
+                        await proxy.revokeAhaCert(bad)
+
+                with self.raises(s_exc.BadArg) as cm:
+                    await proxy.revokeAhaCert(hash00, reason='a' * 1025)
+                self.eq(cm.exception.get('mesg'), 'The revocation reason must be at most 1024 characters.')
+                self.eq(cm.exception.get('size'), 1025)
+
+                for bad in (10, ['hehe'], b'hehe'):
+                    with self.raises(s_exc.BadArg) as cm:
+                        await proxy.revokeAhaCert(hash00, reason=bad)
+                    self.eq(cm.exception.get('mesg'), 'The revocation reason must be a string.')
+
+                self.false(aha.isCertRevoked(hash00))
+
+                waiter = aha.waiter(1, 'aha:cert:revoke')
+                info = await proxy.revokeAhaCert(hash00, reason='compromised')
+                events = await waiter.wait(timeout=6)
+                self.eq(info, events[0][1]['info'])
+                self.eq(hash00, info['certhash'])
+                self.eq('compromised', info['reason'])
+                self.eq(lowuser['iden'], info['user'])
+                self.isinstance(info['time'], int)
+                self.isinstance(info['offs'], int)
+
+                self.true(aha.isCertRevoked(hash00))
+                self.false(aha.isCertRevoked(hash01))
+                self.eq(info, aha.getRevokedCert(hash00))
+                durahash = s_telepath.getDuraHash('cert:revoke', {'prevhash': None, 'info': info})
+                mesg = ('cert:revoke', {'prevhash': None, 'info': info, 'durahash': durahash})
+                self.eq([(info['offs'], mesg)], await s_test.alist(aha._getTopoDurable()))
+                self.eq(info['offs'], aha._getTopoDuraOffs(durahash))
+                self.none(aha._getTopoDuraOffs('f' * 64))
+
+                # revoking an already revoked cert makes no nexus change
+                nexsindx = await aha.getNexsIndx()
+                self.none(await proxy.revokeAhaCert(hash00, reason='newp'))
+                self.eq(nexsindx, await aha.getNexsIndx())
+                self.eq(info, aha.getRevokedCert(hash00))
+
+            async with aha.getLocalProxy() as proxy:
+                self.eq(info, await proxy.getRevokedCert(hash00))
+                self.eq([info], await s_test.alist(proxy.getRevokedCerts()))
+
     async def test_aha_topo_client(self):
 
         async with self.getTestAha() as aha:
@@ -2004,6 +2709,256 @@ class AhaTest(s_test.SynTest):
                     # deleting the offline service is reflected via svc:del
                     await aha.delAhaSvc('01...')
                     self.true(await waitCache(lambda: '01.synapse' not in client.svcs))
+
+                    # the client is in sync once the durable message is stored and its durahash set
+                    def synced(cell, info):
+                        if getDuraInfo(cell) != info:
+                            return False
+
+                        return cell.ahaclient.durahash == cell._getAhaDuraHash()
+
+                    # a client with no revocations requests the topology without a durahash
+                    self.none(client.durahash)
+                    self.none(cell00._getAhaDuraHash())
+
+                    # a revocation reaches the service with a record identical to AHA's
+                    hash00 = 'a' * 64
+                    waiter = client.waiter(1, 'cert:revoke', timeout=10)
+                    info00 = await aha.revokeAhaCert(hash00, reason='lost')
+                    self.nn(await waiter.wait())
+                    self.true(await waitCache(lambda: synced(cell00, info00)))
+                    self.eq(info00, cell00.getRevokedCert(hash00))
+
+                    # a failure to store a revocation leaves the durahash and restarts the sync
+                    calls = []
+                    evnt = asyncio.Event()
+                    addrevoked = cell00._addRevokedCert
+                    async def failonce(info):
+                        calls.append(info)
+                        if len(calls) == 1:
+                            raise s_exc.SynErr(mesg='newp')
+
+                        await evnt.wait()
+                        return await addrevoked(info)
+
+                    hash05 = 'f' * 64
+                    with mock.patch.object(cell00, '_addRevokedCert', failonce):
+                        with self.getLoggerStream('synapse.telepath') as stream:
+                            info05 = await aha.revokeAhaCert(hash05)
+                            await stream.expect("AHA topology sync task restarting: SynErr: mesg='newp'")
+
+                        # the reconnected sync re-delivers the revocation after the old durahash
+                        self.true(await waitCache(lambda: len(calls) == 2))
+                        self.true(synced(cell00, info00))
+                        self.false(cell00.isCertRevoked(hash05))
+
+                        evnt.set()
+                        self.true(await waitCache(lambda: synced(cell00, info05)))
+
+                    self.eq(info05, cell00.getRevokedCert(hash05))
+
+                    certs = []
+                    async def oncert(mesg):
+                        certs.append(mesg[1]['info']['certhash'])
+
+                    client.on('cert:revoke', oncert)
+
+                    # a revocation fins a live link which uses the revoked user cert
+                    await cell00.addUser('visi')
+
+                    certpath = s_common.gendir(dirn, 'visicerts')
+                    certdir = s_certdir.CertDir(path=(certpath,))
+                    certdir.saveCaCertByts(aha.certdir.getCaCertBytes('synapse'))
+
+                    pkey, cert = aha.certdir.genUserCert('visi@synapse', signas='synapse', save=False)
+                    certdir.savePkeyPem(pkey, s_common.genpath(certpath, 'users', 'visi@synapse.key'))
+                    certdir.saveCertPem(cert, s_common.genpath(certpath, 'users', 'visi@synapse.crt'))
+                    certhash = s_common.ehex(cert.fingerprint(c_hashes.SHA256()))
+
+                    port = cell00.sockaddr[1]
+                    url = f'ssl://127.0.0.1:{port}?hostname=00.synapse&certname=visi@synapse'
+                    async with await s_telepath.openurl(url, certdir=certdir) as proxy:
+
+                        self.eq('visi', (await proxy.getCellUser())['name'])
+
+                        links = [link for link in cell00.dmon.links if link.peerhash == certhash]
+                        self.true(links)
+
+                        with self.getLoggerStream('synapse.lib.cell') as stream:
+                            info01 = await aha.revokeAhaCert(certhash, reason='stolen')
+                            self.true(await proxy.waitfini(timeout=10))
+                            await stream.expect('Closing a Telepath link using revoked certificate')
+
+                        self.true(all(link.isfini for link in links))
+                        self.eq(info01, cell00.getRevokedCert(certhash))
+                        self.true(await waitCache(lambda: synced(cell00, info01)))
+
+                    # a revocation fins an outgoing link to a service which uses the revoked server cert
+                    dirn02 = s_common.genpath(dirn, 'cell02')
+                    async with self.addSvcToAha(aha, '02', s_test.TestCell01, dirn=dirn02) as cell02:
+
+                        hash04 = cell02.certdir.getHostCertHash('02.synapse')
+                        async with await s_telepath.openurl('aha://02...', reqvalidcert=cell00.reqValidCert) as proxy:
+
+                            self.eq(hash04, proxy.link.peerhash)
+                            self.isin(proxy.link, cell00.certlinks.get(hash04))
+
+                            with self.getLoggerStream('synapse.lib.cell') as stream:
+                                info04 = await aha.revokeAhaCert(hash04, reason='retired')
+                                self.true(await proxy.waitfini(timeout=10))
+                                await stream.expect(f'Closing a Telepath link using revoked certificate [{hash04}]')
+
+                        self.notin(hash04, cell00.certlinks)
+                        self.true(await waitCache(lambda: synced(cell00, info04)))
+
+                    # a new link using the revoked user cert is refused
+                    revmesg = (f'Refusing a Telepath link from visi@synapse: '
+                               f'Certificate has been revoked certhash={certhash}.')
+                    with self.getLoggerStream('synapse.daemon') as stream:
+                        with self.raises(s_exc.LinkShutDown):
+                            await s_telepath.openurl(url, certdir=certdir)
+
+                        await stream.expect(revmesg)
+
+                    # reconnect catch-up: drop the AHA link and only newer revocations are replayed
+                    hash02 = 'c' * 64
+                    waiter = client.waiter(1, 'svc:sync', timeout=10)
+                    await (await client.proxy()).fini()
+                    info02 = await aha.revokeAhaCert(hash02)
+                    self.nn(await waiter.wait())
+                    await client.waitTopoReady(timeout=10)
+
+                    self.true(await waitCache(lambda: cell00.getRevokedCert(hash02) is not None))
+                    self.eq(info02, cell00.getRevokedCert(hash02))
+                    self.eq([certhash, hash04, hash02], certs)
+                    self.true(await waitCache(lambda: synced(cell00, info02)))
+                    dura02 = client.durahash
+
+                    # the revocations and the durable messages survive a restart
+                    await cell00.fini()
+
+                    # offline catch-up: revoke while the service is down
+                    hash03 = 'd' * 64
+                    info03 = await aha.revokeAhaCert(hash03)
+
+                    seeds = []
+                    anit = s_telepath.AhaClient.__anit__
+                    async def seedanit(self, urlinfo, onlink=None, durahash=None, reqvalidcert=None, ondurable=None,
+                                       popdurable=None):
+                        seeds.append(durahash)
+                        return await anit(self, urlinfo, onlink=onlink, durahash=durahash, reqvalidcert=reqvalidcert,
+                                          ondurable=ondurable, popdurable=popdurable)
+
+                    with mock.patch.object(s_telepath.AhaClient, '__anit__', seedanit):
+                        cell00 = await s_test.TestCell00.anit(dirn00)
+
+                    async with cell00:
+
+                        self.eq([dura02], seeds)
+                        self.eq(info00, cell00.getRevokedCert(hash00))
+                        self.eq(info01, cell00.getRevokedCert(certhash))
+                        self.true(cell00.isCertRevoked(certhash))
+
+                        # the revocation is enforced after a restart
+                        url = f'ssl://127.0.0.1:{cell00.sockaddr[1]}?hostname=00.synapse&certname=visi@synapse'
+                        with self.getLoggerStream('synapse.daemon') as stream:
+                            with self.raises(s_exc.LinkShutDown):
+                                await s_telepath.openurl(url, certdir=certdir)
+
+                            await stream.expect(revmesg)
+
+                        # the AHA client validates server certs using the service
+                        self.eq(cell00.reqValidCert, cell00.ahaclient.reqvalidcert)
+
+                        await cell00.ahaclient.waitTopoReady(timeout=10)
+
+                        # an aha:// lookup passes the reqvalidcert callback to the resolved link
+                        self.true(await waitCache(lambda: cell00.ahaclient.svcs.get('00.synapse', {}).get('online')))
+
+                        seen = []
+                        refuse = set()
+                        hosthash = cell00.certdir.getHostCertHash('00.synapse')
+                        async def reqvalidcert(certhash, certinfo, link=None):
+                            seen.append(certhash)
+                            if certhash in refuse:
+                                raise s_exc.LinkBadCert(mesg='newp', certhash=certhash)
+
+                        refuse.add(hosthash)
+                        with self.raises(s_exc.LinkBadCert) as cm:
+                            await s_telepath.openurl('aha://00...', reqvalidcert=reqvalidcert)
+
+                        self.eq(hosthash, cm.exception.get('certhash'))
+
+                        # the shared AHA lookup client checks the AHA server cert with the callback
+                        ahahash = seen[0]
+                        self.ne(hosthash, ahahash)
+
+                        refuse.add(ahahash)
+                        with self.raises(s_exc.LinkBadCert) as cm:
+                            await s_telepath.openurl('aha://00...', reqvalidcert=reqvalidcert)
+
+                        self.eq(ahahash, cm.exception.get('certhash'))
+                        self.eq(info03, cell00.getRevokedCert(hash03))
+                        self.true(await waitCache(lambda: synced(cell00, info03)))
+                        infos = await s_test.alist(cell00.getRevokedCerts())
+                        self.eq([info00, info05, info01, info04, info02, info03],
+                                sorted(infos, key=lambda i: i['offs']))
+
+                        # the client rejects a durable message which does not follow its durahash
+                        dura03 = cell00.ahaclient.durahash
+                        badmesg = ('cert:revoke', {'prevhash': 'newp', 'info': {}, 'durahash': 'newp'})
+                        with self.raises(s_exc.BadState) as cm:
+                            cell00.ahaclient._reqDuraChain(badmesg)
+
+                        self.eq(dura03, cm.exception.get('lasthash'))
+
+                        # or does not match its hash
+                        badmesg = ('cert:revoke', {'prevhash': dura03, 'info': {}, 'durahash': 'newp'})
+                        with self.raises(s_exc.BadState) as cm:
+                            cell00.ahaclient._reqDuraChain(badmesg)
+
+                        self.eq('Durable AHA topology message newp does not match its hash.', cm.exception.get('mesg'))
+
+                        # simulate AHA restored from a backup taken before info02 which then
+                        # made different changes reusing the nexus offs of info02 and info03
+                        durable = await s_test.alist(aha._getTopoDurable())
+                        self.eq([info00, info05, info01, info04, info02, info03], [m[1]['info'] for _, m in durable])
+
+                        for offs, mesg in durable[-2:]:
+                            aha.slab.pop(s_common.int64en(offs), db='aha:topo:durable')
+                            aha.slab.pop(mesg[1]['durahash'].encode(), db='aha:topo:durahash')
+                            aha.slab.pop(mesg[1]['info']['certhash'].encode(), db='cell:certs:revoked')
+
+                        dura04 = durable[-3][1][1]['durahash']
+                        info06 = dict(info02, certhash='1' * 64)
+                        info07 = dict(info03, certhash='2' * 64)
+
+                        with self.getLoggerStream('synapse.telepath') as tstream:
+                            with self.getLoggerStream('synapse.lib.cell') as cstream:
+
+                                await aha._addTopoDurable(info02['offs'], 'cert:revoke', {'info': info06})
+                                await aha._addTopoDurable(info03['offs'], 'cert:revoke', {'info': info07})
+
+                                # the reconnected client walks back past the messages AHA does not have
+                                await (await cell00.ahaclient.proxy()).fini()
+
+                                await tstream.expect(f'AHA has no durable topology message {dura03}')
+                                await tstream.expect(f'AHA has no durable topology message {dura02}')
+                                await cstream.expect(f'Dropped durable AHA topology message cert:revoke [{dura03}]')
+                                await cstream.expect(f'Dropped durable AHA topology message cert:revoke [{dura02}]')
+
+                                self.true(await waitCache(lambda: synced(cell00, info07)))
+
+                        # the client picked up the missing revocations from the common durahash
+                        stored = [s_msgpack.un(b)[1] for _, b in cell00.slab.scanByFull(db='cell:aha:durable')]
+                        self.eq([info00, info05, info01, info04, info06, info07], [m['info'] for m in stored])
+                        self.eq(dura04, stored[4]['prevhash'])
+                        self.eq(info06, cell00.getRevokedCert(info06['certhash']))
+                        self.eq(info07, cell00.getRevokedCert(info07['certhash']))
+
+                        # revocations AHA no longer has stay applied
+                        self.true(cell00.isCertRevoked(hash02))
+                        self.true(cell00.isCertRevoked(hash03))
 
     async def test_aha_topo_consumers(self):
 

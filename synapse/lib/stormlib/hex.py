@@ -65,7 +65,6 @@ class HexLib(s_stormtypes.Lib):
 
     def getObjLocals(self):
         return {
-            # TODO 'dump': self.dump,
             'toint': self.toint,
             'encode': self.encode,
             'decode': self.decode,

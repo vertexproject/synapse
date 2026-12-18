@@ -749,6 +749,13 @@ suslevels = (
     (40, 'malicious'),
 )
 
+versionedreported = (
+    {'name': 'by reporter, id, and version', 'props': ('reporter:name', 'id', 'version')},
+    {'name': 'by reporter, name, and version', 'props': ('reporter:name', 'name', 'version')},
+    {'name': 'by reporter and id', 'props': ('reporter:name', 'id'), 'unsets': ('version',)},
+    {'name': 'by reporter and name', 'props': ('reporter:name', 'name'), 'unsets': ('version',)},
+)
+
 modeldefs = (
     {
         'types': (
@@ -973,7 +980,6 @@ modeldefs = (
                     ('net', ('inet:net', {}), {
                         'doc': 'The optional contiguous IP address range of this network.'}),
 
-                    # TODO should this be in a DHCP config node?
                     ('dns:resolvers', ('inet:server', {}), {
                         'array': {'sorted': False, 'uniq': False},
                         'doc': 'An array of DNS servers configured to resolve requests for hosts on the network.'})
@@ -1647,7 +1653,9 @@ modeldefs = (
                 ),
                 'doc': 'An issue raised in a repository.'}),
 
-            ('it:software', ('guid', {}), {
+            ('it:software', ('guid', {
+                    'deconflict': versionedreported,
+                }), {
                 'template': {'title': 'software'},
                 'interfaces': (
                     ('meta:usable', {}),
@@ -1750,7 +1758,9 @@ modeldefs = (
                 ),
                 'doc': 'An identifier issued to a given host by a specific software application.'}),
 
-            ('it:hardware', ('guid', {}), {
+            ('it:hardware', ('guid', {
+                    'deconflict': versionedreported,
+                }), {
                 'template': {'title': 'hardware'},
                 'interfaces': (
                     ('meta:usable', {}),
@@ -1915,7 +1925,6 @@ modeldefs = (
                     ('name', ('base:name', {}), {
                         'doc': 'The name of the service from the registry key within Services.'}),
 
-                    # TODO flags...
                     ('type', ('uint32', {}), {
                         'doc': 'The type of service from the Type registry key.'}),
 
@@ -2502,7 +2511,6 @@ modeldefs = (
                 ),
                 'doc': 'An instance of an executed query.'}),
 
-            # TODO: mutex:del mutex:acquire mutex:release
             ('it:exec:mutex:add', ('guid', {}), {
                 'template': {'title': 'mutex creation event'},
                 'interfaces': (
@@ -2988,9 +2996,10 @@ modeldefs = (
                 'template': {'title': 'YARA rule', 'syntax': 'yara'},
                 'display': {
                     'columns': (
-                        {'type': 'prop', 'opts': {'name': 'created'}},
-                        {'type': 'prop', 'opts': {'name': 'creator:name'}},
                         {'type': 'prop', 'opts': {'name': 'name'}},
+                        {'type': 'prop', 'opts': {'name': 'created'}},
+                        {'type': 'prop', 'opts': {'name': 'updated'}},
+                        {'type': 'prop', 'opts': {'name': 'creator:name'}},
                         {'type': 'prop', 'opts': {'name': 'text'}},
                     ),
                 },
@@ -3068,6 +3077,15 @@ modeldefs = (
 
             ('it:app:sigma:rule', ('meta:rule', {}), {
                 'template': {'title': 'Sigma rule', 'syntax': 'yaml'},
+                'display': {
+                    'columns': (
+                        {'type': 'prop', 'opts': {'name': 'name'}},
+                        {'type': 'prop', 'opts': {'name': 'created'}},
+                        {'type': 'prop', 'opts': {'name': 'updated'}},
+                        {'type': 'prop', 'opts': {'name': 'creator:name'}},
+                        {'type': 'prop', 'opts': {'name': 'text'}},
+                    ),
+                },
                 'props': (),
                 'doc': 'A Sigma rule.'}),
 
@@ -3077,6 +3095,16 @@ modeldefs = (
                                        'rule:type': 'it:app:sigma:rule',
                                        'target:type': 'it:log:event'}}),
                 ),
+                'display': {
+                    'columns': (
+                        {'type': 'prop', 'opts': {'name': 'time'}},
+                        {'type': 'prop', 'opts': {'name': 'sensor::name'}},
+                        {'type': 'prop', 'opts': {'name': 'target::product::name'}},
+                        {'type': 'prop', 'opts': {'name': 'rule::name'}},
+                        {'type': 'prop', 'opts': {'name': 'target::host:name'}},
+                        {'type': 'prop', 'opts': {'name': 'target::mesg'}},
+                    ),
+                },
                 'props': (
                     ('sensor', ('it:host', {}), {
                         'doc': 'The sensor host node that produced the match.'}),
@@ -3085,6 +3113,15 @@ modeldefs = (
 
             ('it:app:snort:rule', ('meta:rule', {}), {
                 'template': {'title': 'Snort rule', 'syntax': 'snort'},
+                'display': {
+                    'columns': (
+                        {'type': 'prop', 'opts': {'name': 'name'}},
+                        {'type': 'prop', 'opts': {'name': 'created'}},
+                        {'type': 'prop', 'opts': {'name': 'updated'}},
+                        {'type': 'prop', 'opts': {'name': 'creator:name'}},
+                        {'type': 'prop', 'opts': {'name': 'text'}},
+                    ),
+                },
                 'props': (
                     ('engine', ('int', {}), {
                         'doc': 'The snort engine ID which can parse and evaluate the rule text.'}),
@@ -3097,6 +3134,15 @@ modeldefs = (
                                        'rule:type': 'it:app:snort:rule',
                                        'target:type': 'inet:flow'}}),
                 ),
+                'display': {
+                    'columns': (
+                        {'type': 'prop', 'opts': {'name': 'time'}},
+                        {'type': 'prop', 'opts': {'name': 'sensor::name'}},
+                        {'type': 'prop', 'opts': {'name': 'rule::name'}},
+                        {'type': 'prop', 'opts': {'name': 'target::client'}},
+                        {'type': 'prop', 'opts': {'name': 'target::server'}},
+                    ),
+                },
                 'props': (
                     ('sensor', ('it:host', {}), {
                         'doc': 'The sensor host node that produced the match.'}),
@@ -3108,6 +3154,15 @@ modeldefs = (
 
             ('it:app:suricata:rule', ('meta:rule', {}), {
                 'template': {'title': 'Suricata rule', 'syntax': 'suricata'},
+                'display': {
+                    'columns': (
+                        {'type': 'prop', 'opts': {'name': 'name'}},
+                        {'type': 'prop', 'opts': {'name': 'created'}},
+                        {'type': 'prop', 'opts': {'name': 'updated'}},
+                        {'type': 'prop', 'opts': {'name': 'creator:name'}},
+                        {'type': 'prop', 'opts': {'name': 'text'}},
+                    ),
+                },
                 'props': (),
                 'doc': 'A suricata rule.'}),
 
@@ -3117,6 +3172,15 @@ modeldefs = (
                                        'rule:type': 'it:app:suricata:rule',
                                        'target:type': 'inet:flow'}}),
                 ),
+                'display': {
+                    'columns': (
+                        {'type': 'prop', 'opts': {'name': 'time'}},
+                        {'type': 'prop', 'opts': {'name': 'sensor::name'}},
+                        {'type': 'prop', 'opts': {'name': 'rule::name'}},
+                        {'type': 'prop', 'opts': {'name': 'target::client'}},
+                        {'type': 'prop', 'opts': {'name': 'target::server'}},
+                    ),
+                },
                 'props': (
                     ('sensor', ('it:host', {}), {
                         'doc': 'The sensor host node that produced the match.'}),

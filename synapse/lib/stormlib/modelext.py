@@ -124,8 +124,6 @@ class LibModelExt(s_stormtypes.Lib):
             'delType': self.delType,
         }
 
-    # TODO type docs in the new convention
-
     async def addForm(self, formname, basetype, typeopts, typeinfo):
         formname = await s_stormtypes.tostr(formname)
         basetype = await s_stormtypes.tostr(basetype)

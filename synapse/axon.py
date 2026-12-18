@@ -314,7 +314,6 @@ class AxonFileHandler(AxonHandlerMixin, s_httpapi.Handler):
             # ranges are *inclusive*...
             self.set_header('Content-Range', f'bytes {soff}-{eoff - 1}/{self.blobsize}')
             self.set_header('Content-Length', str(cont_len))
-            # TODO eventually support multi-range returns
         else:
             self.set_header('Content-Length', str(self.blobsize))
 
@@ -351,7 +350,7 @@ class AxonFileHandler(AxonHandlerMixin, s_httpapi.Handler):
 
         # a single range is simple...
         if self.ranges:
-            # TODO eventually support multi-range returns
+            # Only a single range is supported.
             soff, eoff = self.ranges[0]
             size = eoff - soff
             async for byts in axon.get(sha256b, offs=soff, size=size):
@@ -938,10 +937,6 @@ class Axon(s_cell.Cell):
 
     cellapi = AxonApi
     byterange = False
-
-    # The Axon migrates 2.x storage in place on startup (see _migrateAxonHistory).
-    # TODO - Allow this before leaving beta and we allow the migration for existing services.
-    # reject2xStorage = False
 
     confdefs = {
         'max:bytes': {
@@ -2071,7 +2066,8 @@ class HasAxon:
         # the axon is resolved as an AHA peer by service type. getAxon() returns
         # a live proxy via the telepath client; a cell configured without an AHA
         # client fails to resolve the axon only when it is actually used.
-        self._has_axon_client = await s_telepath.ClientV2.anit('aha://axon...', onlink=self._onLinkAxon)
+        self._has_axon_client = await s_telepath.ClientV2.anit('aha://axon...', onlink=self._onLinkAxon,
+                                                              reqvalidcert=self.reqValidCert)
         self.onfini(self._has_axon_client)
 
         # set up our axon before delegating so the rest of the storage init

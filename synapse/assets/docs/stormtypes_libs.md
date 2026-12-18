@@ -501,6 +501,14 @@ Yields the results of the API calls as tuples containing (svcname, (ok, info)). 
 
 Delete a service from AHA.
 
+        Notes:
+            Stop the service first. A running service re-registers on its next check-in and, if it
+            was the last of its type, runs without its type's leadership term until it restarts.
+
+            A service which failed during boot before registering may still hold its type's
+            leadership term. Deleting its name clears the term when no other service of its type is
+            registered. Otherwise `$lib.aha.del` raises `NoSuchName` and the term stays.
+
         Examples:
             Deleting a service with its relative name::
 
@@ -1947,6 +1955,68 @@ Make a response object. Used by API handlers automatically.
 **Returns:**
 The return type is [`http:api:request`](stormtypes_prims.md#stormprims-http-api-request-f527).
 
+<a id="stormlibs-lib-counter"></a>
+
+## $lib.counter
+
+A Storm Library for persistent sequential counters.
+
+
+<a id="stormlibs-lib-counter-add"></a>
+
+### $lib.counter.add(name)
+
+Add a counter which starts at 0.
+
+Notes:
+    The user who adds the counter is given admin permission on it, and other users may read it.
+
+
+**Args:**
+
+- `name` (`str`): The name of the counter.
+
+
+**Returns:**
+The new counter. The return type is [`counter`](stormtypes_prims.md#stormprims-counter-f527).
+
+<a id="stormlibs-lib-counter-del"></a>
+
+### $lib.counter.del(iden)
+
+Delete a counter.
+
+**Args:**
+
+- `iden` (`str`): The iden of the counter.
+
+
+**Returns:**
+The return type is `null`.
+
+<a id="stormlibs-lib-counter-get"></a>
+
+### $lib.counter.get(iden)
+
+Get a counter by iden.
+
+**Args:**
+
+- `iden` (`str`): The iden of the counter.
+
+
+**Returns:**
+The counter. The return type is [`counter`](stormtypes_prims.md#stormprims-counter-f527).
+
+<a id="stormlibs-lib-counter-list"></a>
+
+### $lib.counter.list()
+
+List the counters the current user may read.
+
+**Yields:**
+Yields counters. The return type is [`counter`](stormtypes_prims.md#stormprims-counter-f527).
+
 <a id="stormlibs-lib-cron"></a>
 
 ## $lib.cron
@@ -2258,7 +2328,7 @@ A dictionary with `typ` ("JWS" or "JWE") and the decoded `header`. The return ty
 
 <a id="stormlibs-lib-crypto-jwt-verify"></a>
 
-### $lib.crypto.jwt.verify(token, key, algorithms, audience=(null), issuer=(null), subject=(null), leeway=(0), typ=(null), requiredclaims=(null), options=(null), jwks_uri=(null), ssl_opts=(null), proxy=(true), allowinternal=(false))
+### $lib.crypto.jwt.verify(token, key, algorithms, audience=(null), issuer=(null), subject=(null), leeway=(0), typ=(null), requiredclaims=(null), options=(null), jwks_uri=(null), ssl=(null), proxy=(true), allowinternal=(false), ssl_opts=(null))
 
 Verify a JWT and return a `crypto:jwt` object.
 
@@ -2273,7 +2343,7 @@ is provided. Each of these checks may be disabled via the `options` dictionary.
 
 The `key` may be a PEM key, an HMAC secret, a crypto:rsa:key / crypto:ecc:key object, or a JWK /
 JWKS dictionary (a JWKS is selected by the token `kid`). If `key` is null and a `jwks_uri` is
-provided, the key set is fetched over HTTPS (respecting `ssl_opts` and `proxy`) and cached. The
+provided, the key set is fetched over HTTPS (respecting `ssl` and `proxy`) and cached. The
 token header `jku` / `x5u` / `jwk` are never followed.
 
 Examples:
@@ -2296,9 +2366,10 @@ Examples:
 - `requiredclaims` (`list`): Claim names that must be present in the payload (presence only, not value).
 - `options` (`dict`): Toggles for verify_exp, verify_nbf, verify_iat, verify_aud, verify_iss, and verify_sub. Each defaults to true.
 - `jwks_uri` (`str`): An https URL to fetch the JWKS from when key is null. The result is cached.
-- `ssl_opts` (`dict`): SSL options for the jwks_uri fetch (same shape as $lib.inet.http).
+- `ssl` (`dict`): SSL options for the jwks_uri fetch (same shape as $lib.inet.http).
 - `proxy`: Proxy configuration for the jwks_uri fetch (same as $lib.inet.http). The input type may be one of the following: `boolean`, `str`.
 - `allowinternal` (`boolean`): Allow a jwks_uri that resolves to a loopback / private / link-local address.
+- `ssl_opts` (`dict`): Deprecated: use ssl instead. Removed on or after 2027-02-01.
 
 
 **Returns:**

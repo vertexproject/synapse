@@ -311,6 +311,65 @@ class MacroTest(s_test.SynTest):
             await core.callStorm('return ( $lib.macro.del(vmac) )', opts=asvisi)
             self.none(await core.callStorm('return( $lib.macro.get(vmac) )', opts=asvisi))
 
+            # macro.grant command
+            msgs = await core.stormlist('macro.grant --help')
+            self.stormIsInPrint('Set or revoke the permissions granted to a user or role on a macro.', msgs)
+
+            msgs = await core.stormlist('macro.set gmac { $lib.print(woot) }')
+            self.stormHasNoWarnErr(msgs)
+
+            msgs = await core.stormlist('macro.grant gmac --user visi --level deny')
+            self.stormIsInPrint('Set deny permissions on macro gmac for user visi.', msgs)
+
+            with self.raises(s_exc.AuthDeny):
+                await core.nodes('$lib.macro.get(gmac)', opts=asvisi)
+
+            msgs = await core.stormlist('macro.grant gmac --user visi --revoke')
+            self.stormIsInPrint('Revoked permissions on macro gmac from user visi.', msgs)
+            self.nn(await core.callStorm('return($lib.macro.get(gmac))', opts=asvisi))
+
+            ninja = await core.auth.addRole('ninja')
+            await visi.grant(ninja.iden)
+
+            msgs = await core.stormlist('macro.grant gmac --role ninja --level edit')
+            self.stormIsInPrint('Set edit permissions on macro gmac for role ninja.', msgs)
+
+            msgs = await core.stormlist('$lib.macro.mod(gmac, ({"desc": "ninja"}))', opts=asvisi)
+            self.stormHasNoWarnErr(msgs)
+
+            msgs = await core.stormlist('macro.grant gmac --role ninja --revoke')
+            self.stormIsInPrint('Revoked permissions on macro gmac from role ninja.', msgs)
+
+            msgs = await core.stormlist('$lib.macro.mod(gmac, ({"desc": "ninja"}))', opts=asvisi)
+            self.stormIsInErr('User requires edit permission on macro: gmac', msgs)
+
+            msgs = await core.stormlist('macro.grant gmac --user visi --level admin', opts=asvisi)
+            self.stormIsInErr('User requires admin permission on macro: gmac', msgs)
+
+            msgs = await core.stormlist('macro.grant gmac --user visi')
+            self.stormIsInWarn('One of `--level <level>` or `--revoke` is required.', msgs)
+
+            msgs = await core.stormlist('macro.grant gmac --user visi --level read --revoke')
+            self.stormIsInWarn('One of `--level <level>` or `--revoke` is required.', msgs)
+
+            msgs = await core.stormlist('macro.grant gmac --level read')
+            self.stormIsInWarn('One of `--user <username>` or `--role <rolename>` is required.', msgs)
+
+            msgs = await core.stormlist('macro.grant gmac --user visi --role ninja --level read')
+            self.stormIsInWarn('One of `--user <username>` or `--role <rolename>` is required.', msgs)
+
+            msgs = await core.stormlist('macro.grant gmac --user visi --level newp')
+            self.stormIsInWarn('Invalid level specified: newp. Level must be one of: deny, read, edit, admin.', msgs)
+
+            msgs = await core.stormlist('macro.grant gmac --user newp --level read')
+            self.stormIsInWarn('User with value newp not found.', msgs)
+
+            msgs = await core.stormlist('macro.grant gmac --role newp --level read')
+            self.stormIsInWarn('Role with value newp not found.', msgs)
+
+            msgs = await core.stormlist('macro.grant newp --user visi --level read')
+            self.stormIsInErr('Macro name not found: newp', msgs)
+
             # Invalid macro names
             opts = {'vars': {'aaaa': 'A' * 512}}
             msgs = await core.stormlist('macro.set $aaaa {$lib.print(hi)}', opts=opts)

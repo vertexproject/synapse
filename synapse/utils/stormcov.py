@@ -996,6 +996,7 @@ class StormcovPlugin:
             self.prev_line[key] = last_line
 
     PIVOT_METHODS = {'nodesByPropValu', 'nodesByPropArray', 'nodesByTag', 'getNodeByNdef'}
+
     def handleView(self, code): # pragma: no cover
         # NB: no coverage since this runs inside of the sys.monitoring callback
         if code.co_name not in self.PIVOT_METHODS:

@@ -430,6 +430,10 @@ class InetModelTest(s_t_utils.SynTest):
     async def test_flow(self):
         async with self.getTestCore() as core:
 
+            display = core.model.type('inet:flow').info.get('display')
+            self.eq(['period.began', 'period.ended', 'client.ip', 'client.port', 'server.ip', 'server.port'],
+                    [col['opts']['name'] for col in display['columns']])
+
             nodes = await core.nodes('''
                 [ inet:flow=*
 
@@ -2771,6 +2775,11 @@ class InetModelTest(s_t_utils.SynTest):
 
     async def test_urlfile(self):
         async with self.getTestCore() as core:
+
+            display = core.model.type('inet:urlfile').info.get('display')
+            self.eq(['url', 'file::sha256', 'seen.min', 'seen.max'],
+                    [col['opts']['name'] for col in display['columns']])
+
             file = s_common.guid()
             url = 'https://vertex.link/a_cool_program.exe'
             opts = {'vars': {'url': url, 'file': file}}
@@ -2932,9 +2941,6 @@ class InetModelTest(s_t_utils.SynTest):
             node = nodes[0]
             self.eq(node.ndef, ('inet:whois:iprecord', rec_ipv4))
             self.propeq(node, 'net', ((4, 167772160), (4, 167772175)))
-            # FIXME virtual props
-            # self.propeq(node, 'net*min', (4, 167772160))
-            # self.propeq(node, 'net*max', (4, 167772175))
             self.propeq(node, 'created', 2554858000000000)
             self.propeq(node, 'updated', 2554858000000000)
             self.propeq(node, 'text', 'this is  a bunch of \nrecord text 123123')
@@ -2978,9 +2984,6 @@ class InetModelTest(s_t_utils.SynTest):
             node = nodes[0]
             self.eq(node.ndef, ('inet:whois:iprecord', rec_ipv6))
             self.propeq(node, 'net', (minv, maxv))
-            # FIXME virtual props
-            # self.propeq(node, 'net*min', minv)
-            # self.propeq(node, 'net*max', maxv)
             self.propeq(node, 'created', 2554858000000000)
             self.propeq(node, 'updated', 2554858000000000)
             self.propeq(node, 'text', 'this is  a bunch of \nrecord text 123123')

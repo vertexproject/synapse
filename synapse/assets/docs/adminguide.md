@@ -67,7 +67,7 @@ Add the user "Ron" with email address `ronthecat@vertex.link`:
 
 ```stormdoc
 storm> auth.user.add ron --email ronthecat@vertex.link
-User (ron) added with iden: 64b1f80d10dc9029478a68dc48770417
+User (ron) added with iden: 06965041ca8dd37c32be59431856bdfe
 ```
 
 > [!TIP]
@@ -85,7 +85,7 @@ Display information for user "Ron":
 
 ```stormdoc
 storm> auth.user.show ron
-User: ron (64b1f80d10dc9029478a68dc48770417)
+User: ron (06965041ca8dd37c32be59431856bdfe)
 
   Locked: false
   Admin: false
@@ -93,7 +93,7 @@ User: ron (64b1f80d10dc9029478a68dc48770417)
   Rules:
 
   Roles:
-    d1ad5896559edf74d69a7ee851d97098 - all
+    f8b64a83c5e8804ee5dea24ff3165496 - all
 
   Gates:
 ```
@@ -180,7 +180,7 @@ Add the new role "cattribution analyst":
 
 ```stormdoc
 storm> auth.role.add "cattribution analyst"
-Role (cattribution analyst) added with iden: 11be394f123e79d9561e33c1fae64d10
+Role (cattribution analyst) added with iden: a288fa48c5d4bfff83073ea80456545f
 ```
 
 > [!TIP]
@@ -198,12 +198,12 @@ Display information for the "all" role:
 
 ```stormdoc
 storm> auth.role.show all
-Role: all (d1ad5896559edf74d69a7ee851d97098)
+Role: all (f8b64a83c5e8804ee5dea24ff3165496)
 
   Rules:
 
   Gates:
-    b19e5f7b277816c0dfb6c614a8c34bc5 - (view)
+    ed1ac749a68d760f6c224ae2c90952f6 - (view)
       [0  ] - view.read
 ```
 
@@ -670,17 +670,17 @@ Display all views:
 ```stormdoc
 storm> view.list
 
-View: b19e5f7b277816c0dfb6c614a8c34bc5 (name: default)
-  Creator: 70919ec700eaafe1a20779a4bf9b88f9
+View: ed1ac749a68d760f6c224ae2c90952f6 (name: default)
+  Creator: c24fd1899ccec0afcb3064a39823f884
   Layers:
-    3e1a6d711685da45f6f7acd93bd63d86: default readonly: False
+    f2f53e2b087df28c2a3559f4e9fae098: default readonly: False
 ```
 
 Display the current layer:
 
 ```stormdoc
 storm> layer.get
-Layer: 3e1a6d711685da45f6f7acd93bd63d86 (name: default) readonly: False creator: 70919ec700eaafe1a20779a4bf9b88f9
+Layer: f2f53e2b087df28c2a3559f4e9fae098 (name: default) readonly: False creator: c24fd1899ccec0afcb3064a39823f884
 ```
 
 ##### View a Gate's Permissions
@@ -696,12 +696,12 @@ storm> auth.gate.show $lib.view.get().iden
 Gate Type: view
 
 Auth Gate Users:
-  70919ec700eaafe1a20779a4bf9b88f9 - root
+  c24fd1899ccec0afcb3064a39823f884 - root
     Admin: true
     Rules:
 
 Auth Gate Roles:
-  d1ad5896559edf74d69a7ee851d97098 - all
+  f8b64a83c5e8804ee5dea24ff3165496 - all
     Rules:
       [0  ] - view.read
 ```
@@ -713,7 +713,7 @@ storm> auth.gate.show $lib.layer.get().iden
 Gate Type: layer
 
 Auth Gate Users:
-  70919ec700eaafe1a20779a4bf9b88f9 - root
+  c24fd1899ccec0afcb3064a39823f884 - root
     Admin: true
     Rules:
 
@@ -1164,6 +1164,11 @@ axon.wput
     Controls the ability to push a file from the Axon to a URL.
     gate: cortex
     default: false
+
+counter.add
+    Controls access to add a counter.
+    gate: cortex
+    default: true
 
 cron
     Controls all cron permissions.

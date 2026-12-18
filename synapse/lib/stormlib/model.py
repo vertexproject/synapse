@@ -348,6 +348,7 @@ class ModelForm(s_stormtypes.Prim):
                   'returns': {'type': 'model:type'}}},
     )
     _storm_typename = 'model:form'
+
     def __init__(self, form, path=None):
 
         s_stormtypes.Prim.__init__(self, form, path=path)
@@ -398,6 +399,7 @@ class ModelProp(s_stormtypes.Prim):
                   'returns': {'type': 'list', 'desc': 'A list of `model:type` objects for the types allowed in the property.'}}},
     )
     _storm_typename = 'model:property'
+
     def __init__(self, prop, path=None):
 
         s_stormtypes.Prim.__init__(self, prop, path=path)
@@ -472,6 +474,7 @@ class ModelTagProp(s_stormtypes.Prim):
                   'returns': {'type': 'model:type'}}},
     )
     _storm_typename = 'model:tagprop'
+
     def __init__(self, tagprop, path=None):
 
         s_stormtypes.Prim.__init__(self, tagprop, path=path)
@@ -555,6 +558,7 @@ class ModelEdge(s_stormtypes.Prim):
          'desc': 'The form of the n2 node. May be null to specify "any".'},
     )
     _storm_typename = 'model:edge'
+
     def __init__(self, edge, path=None):
 
         s_stormtypes.Prim.__init__(self, edge, path=path)

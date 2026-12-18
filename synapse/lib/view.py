@@ -243,9 +243,8 @@ class View(s_nexus.Pusher):  # type: ignore
 
                             virts['size'] = len(valu)
 
-                            # TODO: Decision about (poly)arrays that have virts
-                            # because right now this overrides virts if an array has >1 ival in it
-                            # which we whistlye past for now because no base model elements exercise that
+                            # This overrides virts when an array has more than one ival,
+                            # which no base model element currently exercises.
                             subtype = stype & s_layer.STOR_MASK_ARRAY
                             if virtfunc := s_node.storvirts.get(subtype):  # pragma: no cover
                                 for v in valu:
@@ -1047,7 +1046,6 @@ class View(s_nexus.Pusher):  # type: ignore
 
                 modconf = s_stormtypes.toReadOnly(moddef.get('modconf', {}))
 
-                # TODO look at caching the function returned as presume a persistant runtime?
                 opts = {'vars': {'modconf': modconf}}
                 async with await s_storm.Runtime.anit(query, self, opts=opts, user=root) as runt:
 
@@ -2159,9 +2157,8 @@ class View(s_nexus.Pusher):  # type: ignore
                     raise s_exc.BadState(mesg=mesg, view=self.iden)
 
             if name == 'quorum':
-                # TODO hack a schema test until the setViewInfo API is updated to
-                # enforce ( which will need to be done very carefully to prevent
-                # existing non-compliant values from causing issues with existing views )
+                # Validate quorum against the view schema; setViewInfo does not enforce the full
+                # schema so existing non-compliant values keep working.
                 if valu is not None:
                     vdef = s_msgpack.deepcopy(self.info)
                     vdef['quorum'] = s_msgpack.deepcopy(valu)

@@ -494,7 +494,12 @@ modeldefs = (
                 'props': (),
                 'doc': 'An unstructured place name or address.'}),
 
-            ('geo:place', ('guid', {}), {
+            ('geo:place', ('guid', {
+                    'deconflict': (
+                        {'name': 'by name and id', 'props': ('name', 'id')},
+                        {'name': 'by name', 'props': ('name',)},
+                    ),
+                }), {
                 'template': {'title': 'place'},
                 'interfaces': (
                     ('geo:locatable', {'prefix': ''}),

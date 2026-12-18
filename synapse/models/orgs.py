@@ -45,7 +45,11 @@ modeldefs = (
                 'ex': 'C1393',
                 'doc': 'An International Standard Industrial Classification of All Economic Activities (ISIC) code.'}),
 
-            ('ou:org', ('guid', {}), {
+            ('ou:org', ('guid', {
+                    'deconflict': (
+                        {'name': 'by name', 'props': ('name',)},
+                    ),
+                }), {
                 'template': {'title': 'organization'},
                 'interfaces': (
                     ('econ:budgetable', {}),
@@ -165,7 +169,6 @@ modeldefs = (
                     ('priority:availability', ('meta:score', {}), {
                         'doc': 'The priority of protecting the availability of the asset.'}),
 
-                    # TODO: what are the correct options for node here?
                     ('node', ('meta:havable', {}), {
                         'doc': 'The node which represents the asset.'}),
 
@@ -278,9 +281,6 @@ modeldefs = (
                     'columns': (
                         {'type': 'prop', 'opts': {'name': 'name'}},
                         {'type': 'prop', 'opts': {'name': 'website'}},
-                        # TODO allow columns to use virtual props
-                        # {'type': 'prop', 'opts': {'name': 'period.min'}},
-                        # {'type': 'prop', 'opts': {'name': 'period.max'}},
                     ),
                 },
                 'props': (
@@ -312,9 +312,6 @@ modeldefs = (
                     'columns': (
                         {'type': 'prop', 'opts': {'name': 'name'}},
                         {'type': 'prop', 'opts': {'name': 'activity::name'}},
-                        # TODO allow columns to use virtual props
-                        # {'type': 'prop', 'opts': {'name': 'period.min'}},
-                        # {'type': 'prop', 'opts': {'name': 'period.max'}},
                     ),
                 },
                 'props': (
@@ -663,7 +660,6 @@ modeldefs = (
                         ), {
                         'doc': 'The document enacted by the organization.'}),
 
-                    # TODO: what valid scopes are there?
                     ('scope', (
                             ('ou:team', {}),
                             ('ou:org', {})
@@ -674,7 +670,6 @@ modeldefs = (
         ),
         'edges': (
 
-            # TODO - we will need more of these based on interfaces
             (('meta:rule', 'shows', 'ou:enacted'), {
                 'doc': 'The source rule shows the status of the enacted document.'}),
 

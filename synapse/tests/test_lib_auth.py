@@ -240,6 +240,78 @@ class AuthTest(s_test.SynTest):
                 self.true(neo is auth.user(neo.iden))
                 self.eq('neo', neo.name)
 
+                # refreshLiveUsers reconciles a held instance without a lookup
+                neo.info = dict(neo.info, admin=True)
+                self.true(neo.isAdmin())
+
+                auth.refreshLiveUsers()
+                self.false(neo.isAdmin())
+                self.true(neo is auth.user(neo.iden))
+
+    async def test_auth_deluser_held_object(self):
+
+        # A User held outside auth (a telepath link, a running query, a dmon)
+        # must fail closed once the user is deleted, at least as it would when locked.
+        async with self.getTestCore() as core:
+
+            auth = core.auth
+            gateiden = core.view.iden
+
+            visi = await auth.addUser('visi')
+            await visi.setAdmin(True)
+            await visi.setAdmin(True, gateiden=gateiden)
+            await visi.addRule((True, ('foo', 'bar')))
+
+            self.true(visi.isAdmin())
+            self.true(visi.isAdmin(gateiden=gateiden))
+            self.true(visi.allowed(('foo', 'bar')))
+            self.false(visi.isLocked())
+
+            # the gate info dict is shared with the AuthGate; the orphan must not edit it in place
+            gateinfo = auth.reqAuthGate(gateiden).gateusers[visi.iden]
+            self.true(gateinfo is visi.authgates[gateiden])
+
+            udefs = []
+            async def onUserDel(evnt):
+                udefs.append(evnt[1].get('udef'))
+
+            auth.on('user:del', onUserDel)
+
+            await auth.delUser(visi.iden)
+
+            self.none(auth.user(visi.iden))
+
+            self.true(visi.isLocked())
+            self.false(visi.isAdmin())
+            self.false(visi.isAdmin(gateiden=gateiden))
+            self.false(visi.allowed(('foo', 'bar')))
+            self.false(visi.allowed(('foo', 'bar'), gateiden=gateiden))
+
+            self.true(gateinfo['admin'])
+            self.false(visi.authgates[gateiden] is gateinfo)
+            self.true(visi.info['authgates'] is visi.authgates)
+            self.none(auth.reqAuthGate(gateiden).gateusers.get(visi.iden))
+
+            # the user:del event still carries the definition from before the delete
+            self.len(1, udefs)
+            self.true(udefs[0]['admin'])
+            self.false(udefs[0]['locked'])
+
+            # a new user is a new object, untouched by the orphan
+            newp = await auth.addUser('visi')
+            self.false(newp is visi)
+            self.false(newp.isLocked())
+
+            # out-of-band delete (a readonly cell's view of a leader delete):
+            # refreshLiveUsers marks the held orphan
+            bobo = await auth.addUser('bobo')
+            await bobo.setAdmin(True)
+            auth.userdefs.delete(bobo.iden)
+
+            auth.refreshLiveUsers()
+            self.true(bobo.isLocked())
+            self.false(bobo.isAdmin())
+
     async def test_auth_email_unique(self):
 
         async with self.getTestCore() as core:

@@ -238,12 +238,9 @@ _DefaultConfig = {
             'stix': {
                 'user-account': {
                     'props': {
-                        'user_id': 'return(:id)',
-                        'account_login': 'return(:username)',
-                        'account_type': '''-> inet:service:platform
-                            {+:name=twitter return(twitter)}
-                            {+:name=facebook return(facebook)}
-                        ''',
+                        'user_id': '{+:id return(:id)} -:username return($node.value)',
+                        'account_login': '+:username return(:username)',
+                        'account_type': '-> inet:service:platform +:name return(:name)',
                         'credential': ':creds -> * { +auth:passwd return($node.repr()) } { +crypto:salthash +:value return(:value) }',
                         'account_created': '+:period return($lib.stix.export.timestamp(:period.created))',
                         'account_last_login': '+:seen return($lib.stix.export.timestamp(:seen.max))',
@@ -368,7 +365,7 @@ _DefaultConfig = {
                         'tool_version': '+:version return(:version)',
                     },
                     'rels': (
-                        # TODO
+                        # Relationships not yet mapped:
                         # ('has', 'vulnerability', ''),
 
                         #  depends on tag conventions
@@ -1452,10 +1449,6 @@ class StixBundle(s_stormtypes.Prim):
             'add': self.add,
             'size': self.size,
         }
-
-    # TODO config modification helpers
-    # async def addPropMap(self, formname, stixtype, propname, stormtext):
-    # async def addRelsMap(self, formname, stixtype, relname, targtype,  stormtext):
 
     @s_stormtypes.stormfunc(readonly=True)
     async def add(self, node, stixtype=None):

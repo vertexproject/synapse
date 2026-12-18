@@ -45,8 +45,8 @@ class StormLibStixTest(s_test.SynTest):
 
     def setTestBundle(self, name, bund):
         path = self.getTestFilePath('stix_export', name)
-        with open(path, 'w') as fd:
-            s_json.dump(bund, fd, sort_keys=True, indent=True)
+        with open(path, 'wb') as fd:
+            s_json.dump(bund, fd, sort_keys=True, indent=True, newline=True)
 
     def reqValidStix(self, item):
         resp = s_stix.validateStix(item)
@@ -142,6 +142,135 @@ class StormLibStixTest(s_test.SynTest):
             self.reqValidStix(bund)
 
             self.bundeq(self.getTestBundle('basic.json'), bund)
+
+            # accounts missing :id and/or :username export no null props
+            nodes = await core.nodes('''[
+                (inet:service:account=(vertex, nameonly) :username=nameonly)
+                (inet:service:account=(vertex, noid) :email=noid@vertex.link)
+            ]''')
+            self.len(2, nodes)
+            nameonly = nodes[0].ndef
+            noid = nodes[1].ndef
+            email = ('inet:email', 'noid@vertex.link')
+
+            bund = await core.callStorm('''
+                init { $bundle = $lib.stix.export.bundle() }
+
+                inet:service:account:username=nameonly
+                inet:email=noid@vertex.link
+
+                $bundle.add($node)
+
+                fini { return($bundle) }
+            ''')
+
+            self.reqValidStix(bund)
+            self.len(4, bund['objects'])
+
+            def synobjs(bund):
+                objs = {}
+                for obj in bund['objects']:
+                    if obj['type'] == 'extension-definition':
+                        continue
+
+                    objs[s_common.tuplify(obj['extensions'][s_stix.SYN_STIX_EXTENSION_ID]['synapse_ndef'])] = obj
+
+                return objs
+
+            def synext(ndef):
+                return {s_stix.SYN_STIX_EXTENSION_ID: {'extension_type': 'property-extension', 'synapse_ndef': ndef}}
+
+            objs = synobjs(bund)
+            self.sorteq((nameonly, noid, email), objs.keys())
+
+            noidstix = f'user-account--{s_stix.uuid5(noid)}'
+
+            self.eq({
+                'id': f'user-account--{s_stix.uuid5(nameonly)}',
+                'type': 'user-account',
+                'spec_version': '2.1',
+                'account_login': 'nameonly',
+                'extensions': synext(nameonly),
+            }, objs[nameonly])
+
+            self.eq({
+                'id': noidstix,
+                'type': 'user-account',
+                'spec_version': '2.1',
+                'user_id': noid[1],
+                'extensions': synext(noid),
+            }, objs[noid])
+
+            self.eq({
+                'id': f'email-addr--{s_stix.uuid5(email)}',
+                'type': 'email-addr',
+                'spec_version': '2.1',
+                'value': 'noid@vertex.link',
+                'belongs_to_ref': noidstix,
+                'extensions': synext(email),
+            }, objs[email])
+
+            # account_type is the :name of the account's platform
+            nodes = await core.nodes('''[
+                (inet:service:account=(facebook, fbsvc) :username=fbsvc :platform={[inet:service:platform=* :name=facebook]})
+                (inet:service:account=(github, ghsvc) :username=ghsvc :platform={[inet:service:platform=* :name=github]})
+                (inet:service:account=(vertex, noname) :username=noname :platform={[inet:service:platform=*]})
+            ]''')
+            self.len(3, nodes)
+            fbacct = nodes[0].ndef
+            ghacct = nodes[1].ndef
+            noname = nodes[2].ndef
+
+            bund = await core.callStorm('''
+                init { $bundle = $lib.stix.export.bundle() }
+
+                inet:service:account:username*in=(fbsvc, ghsvc, noname)
+
+                $bundle.add($node)
+
+                fini { return($bundle) }
+            ''')
+
+            self.len(4, bund['objects'])
+
+            objs = synobjs(bund)
+            self.sorteq((fbacct, ghacct, noname), objs.keys())
+
+            ghstix = f'user-account--{s_stix.uuid5(ghacct)}'
+
+            self.eq({
+                'id': f'user-account--{s_stix.uuid5(fbacct)}',
+                'type': 'user-account',
+                'spec_version': '2.1',
+                'account_login': 'fbsvc',
+                'account_type': 'facebook',
+                'extensions': synext(fbacct),
+            }, objs[fbacct])
+
+            self.eq({
+                'id': ghstix,
+                'type': 'user-account',
+                'spec_version': '2.1',
+                'account_login': 'ghsvc',
+                'account_type': 'github',
+                'extensions': synext(ghacct),
+            }, objs[ghacct])
+
+            self.eq({
+                'id': f'user-account--{s_stix.uuid5(noname)}',
+                'type': 'user-account',
+                'spec_version': '2.1',
+                'account_login': 'noname',
+                'extensions': synext(noname),
+            }, objs[noname])
+
+            # strict validation reports a value outside the open account-type-ov vocabulary
+            resp = s_stix.validateStix(bund)
+            self.false(resp['ok'])
+            self.eq({'result': False, 'errors': [{
+                'message': f"{ghstix}: {{244}} Object '{ghstix}' is a User Account Object with an 'account_type' of 'github', "
+                           'which is not a value in the account-type-ov vocabulary.',
+            }]}, resp['result'])
 
             opts = {'vars': {
                 'file': '64610b9fdc23964d27f5d84f395a76df',

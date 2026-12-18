@@ -562,7 +562,7 @@ class LibJwt(s_stormtypes.Lib):
 
         The `key` may be a PEM key, an HMAC secret, a crypto:rsa:key / crypto:ecc:key object, or a JWK /
         JWKS dictionary (a JWKS is selected by the token `kid`). If `key` is null and a `jwks_uri` is
-        provided, the key set is fetched over HTTPS (respecting `ssl_opts` and `proxy`) and cached. The
+        provided, the key set is fetched over HTTPS (respecting `ssl` and `proxy`) and cached. The
         token header `jku` / `x5u` / `jwk` are never followed.
 
         Examples:
@@ -597,12 +597,15 @@ class LibJwt(s_stormtypes.Lib):
                                'and verify_sub. Each defaults to true.'},
                       {'name': 'jwks_uri', 'type': 'str', 'default': None,
                        'desc': 'An https URL to fetch the JWKS from when key is null. The result is cached.'},
-                      {'name': 'ssl_opts', 'type': 'dict', 'default': None,
+                      {'name': 'ssl', 'type': 'dict', 'default': None,
                        'desc': 'SSL options for the jwks_uri fetch (same shape as $lib.inet.http).'},
                       {'name': 'proxy', 'type': ['boolean', 'str'], 'default': True,
                        'desc': 'Proxy configuration for the jwks_uri fetch (same as $lib.inet.http).'},
                       {'name': 'allowinternal', 'type': 'boolean', 'default': False,
                        'desc': 'Allow a jwks_uri that resolves to a loopback / private / link-local address.'},
+                      {'name': 'ssl_opts', 'type': 'dict', 'default': None,
+                       'deprecated': {'eoldate': '2027-02-01'},
+                       'desc': 'Deprecated: use ssl instead. Removed on or after 2027-02-01.'},
                   ),
                   'returns': {'type': 'list',
                               'desc': 'An ($ok, $valu) tuple. On success $valu is a verified crypto:jwt '
@@ -655,9 +658,9 @@ class LibJwt(s_stormtypes.Lib):
 
         return Jwt(self.runt, payload=payload)
 
-    async def _fetchJwks(self, url, host, addrs, ssl_opts, proxy):
+    async def _fetchJwks(self, url, host, addrs, ssl, proxy):
         # HTTPS GET of a JWKS document from the pre-vetted addresses; returns the parsed set.
-        sslctx = self.runt.view.core.getCachedSslCtx(opts=ssl_opts)
+        sslctx = self.runt.view.core.getCachedSslCtx(opts=ssl)
 
         proxyurl = await s_stormtypes.resolveCoreProxyUrl(proxy)
         if proxyurl is not None:
@@ -698,7 +701,7 @@ class LibJwt(s_stormtypes.Lib):
 
         return data
 
-    async def _getJwks(self, url, ssl_opts, proxy, allowinternal, refresh):
+    async def _getJwks(self, url, ssl, proxy, allowinternal, refresh):
         # fetch a JWKS with a per-Cortex TTL cache, per-uri single-flight, and serve-stale on
         # a failed refresh so a transient JWKS outage does not break verification outright.
         core = self.runt.view.core
@@ -743,7 +746,7 @@ class LibJwt(s_stormtypes.Lib):
                     return entry[1]
 
             try:
-                jwkset = await self._fetchJwks(url, host, addrs, ssl_opts, proxy)
+                jwkset = await self._fetchJwks(url, host, addrs, ssl, proxy)
             except Exception:
                 entry = cache.get(url)
                 if entry is not None:
@@ -765,7 +768,7 @@ class LibJwt(s_stormtypes.Lib):
 
             return jwkset
 
-    async def _resolveKey(self, key, header, alg, jwks_uri, ssl_opts, proxy, allowinternal):
+    async def _resolveKey(self, key, header, alg, jwks_uri, ssl, proxy, allowinternal):
         keyprim = await s_stormtypes.toprim(key)
 
         if keyprim is not None and keyprim != '' and keyprim != b'':
@@ -778,7 +781,7 @@ class LibJwt(s_stormtypes.Lib):
             raise s_exc.BadArg(mesg='verify requires a key or a jwks_uri.')
 
         jwks_uri = await s_stormtypes.tostr(jwks_uri)
-        jwkset = await self._getJwks(jwks_uri, ssl_opts, proxy, allowinternal, refresh=False)
+        jwkset = await self._getJwks(jwks_uri, ssl, proxy, allowinternal, refresh=False)
         try:
             return _selectJwk(jwkset, header, alg)
         except s_exc.BadArg:
@@ -788,13 +791,13 @@ class LibJwt(s_stormtypes.Lib):
             if kid is None or _kidInSet(jwkset, kid):
                 raise
 
-            jwkset = await self._getJwks(jwks_uri, ssl_opts, proxy, allowinternal, refresh=True)
+            jwkset = await self._getJwks(jwks_uri, ssl, proxy, allowinternal, refresh=True)
             return _selectJwk(jwkset, header, alg)
 
     @s_stormtypes.stormfunc(readonly=True)
     async def _verify(self, token, key, algorithms, audience=None, issuer=None, subject=None,
                       leeway=0, typ=None, requiredclaims=None, options=None,
-                      jwks_uri=None, ssl_opts=None, proxy=True, allowinternal=False):
+                      jwks_uri=None, ssl=None, proxy=True, allowinternal=False, ssl_opts=None):
         # verify() never raises: any failure (including invalid input) is returned as the
         # ($ok, $info) tuple so callers can branch on $ok without a try/except in Storm.
         try:
@@ -824,7 +827,16 @@ class LibJwt(s_stormtypes.Lib):
             if leeway < 0:
                 raise s_exc.BadArg(mesg='leeway must not be negative.', leeway=leeway)
 
+            ssl = await s_stormtypes.toprim(ssl)
             ssl_opts = await s_stormtypes.toprim(ssl_opts)
+            if ssl_opts is not None:
+                if ssl is not None:
+                    raise s_exc.BadArg(mesg='Use ssl or the deprecated ssl_opts, not both.')
+
+                mesg = s_common.deprdate('$lib.crypto.jwt.verify() argument ssl_opts', '2027-02-01')
+                await self.runt.warnonce(mesg, log=False)
+                ssl = ssl_opts
+
             proxy = await s_stormtypes.toprim(proxy)
             jwks_uri = await s_stormtypes.toprim(jwks_uri)
             allowinternal = await s_stormtypes.tobool(allowinternal)
@@ -834,7 +846,7 @@ class LibJwt(s_stormtypes.Lib):
             h64, p64, header, payload, signature, alg, info = \
                 await s_coro.executor(lambda: _decodeJws(token, algs))
 
-            keybyts = await self._resolveKey(key, header, alg, jwks_uri, ssl_opts, proxy, allowinternal)
+            keybyts = await self._resolveKey(key, header, alg, jwks_uri, ssl, proxy, allowinternal)
 
             def checksig():
                 # reconstruct the signing input from the received base64url segments verbatim.

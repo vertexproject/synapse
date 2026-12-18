@@ -3684,7 +3684,7 @@ class Layer(s_nexus.Pusher):
         if storprops:
             for propname, (storvalu, stortype, _) in storprops.items():
 
-                # TODO: we dont support verifying array property indexes just yet...
+                # Array property indexes are not verified.
                 if stortype & STOR_FLAG_ARRAY:
                     continue
 
@@ -3883,7 +3883,6 @@ class Layer(s_nexus.Pusher):
             valu = bool(valu)
             self.readonly = valu
 
-        # TODO when we can set more props, we may need to parse values.
         if valu is None:
             self.layrinfo.pop(name, None)
         else:
@@ -6909,6 +6908,7 @@ class Layer(s_nexus.Pusher):
         )):
             return
 
+        # tomb_* perms are inverted: wiping a tombstone re-adds the data and merging one deletes it
         if delete:
             perm_forms = perm_del_form
             allow_forms = allow_del_forms
@@ -6923,6 +6923,21 @@ class Layer(s_nexus.Pusher):
 
             perm_edges = perm_del_edge
             allow_edges = allow_del_edges
+
+            tomb_perm_forms = perm_add_form
+            tomb_allow_forms = allow_add_forms
+
+            tomb_perm_props = perm_add_prop
+            tomb_allow_props = allow_add_props
+
+            tomb_perm_tags = perm_add_tag
+            tomb_allow_tags = allow_add_tags
+
+            tomb_perm_ndata = perm_add_ndata
+            tomb_allow_ndata = allow_add_ndata
+
+            tomb_perm_edges = perm_add_edge
+            tomb_allow_edges = allow_add_edges
         else:
             perm_forms = perm_add_form
             allow_forms = allow_add_forms
@@ -6937,6 +6952,21 @@ class Layer(s_nexus.Pusher):
 
             perm_edges = perm_add_edge
             allow_edges = allow_add_edges
+
+            tomb_perm_forms = perm_del_form
+            tomb_allow_forms = allow_del_forms
+
+            tomb_perm_props = perm_del_prop
+            tomb_allow_props = allow_del_props
+
+            tomb_perm_tags = perm_del_tag
+            tomb_allow_tags = allow_del_tags
+
+            tomb_perm_ndata = perm_del_ndata
+            tomb_allow_ndata = allow_del_ndata
+
+            tomb_perm_edges = perm_del_edge
+            tomb_allow_edges = allow_del_edges
 
         # nodes & props
         if not allow_forms or not allow_props:
@@ -6996,50 +7026,24 @@ class Layer(s_nexus.Pusher):
 
             if tombtype == INDX_PROP:
                 (form, prop) = tombinfo
-                if delete:
-                    if prop:
-                        perm = perm_add_prop + tombinfo
-                    else:
-                        perm = perm_add_form + (form,)
-                    allowed = allow_del_props
+                if prop:
+                    perm = tomb_perm_props + tombinfo
+                    allowed = tomb_allow_props
                 else:
-                    if prop:
-                        perm = perm_del_prop + tombinfo
-                    else:
-                        perm = perm_del_form + (form,)
-                    allowed = allow_add_props
+                    perm = tomb_perm_forms + (form,)
+                    allowed = tomb_allow_forms
 
-            elif tombtype == INDX_TAG:
-                if delete:
-                    perm = perm_add_tag + tuple(tombinfo[1].split('.'))
-                    allowed = allow_del_tags
-                else:
-                    perm = perm_del_tag + tuple(tombinfo[1].split('.'))
-                    allowed = allow_add_tags
-
-            elif tombtype == INDX_TAGPROP:
-                if delete:
-                    perm = perm_add_tag + tombinfo[1:]
-                    allowed = allow_del_tags
-                else:
-                    perm = perm_del_tag + tombinfo[1:]
-                    allowed = allow_add_tags
+            elif tombtype == INDX_TAG or tombtype == INDX_TAGPROP:
+                perm = tomb_perm_tags + tuple(tombinfo[1].split('.'))
+                allowed = tomb_allow_tags
 
             elif tombtype == INDX_NODEDATA:
-                if delete:
-                    perm = perm_add_ndata + tombinfo
-                    allowed = allow_del_ndata
-                else:
-                    perm = perm_del_ndata + tombinfo
-                    allowed = allow_add_ndata
+                perm = tomb_perm_ndata + tombinfo
+                allowed = tomb_allow_ndata
 
             elif tombtype == INDX_EDGE_VERB:
-                if delete:
-                    perm = perm_add_edge + tombinfo
-                    allowed = allow_del_edges
-                else:
-                    perm = perm_del_edge + tombinfo
-                    allowed = allow_add_edges
+                perm = tomb_perm_edges + tombinfo
+                allowed = tomb_allow_edges
 
             else:
                 extra = self.core.getLogExtra(tombtype=tombtype, delete=delete, tombinfo=tombinfo)

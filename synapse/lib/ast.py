@@ -48,6 +48,27 @@ logger = logging.getLogger(__name__)
 def parseNumber(x):
     return s_stormtypes.Number(x) if '.' in x else s_stormtypes.intify(x)
 
+def getSelector(model, name):
+    '''
+    Return the (type, name) selector for an interface, form, or property name which lifts, pivots, or
+    walks to nodes. A property selects by its form and an interface property by its interface.
+    '''
+    name = name.split('::', 1)[0]
+
+    if (prop := model.prop(name)) is not None:
+        return ('form', prop.form.name)
+
+    if name in model.ifaces:
+        return ('interface', name)
+
+    if name in model.ifaceprops:
+        parts = name.split(':')
+        for size in range(len(parts) - 1, 0, -1):
+            if (iname := ':'.join(parts[:size])) in model.ifaces:
+                return ('interface', iname)
+
+    return None
+
 class AstNode:
     '''
     Base class for all nodes in the Storm abstract syntax tree.
@@ -1147,7 +1168,6 @@ class ForLoop(Oper):
 
         async for node, path in genr:
 
-            # TODO: remove when storm is all objects
             valu = await self.kids[1].compute(runt, path)
 
             if isinstance(valu, s_stormtypes.Prim):
@@ -1423,7 +1443,6 @@ class SetVarOper(Oper):
 
             valu = await vkid.compute(runt, path)
             await runt.setVar(name, valu)
-            # TODO detect which to update here
             await path.setVar(name, valu)
 
             yield node, path
@@ -1474,7 +1493,6 @@ class SetItemOper(Oper):
             name = await self.kids[1].compute(runt, path)
             valu = await self.kids[2].compute(runt, path)
 
-            # TODO: ditch this when storm goes full heavy object
             with s_scope.enter({'runt': runt}):
                 try:
                     await item.setitem(name, valu)
@@ -1497,7 +1515,6 @@ class SetItemOper(Oper):
             if runt.readonly and not getattr(item.setitem, '_storm_readonly', False):
                 self.kids[0].reqNotReadOnly(runt)
 
-            # TODO: ditch this when storm goes full heavy object
             with s_scope.enter({'runt': runt}):
                 try:
                     await item.setitem(name, valu)
@@ -1623,7 +1640,6 @@ class SwitchCase(Oper):
 
             varv = await self.kids[0].compute(runt, path)
 
-            # TODO:  when we have var type system, do type-aware comparison
             subq = self.cases.get(await s_stormtypes.tostr(varv))
             if subq is None and self.defcase is not None:
                 subq = self.defcase
@@ -1689,8 +1705,7 @@ class LiftOper(Oper):
         return props, None
 
     def getPivLifts(self, runt, props, pivs):  # pragma: no cover
-        # TODO: this needs updates to support pivot lifts through poly types so nothing can take this path currently.
-        # we should check index counts to determine if it is potentially more efficient to lift poly pivots like this.
+        # Pivot lifts through poly types are not supported yet, so nothing takes this path.
         return
 
         plist = [prop.full for prop in props]
@@ -1741,8 +1756,6 @@ class LiftOper(Oper):
         return pivlifts
 
     async def pivlift(self, runt, pivlifts, genr):  # pragma: no cover
-        # TODO: this needs updates to support pivot lifts through poly types so nothing can take this path currently.
-
         async def pivvals(props, virt, pivgenr):
             if len(props) == 1:
                 async for node in pivgenr:
@@ -1867,8 +1880,13 @@ class LiftOper(Oper):
             async for item in genr:
                 yield item
 
-            async for node in self.lift(runt, None):
-                yield node, runt.initPath(node)
+            selectors = [] if runt.doselector else None
+            async for node in self.lift(runt, None, selectors):
+                path = runt.initPath(node)
+                if selectors:
+                    path.selector = selectors[0]
+
+                yield node, path
 
             return
 
@@ -1877,11 +1895,26 @@ class LiftOper(Oper):
 
             yield node, path
 
-            async for subn in self.lift(runt, path):
-                yield subn, path.fork(subn, link)
+            selectors = [] if runt.doselector else None
+            async for subn in self.lift(runt, path, selectors):
+                subp = path.fork(subn, link)
+                if selectors:
+                    subp.selector = selectors[0]
 
-    async def lift(self, runt, path):  # pragma: no cover
-        raise NotImplementedError('Must define lift(runt, path)')
+                yield subn, subp
+
+    def addSelector(self, runt, selectors, name):
+        '''
+        Record the selector for the name a lift resolved, when the runtime collects them.
+        '''
+        if selectors is None:
+            return
+
+        if (selector := getSelector(runt.model, name)) is not None:
+            selectors.append(selector)
+
+    async def lift(self, runt, path, selectors):  # pragma: no cover
+        raise NotImplementedError('Must define lift(runt, path, selectors)')
 
 class YieldValu(Oper):
 
@@ -1905,7 +1938,7 @@ class YieldValu(Oper):
 
 class LiftTag(LiftOper):
 
-    async def lift(self, runt, path):
+    async def lift(self, runt, path, selectors):
         tag = await self.kids[0].compute(runt, path)
 
         async for node in runt.view.nodesByTag(tag, reverse=self.reverse):
@@ -1913,7 +1946,7 @@ class LiftTag(LiftOper):
 
 class LiftTagValu(LiftOper):
 
-    async def lift(self, runt, path):
+    async def lift(self, runt, path, selectors):
         tag = await self.kids[0].compute(runt, path)
         cmpr = await self.kids[1].compute(runt, path)
         valu = await toprim(await self.kids[2].compute(runt, path))
@@ -1923,7 +1956,7 @@ class LiftTagValu(LiftOper):
 
 class LiftTagVirt(LiftOper):
 
-    async def lift(self, runt, path):
+    async def lift(self, runt, path, selectors):
         tag = await self.kids[0].compute(runt, path)
         virt = await self.kids[1].compute(runt, path)
 
@@ -1932,7 +1965,7 @@ class LiftTagVirt(LiftOper):
 
 class LiftTagVirtValu(LiftOper):
 
-    async def lift(self, runt, path):
+    async def lift(self, runt, path, selectors):
         tag = await self.kids[0].compute(runt, path)
         virt = await self.kids[1].compute(runt, path)
         cmpr = await self.kids[2].compute(runt, path)
@@ -1945,7 +1978,7 @@ class LiftByArray(LiftOper):
     '''
     :prop*[range=(200, 400)]
     '''
-    async def lift(self, runt, path):
+    async def lift(self, runt, path, selectors):
 
         name = await self.kids[0].compute(runt, path)
         cmpr = self.kids[1].value()
@@ -1953,6 +1986,7 @@ class LiftByArray(LiftOper):
 
         props, pivs = self.getPivProps(runt, name)
         relname = props[0].name
+        self.addSelector(runt, selectors, name)
 
         try:
             if pivs:
@@ -2008,7 +2042,7 @@ class LiftByArrayVirt(LiftOper):
     '''
     :prop*[.min*range=(200, 400)]
     '''
-    async def lift(self, runt, path):
+    async def lift(self, runt, path, selectors):
 
         name = await self.kids[0].compute(runt, path)
         virt = await self.kids[1].compute(runt, path)
@@ -2017,6 +2051,7 @@ class LiftByArrayVirt(LiftOper):
 
         props, pivs = self.getPivProps(runt, name)
         relname = props[0].name
+        self.addSelector(runt, selectors, name)
 
         try:
             if pivs:
@@ -2071,7 +2106,7 @@ class LiftTagProp(LiftOper):
     '''
     #foo.bar:baz [ = x ]
     '''
-    async def lift(self, runt, path):
+    async def lift(self, runt, path, selectors):
 
         tag, prop = await self.kids[0].compute(runt, path)
 
@@ -2104,11 +2139,12 @@ class LiftFormTagProp(LiftOper):
     hehe:haha#foo.bar:baz [ = x ]
     '''
 
-    async def lift(self, runt, path):
+    async def lift(self, runt, path, selectors):
 
         formname, tag, prop = await self.kids[0].compute(runt, path)
 
         forms = runt.model.reqFormsByLook(formname, self.kids[0].addExcInfo)
+        self.addSelector(runt, selectors, formname)
 
         def cmprkey(node):
             return node.getTagProp(tag, prop)
@@ -2149,7 +2185,7 @@ class LiftTagTag(LiftOper):
     ##foo.bar
     '''
 
-    async def lift(self, runt, path):
+    async def lift(self, runt, path, selectors):
 
         tagname = await self.kids[0].compute(runt, path)
 
@@ -2189,10 +2225,11 @@ class LiftTagTag(LiftOper):
 
 class LiftFormTag(LiftOper):
 
-    async def lift(self, runt, path):
+    async def lift(self, runt, path, selectors):
 
         formname = await self.kids[0].compute(runt, path)
         forms = runt.model.reqFormsByLook(formname, self.kids[0].addExcInfo)
+        self.addSelector(runt, selectors, formname)
 
         tag = await self.kids[1].compute(runt, path)
 
@@ -2208,10 +2245,11 @@ class LiftFormTag(LiftOper):
 
 class LiftFormTagValu(LiftOper):
 
-    async def lift(self, runt, path):
+    async def lift(self, runt, path, selectors):
 
         formname = await self.kids[0].compute(runt, path)
         forms = runt.model.reqFormsByLook(formname, self.kids[0].addExcInfo)
+        self.addSelector(runt, selectors, formname)
 
         tag = await self.kids[1].compute(runt, path)
         cmpr = await self.kids[2].compute(runt, path)
@@ -2229,10 +2267,11 @@ class LiftFormTagValu(LiftOper):
 
 class LiftFormTagVirt(LiftOper):
 
-    async def lift(self, runt, path):
+    async def lift(self, runt, path, selectors):
 
         formname = await self.kids[0].compute(runt, path)
         forms = runt.model.reqFormsByLook(formname, self.kids[0].addExcInfo)
+        self.addSelector(runt, selectors, formname)
 
         tag = await self.kids[1].compute(runt, path)
         virt = await self.kids[2].compute(runt, path)
@@ -2250,10 +2289,11 @@ class LiftFormTagVirt(LiftOper):
 
 class LiftFormTagVirtValu(LiftOper):
 
-    async def lift(self, runt, path):
+    async def lift(self, runt, path, selectors):
 
         formname = await self.kids[0].compute(runt, path)
         forms = runt.model.reqFormsByLook(formname, self.kids[0].addExcInfo)
+        self.addSelector(runt, selectors, formname)
 
         tag = await self.kids[1].compute(runt, path)
         virt = await self.kids[2].compute(runt, path)
@@ -2276,7 +2316,7 @@ class LiftFormTagVirtValu(LiftOper):
 
 class LiftMeta(LiftOper):
 
-    async def lift(self, runt, path):
+    async def lift(self, runt, path, selectors):
 
         name = await tostr(await self.kids[0].compute(runt, path))
 
@@ -2294,11 +2334,12 @@ class LiftMeta(LiftOper):
 
 class LiftProp(LiftOper):
 
-    async def lift(self, runt, path):
+    async def lift(self, runt, path, selectors):
 
         name = await self.kids[0].compute(runt, path)
 
         props = runt.model.reqPropsByLook(name, self.kids[0].addExcInfo)
+        self.addSelector(runt, selectors, name)
 
         if len(props) == 1 or props[0].isform:
             for prop in props:
@@ -2385,12 +2426,13 @@ class LiftProp(LiftOper):
 
 class LiftPropVirt(LiftProp):
 
-    async def lift(self, runt, path):
+    async def lift(self, runt, path, selectors):
 
         name = await self.kids[0].compute(runt, path)
         virt = await self.kids[1].compute(runt, path)
 
         props = runt.model.reqPropsByLook(name, extra=self.kids[0].addExcInfo)
+        self.addSelector(runt, selectors, name)
 
         metaname = None
         if props[0].isform and virt in runt.model.metatypes:
@@ -2441,7 +2483,7 @@ class LiftPropBy(LiftOper):
         except Exception:
             return
 
-    async def lift(self, runt, path):
+    async def lift(self, runt, path, selectors):
         name = await self.kids[0].compute(runt, path)
         cmpr = await self.kids[1].compute(runt, path)
         valu = await self.kids[2].compute(runt, path)
@@ -2449,6 +2491,7 @@ class LiftPropBy(LiftOper):
 
         props, pivs = self.getPivProps(runt, name)
         relname = props[0].name
+        self.addSelector(runt, selectors, name)
 
         try:
             if pivs:
@@ -2508,7 +2551,7 @@ class LiftPropBy(LiftOper):
 
 class LiftPropVirtBy(LiftOper):
 
-    async def lift(self, runt, path):
+    async def lift(self, runt, path, selectors):
         name = await self.kids[0].compute(runt, path)
         virt = await self.kids[1].compute(runt, path)
         cmpr = await self.kids[2].compute(runt, path)
@@ -2517,6 +2560,7 @@ class LiftPropVirtBy(LiftOper):
 
         props, pivs = self.getPivProps(runt, name, lookup=True)
         relname = props[0].name
+        self.addSelector(runt, selectors, name)
 
         try:
             if pivs:
@@ -2598,6 +2642,18 @@ class PivotOper(Oper):
     def __init__(self, astinfo, kids=(), isjoin=False):
         Oper.__init__(self, astinfo, kids=kids)
         self.isjoin = isjoin
+
+    def buildgenr(self, runt, targets):
+
+        pgenrs = []
+        for (prop, virt, name) in targets:
+            selector = None
+            if runt.doselector:
+                selector = getSelector(runt.model, name)
+
+            pgenrs.append((self.pivogenr(runt, prop, virt=virt), selector))
+
+        return pgenrs
 
     def repr(self):
         return f'{self.__class__.__name__}: {self.kids}, isjoin={self.isjoin}'
@@ -3113,39 +3169,29 @@ class FormPivot(PivotOper):
 
         return pgenr
 
-    def buildgenr(self, runt, targets):
-
-        if len(targets) == 1:
-            prop, virt = targets[0]
-            return self.pivogenr(runt, prop, virt=virt)
-
-        pgenrs = []
-        for (prop, virt) in targets:
-            pgenrs.append(self.pivogenr(runt, prop, virt=virt))
-
-        async def listpivot(node):
-            for pgenr in pgenrs:
-                async for item in pgenr(node, strict=False):
-                    yield item
-
-        return listpivot
-
     async def run(self, runt, genr):
 
-        pgenr = None
+        pgenrs = None
+        strict = True
         warned = False
 
         async for node, path in genr:
 
-            if pgenr is None or self.kids[0].constval is None:
+            if pgenrs is None or self.kids[0].constval is None:
                 targets = await self.kids[0].compute(runt, None)
-                pgenr = self.buildgenr(runt, targets)
+                pgenrs = self.buildgenr(runt, targets)
+                strict = len(pgenrs) == 1
 
             if self.isjoin:
                 yield node, path
 
-            async for pivo, link in pgenr(node):
-                yield pivo, path.fork(pivo, link)
+            for pgenr, selector in pgenrs:
+                async for pivo, link in pgenr(node, strict=strict):
+                    pivp = path.fork(pivo, link)
+                    if selector is not None:
+                        pivp.selector = selector
+
+                    yield pivo, pivp
 
 class PropPivotOut(PivotOper):
     '''
@@ -3313,29 +3359,16 @@ class PropPivot(PivotOper):
 
         return pgenr
 
-    def buildgenr(self, runt, targets):
-
-        pgenrs = []
-        for (prop, virt) in targets:
-            pgenrs.append(self.pivogenr(runt, prop, virt=virt))
-
-        async def listpivot(node, srcname, srctype, valu):
-            for pgenr in pgenrs:
-                async for pivo in pgenr(node, srcname, srctype, valu):
-                    yield pivo
-
-        return listpivot
-
     async def run(self, runt, genr):
 
-        pgenr = None
+        pgenrs = None
         warned = False
 
         async for node, path in genr:
 
-            if pgenr is None or self.kids[1].constval is None:
+            if pgenrs is None or self.kids[1].constval is None:
                 targets = await self.kids[1].compute(runt, None)
-                pgenr = self.buildgenr(runt, targets)
+                pgenrs = self.buildgenr(runt, targets)
 
             if self.isjoin:
                 yield node, path
@@ -3346,8 +3379,13 @@ class PropPivot(PivotOper):
                 await asyncio.sleep(0)
                 continue
 
-            async for pivo, link in pgenr(node, srcname, srctype, valu):
-                yield pivo, path.fork(pivo, link)
+            for pgenr, selector in pgenrs:
+                async for pivo, link in pgenr(node, srcname, srctype, valu):
+                    pivp = path.fork(pivo, link)
+                    if selector is not None:
+                        pivp.selector = selector
+
+                    yield pivo, pivp
 
 class Value(AstNode):
     '''
@@ -4309,7 +4347,6 @@ class TagPropCond(Cond):
             if curv is None:
                 return False
 
-            # TODO cache on (cmpr, valu) for perf?
             valu = await rval.compute(runt, path)
 
             getr = None
@@ -4753,7 +4790,7 @@ class FuncCall(Value):
             raise self.addExcInfo(s_exc.StormRuntimeError(mesg=mesg))
 
         if runt.readonly and not getattr(func, '_storm_readonly', False):
-            funcname = getattr(func, '_storm_funcpath', func.__name__)
+            funcname = getattr(func, '_storm_funcpath', None) or func.__name__
             mesg = f'{funcname}() is not marked readonly safe.'
             raise self.kids[0].addExcInfo(s_exc.IsReadOnly(mesg=mesg))
 
@@ -5035,7 +5072,6 @@ class TagMatch(TagName):
     '''
     def hasglob(self):
         assert self.kids
-        # TODO support vars with asterisks?
         return any('*' in kid.valu for kid in self.kids if isinstance(kid, Const))
 
     async def compute(self, runt, path):
@@ -5258,10 +5294,11 @@ class PivotTarget(Value):
         self.constprops = None
         if isinstance(self.kids[0], Const):
             self.constprops = self.getPropList(self.kids[0].value(), core.model)
-            self.constval = [(prop, None) for prop in self.constprops]
+            self.constval = [(prop, None, name) for (prop, name) in self.constprops]
 
     def getPropList(self, name, model):
-        return model.reqPropsByLook(name, extra=self.kids[0].addExcInfo)
+        props = model.reqPropsByLook(name, extra=self.kids[0].addExcInfo)
+        return [(prop, name) for prop in props]
 
     async def compute(self, runt, path):
         if self.constval is not None:
@@ -5275,7 +5312,7 @@ class PivotTarget(Value):
             for name in valu:
                 props += self.getPropList(name, runt.model)
 
-        return [(prop, None) for prop in props]
+        return [(prop, None, name) for (prop, name) in props]
 
 class PivotTargetVirt(Value):
 
@@ -5289,11 +5326,15 @@ class PivotTargetVirt(Value):
 
         self.constprops = None
         if isinstance(self.kids[0], Const):
-            self.constprops = core.model.reqPropList(self.kids[0].value(), extra=self.kids[0].addExcInfo)
+            self.constprops = self.getPropList(self.kids[0].value(), core.model)
 
         self.constval = None
         if self.constprops and self.constvirt:
-            self.constval = [(prop, self.constvirt) for prop in self.constprops]
+            self.constval = [(prop, self.constvirt, name) for (prop, name) in self.constprops]
+
+    def getPropList(self, name, model):
+        props = model.reqPropList(name, extra=self.kids[0].addExcInfo)
+        return [(prop, name) for prop in props]
 
     async def compute(self, runt, path):
         if self.constval is not None:
@@ -5305,13 +5346,13 @@ class PivotTargetVirt(Value):
         if (props := self.constprops) is None:
             valu = await self.kids[0].compute(runt, path)
             if not isinstance(valu, list):
-                props = runt.model.reqPropList(valu, extra=self.kids[0].addExcInfo)
+                props = self.getPropList(valu, runt.model)
             else:
                 props = []
                 for name in valu:
-                    props += runt.model.reqPropList(name, extra=self.kids[0].addExcInfo)
+                    props += self.getPropList(name, runt.model)
 
-        return [(prop, virt) for prop in props]
+        return [(prop, virt, name) for (prop, name) in props]
 
 class PivotTargetList(List):
 
@@ -6038,15 +6079,11 @@ class N1Walk(Oper):
             if walknode is not None:
                 yield verb, walknode
 
-    def buildfilter(self, runt, destforms, cmpr):
-
-        if '*' in destforms:
-            if cmpr is not None:
-                mesg = 'Wild card walk operations do not support comparison.'
-                raise self.addExcInfo(s_exc.StormRuntimeError(mesg=mesg))
-
-            return False
-
+    def getDestCover(self, runt, destforms):
+        '''
+        Return the set of forms the destinations match outright, and a dict of form name to the props a
+        node of that form must have for them to match.
+        '''
         forms = set()
         formprops = collections.defaultdict(dict)
 
@@ -6063,6 +6100,24 @@ class N1Walk(Oper):
 
             formlist = runt.model.reqFormsByLook(destform, extra=self.kids[0].addExcInfo)
             forms.update(formlist)
+
+        return forms, formprops
+
+    def buildfilter(self, runt, destforms, cmpr, cover=None):
+        '''
+        Return a filter for walked nodes which match the destinations, given their cover when the caller has it.
+        '''
+        if '*' in destforms:
+            if cmpr is not None:
+                mesg = 'Wild card walk operations do not support comparison.'
+                raise self.addExcInfo(s_exc.StormRuntimeError(mesg=mesg))
+
+            return False
+
+        if cover is None:
+            cover = self.getDestCover(runt, destforms)
+
+        forms, formprops = cover
 
         if cmpr is None:
             async def destfilt(node, path, cmprvalu):
@@ -6099,11 +6154,84 @@ class N1Walk(Oper):
 
         return destfilt
 
+    def buildselectors(self, runt, destforms, cmpr):
+        '''
+        Return a function giving, for the form of a walked node which passed the destination filter, a
+        (selector, candidates) tuple: the selector when the form settles it, else None and the (selector,
+        destfilt) candidates to try in order. Destinations apply forms deepest first, so the node's own
+        form and then its nearest parent, then interfaces in the order given.
+        '''
+        if '*' in destforms:
+            return None
+
+        forms = []
+        ifaces = []
+        others = []
+
+        for destform in destforms:
+
+            cover = self.getDestCover(runt, (destform,))
+            if (selector := getSelector(runt.model, destform)) is None:
+                others.append(cover)
+                continue
+
+            item = (selector, cover, self.buildfilter(runt, (destform,), cmpr, cover=cover))
+            if selector[0] == 'interface':
+                ifaces.append(item)
+                continue
+
+            forms.append(item)
+
+        if not forms and not ifaces:
+            return None
+
+        forms.sort(key=lambda item: len(runt.model.form(item[0][1]).formtypes), reverse=True)
+        dests = forms + ifaces
+
+        plans = {}
+
+        def getPlan(form):
+
+            plan = []
+            for selector, (fset, fprops), destfilt in dests:
+
+                if form in fset:
+                    if cmpr is None:
+                        plan.append((selector, None))
+                        break
+
+                    plan.append((selector, destfilt))
+
+                elif form in fprops:
+                    plan.append((selector, destfilt))
+
+            if not plan:
+                return (None, None)
+
+            if plan[0][1] is None:
+                return (plan[0][0], None)
+
+            # the node passed the walk filter, so one candidate matched unless a selector-less name did
+            if len(set(item[0] for item in plan)) == 1:
+                if not any(form in fset or form in fprops for fset, fprops in others):
+                    return (plan[0][0], None)
+
+            return (None, plan)
+
+        def getFormPlan(form):
+            if (plan := plans.get(form)) is None:
+                plan = plans[form] = getPlan(form)
+
+            return plan
+
+        return getFormPlan
+
     async def run(self, runt, genr):
 
         cmpr = None
         cmprvalu = None
         destfilt = None
+        selplan = None
 
         if len(self.kids) == 4:
             cmpr = await self.kids[2].compute(runt, None)
@@ -6137,6 +6265,9 @@ class N1Walk(Oper):
 
                 destfilt = self.buildfilter(runt, dest, cmpr)
 
+                if runt.doselector:
+                    selplan = self.buildselectors(runt, dest, cmpr)
+
             for verb in verbs:
 
                 verb = await s_stormtypes.tostr(verb)
@@ -6153,7 +6284,19 @@ class N1Walk(Oper):
                     if self.reverse:
                         link['reverse'] = True
 
-                    yield walknode, path.fork(walknode, link)
+                    walkp = path.fork(walknode, link)
+                    if selplan is not None:
+                        selector, cands = selplan(walknode.form.full)
+                        if cands is not None:
+                            for candsel, candfilt in cands:
+                                if candfilt is None or await candfilt(walknode, path, cmprvalu):
+                                    selector = candsel
+                                    break
+
+                        if selector is not None:
+                            walkp.selector = selector
+
+                    yield walknode, walkp
 
 class N2Walk(N1Walk):
 
@@ -6921,6 +7064,7 @@ class Function(AstNode):
     $foo = $bar(10, v=20)
     '''
     runtopaque = True
+
     def prepare(self):
         assert isinstance(self.kids[0], Const)
         self.name = self.kids[0].value()

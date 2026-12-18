@@ -84,6 +84,10 @@ def mergeAhaInfo(info0, info1):
     # info0 - local urlinfo
     # info1 - urlinfo provided by aha
 
+    # the reqvalidcert callback is passed through as-is rather than deep copied
+    info0 = dict(info0)
+    reqvalidcert = info0.pop('reqvalidcert', None)
+
     # copy both to prevent mutation
     info0 = copy.deepcopy(info0)
     info1 = copy.deepcopy(info1)
@@ -97,6 +101,9 @@ def mergeAhaInfo(info0, info1):
 
     # upstream wins everything else
     info0.update(info1)
+
+    if reqvalidcert is not None:
+        info0['reqvalidcert'] = reqvalidcert
 
     return info0
 
@@ -140,6 +147,11 @@ async def _getAhaSvc(urlinfo, timeout=None):
 
         try:
             proxy = await client.proxy(timeout=timeout)
+
+            # the lookup client is shared, so check the AHA server cert on each lookup
+            reqvalidcert = urlinfo.get('reqvalidcert')
+            if reqvalidcert is not None and proxy.link.peerhash is not None:
+                await reqvalidcert(proxy.link.peerhash, proxy.link.peercert)
 
             cellinfo = await asyncio.wait_for(proxy.getCellInfo(), timeout=5)
 
@@ -608,7 +620,11 @@ class Proxy(s_base.Base):
             ssl = self.link.get('ssl')
             host = self.link.get('host')
             port = self.link.get('port')
-            info = {'certhash': self.link.get('certhash'), 'hostname': self.link.get('hostname'), }
+            info = {
+                'certhash': self.link.get('certhash'),
+                'hostname': self.link.get('hostname'),
+                'reqvalidcert': self.link.get('reqvalidcert'),
+            }
 
             try:
                 link = await s_link.connect(host, port, ssl=ssl, linkinfo=info)
@@ -732,7 +748,6 @@ class Proxy(s_base.Base):
                     # if they bail early on the genr, abort the link. the remote
                     # side is likely still sending, so a graceful shutdown would
                     # race with the data which is still in flight.
-                    # TODO: devise a tx/rx strategy to recover these links...
                     await link.abort()
 
             return genrloop()
@@ -825,13 +840,16 @@ class ClientV2(s_base.Base):
           attempt to call telepath APIs directly from the Client rather
           than awaiting a proxy()
     '''
-    async def __anit__(self, urlinfo, onlink=None):
+    async def __anit__(self, urlinfo, onlink=None, reqvalidcert=None):
 
         await s_base.Base.__anit__(self)
 
         self.proxies = set()
 
         self.onlink = onlink
+
+        # optional async reqvalidcert(certhash, certinfo, link=None) callback which raises to refuse a server cert
+        self.reqvalidcert = reqvalidcert
 
         self.bootdeque = collections.deque()
 
@@ -876,7 +894,11 @@ class ClientV2(s_base.Base):
 
             try:
 
-                proxy = await openinfo(urlinfo)
+                info = urlinfo
+                if self.reqvalidcert is not None:
+                    info = dict(urlinfo, reqvalidcert=self.reqvalidcert)
+
+                proxy = await openinfo(info)
 
                 async def reconnect():
                     if not self.isfini:
@@ -947,6 +969,20 @@ class ClientV2(s_base.Base):
         # use an inner function so we can wait overall...
         return await asyncio.wait_for(getNextProxy(), timeout)
 
+def getDuraHash(name, info):
+    '''
+    Return the durahash of a durable AHA topology message.
+
+    Args:
+        name (str): The message name.
+        info (dict): The message info, which includes the prevhash and not the durahash.
+
+    Returns:
+        str: The stable lowercase hex SHA256 of the ( name, info ) tuple, which does not
+        depend on the key order of info.
+    '''
+    return s_common.getItemHash((name, info))
+
 class AhaClient(ClientV2):
     '''
     A ClientV2 which connects to an AHA service and maintains a local
@@ -956,7 +992,8 @@ class AhaClient(ClientV2):
     NOTE: This is the unified client used by a Cell to connect to AHA so
           that every service has a live view of topology updates.
     '''
-    async def __anit__(self, urlinfo, onlink=None):
+    async def __anit__(self, urlinfo, onlink=None, durahash=None, reqvalidcert=None, ondurable=None,
+                       popdurable=None):
 
         # ClientV2 fires onlink as onlink(proxy, urlinfo). preserve the
         # single-arg onlink(proxy) contract that callers ( e.g. Cell ) use.
@@ -965,10 +1002,21 @@ class AhaClient(ClientV2):
             async def wrapped(proxy, urlinfo):
                 await onlink(proxy)
 
-        await ClientV2.__anit__(self, urlinfo, onlink=wrapped)
+        await ClientV2.__anit__(self, urlinfo, onlink=wrapped, reqvalidcert=reqvalidcert)
 
         self.svcs = {}
         self.topoready = asyncio.Event()
+
+        # the durahash of the last durable topology message handled
+        self.durahash = durahash
+
+        # optional async ondurable(mesg) callback which must succeed before a
+        # durable topology message advances the durahash.
+        self.ondurable = ondurable
+
+        # optional async popdurable() callback which drops the last durable
+        # message handled and returns the durahash before it or None.
+        self.popdurable = popdurable
 
         self.topohands = {
             'svc:add': self._onTopoSvcSet,
@@ -977,6 +1025,7 @@ class AhaClient(ClientV2):
             'svc:sync': self._onTopoSync,
             'svc:lead': self._onTopoLeadTerm,
             'aha:servers': self._onTopoAhaServers,
+            'cert:revoke': self._onTopoCertRevoke,
         }
 
         async def fini():
@@ -1005,6 +1054,10 @@ class AhaClient(ClientV2):
         if urls:
             self.setBootUrls(urls)
 
+    async def _onTopoCertRevoke(self, mesg):
+        # the ondurable callback ( e.g. Cell ) stores revocations
+        pass
+
     async def _onTopoLeadTerm(self, mesg):
         # a leadership term changed: re-flag the cached services of the type so
         # the local topology tracks the new leader ( the term names it ).
@@ -1025,19 +1078,76 @@ class AhaClient(ClientV2):
                 self.svcs.clear()
                 self.topoready.clear()
 
-                async for mesg in proxy.getAhaTopo():
-                    # safely ignore any message type we do not recognize
-                    # ( forward compatibility with newer AHA servers ).
-                    hand = self.topohands.get(mesg[0])
-                    if hand is not None:
-                        await hand(mesg)
-                        # re-fire the message so callers can subscribe to the
-                        # topology updates via the client event bus.
-                        await self.fire(mesg[0], **mesg[1])
+                # only send the durahash when we have one, so a client with no
+                # durable messages yet works with an AHA which predates it.
+                if self.durahash is None:
+                    genr = proxy.getAhaTopo()
+                else:
+                    genr = proxy.getAhaTopo(durahash=self.durahash)
+
+                try:
+                    async for mesg in genr:
+                        await self._onTopoMesg(mesg)
+
+                except s_exc.BadDuraHash:
+                    await self._popDuraHash()
 
             except Exception as e:
                 logger.warning(f'AHA topology sync task restarting: {e}')
                 await self.waitfini(timeout=1)
+
+    async def _onTopoMesg(self, mesg):
+
+        # durable messages are chained by durahash, so they are handled
+        # even when the message type is not recognized.
+        durahash = mesg[1].get('durahash')
+        if durahash is not None:
+            self._reqDuraChain(mesg)
+
+        # safely ignore any message type we do not recognize
+        # ( forward compatibility with newer AHA servers ).
+        hand = self.topohands.get(mesg[0])
+        if hand is not None:
+            await hand(mesg)
+
+        # an ondurable failure restarts the sync from the old durahash.
+        if durahash is not None:
+            if self.ondurable is not None:
+                await self.ondurable(mesg)
+
+            self.durahash = durahash
+
+        # re-fire the message so callers can subscribe to the
+        # topology updates via the client event bus.
+        if hand is not None:
+            await self.fire(mesg[0], **mesg[1])
+
+    def _reqDuraChain(self, mesg):
+
+        name, info = mesg
+
+        info = dict(info)
+        durahash = info.pop('durahash')
+
+        prevhash = info.get('prevhash')
+        if prevhash != self.durahash:
+            errm = f'Durable AHA topology message {durahash} does not follow {self.durahash}.'
+            raise s_exc.BadState(mesg=errm, durahash=durahash, prevhash=prevhash, lasthash=self.durahash)
+
+        if getDuraHash(name, info) != durahash:
+            errm = f'Durable AHA topology message {durahash} does not match its hash.'
+            raise s_exc.BadState(mesg=errm, durahash=durahash)
+
+    async def _popDuraHash(self):
+        # AHA does not have our last durable message ( e.g. it was restored
+        # from an older backup ), so step back one message and try again.
+        logger.warning(f'AHA has no durable topology message {self.durahash}, walking back one message.')
+
+        if self.popdurable is None:
+            self.durahash = None
+            return
+
+        self.durahash = await self.popdurable()
 
     async def waitTopoReady(self, timeout=None):
         await asyncio.wait_for(self.topoready.wait(), timeout=timeout)
@@ -1157,6 +1267,10 @@ async def openinfo(info):
             raise s_exc.BadUrl(mesg=f'Unknown discovery protocol [{disc}].',
                                disc=disc)
 
+    # kept out of info so it is not rendered into error URLs
+    info = dict(info)
+    reqvalidcert = info.pop('reqvalidcert', None)
+
     host = info.get('host')
     port = info.get('port')
 
@@ -1220,6 +1334,7 @@ async def openinfo(info):
 
             linkinfo['certhash'] = certhash
             linkinfo['hostname'] = hostname
+            linkinfo['reqvalidcert'] = reqvalidcert
 
             if certdir is None:
                 certdir = s_certdir.getCertDir()

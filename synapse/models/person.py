@@ -102,9 +102,6 @@ modeldefs = (
                         {'type': 'prop', 'opts': {'name': 'contact::name'}},
                         {'type': 'prop', 'opts': {'name': 'title'}},
                         {'type': 'prop', 'opts': {'name': 'org:name'}},
-                        # TODO allow columns to use virtual props
-                        # {'type': 'prop', 'opts': {'name': 'period.min'}},
-                        # {'type': 'prop', 'opts': {'name': 'period.max'}},
                     ),
                 },
                 'props': (
@@ -159,8 +156,6 @@ modeldefs = (
 
                     ('econ:annual:income', ('econ:price', {}), {
                         'doc': 'The yearly income of the contact.'}),
-
-                    # TODO: eye color etc. color names / rgb values?
                 ),
                 'doc': 'Statistics and demographic data about a person.'}),
 

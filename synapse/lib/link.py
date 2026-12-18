@@ -1,10 +1,8 @@
 import socket
 import asyncio
+import hashlib
 import logging
 import collections
-
-import cryptography.x509 as c_x509
-import cryptography.hazmat.primitives.hashes as c_hashes
 
 logger = logging.getLogger(__name__)
 
@@ -124,6 +122,14 @@ class Link(s_base.Base):
         self.sock = self.writer.get_extra_info('socket')
         self.peercert = self.writer.get_extra_info('peercert')
 
+        # the hex SHA256 of the TLS peer certificate DER bytes ( if any )
+        self.peerhash = None
+        sslobj = self.writer.get_extra_info('ssl_object')
+        if sslobj is not None:
+            byts = sslobj.getpeercert(True)
+            if byts is not None:
+                self.peerhash = hashlib.sha256(byts).hexdigest()
+
         self._txlock = asyncio.Lock()
         self._forceclose = forceclose
 
@@ -193,10 +199,7 @@ class Link(s_base.Base):
 
         if self.certhash is not None:
 
-            byts = self.writer.get_extra_info('ssl_object').getpeercert(True)
-            cert = c_x509.load_der_x509_certificate(byts)
-            thishash = s_common.ehex(cert.fingerprint(c_hashes.SHA256()))
-            if thishash != self.certhash:
+            if self.peerhash != self.certhash:
                 mesg = f'Server cert does not match pinned certhash={self.certhash}.{endp}'
                 raise s_exc.LinkBadCert(mesg=mesg)
 
@@ -415,7 +418,18 @@ async def connect(host, port, ssl=None, hostname=None, linkinfo=None, linkcls=Li
     hostname = info.get('hostname')
 
     reader, writer = await asyncio.open_connection(host, port, ssl=ssl, server_hostname=hostname)
-    return await linkcls.anit(reader, writer, info=info)
+    link = await linkcls.anit(reader, writer, info=info)
+
+    # optional async reqvalidcert(certhash, certinfo, link=None) callback which raises to refuse the server cert
+    reqvalidcert = info.get('reqvalidcert')
+    if reqvalidcert is not None and link.peerhash is not None:
+        try:
+            await reqvalidcert(link.peerhash, link.peercert, link=link)
+        except (asyncio.CancelledError, Exception):
+            await link.fini()
+            raise
+
+    return link
 
 async def listen(host, port, onlink, ssl=None, linkcls=Link):
     '''

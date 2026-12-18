@@ -90,6 +90,9 @@ class DataModelTest(s_t_utils.SynTest):
         modl.addIface('test:award:able', {
             'doc': 'An interface implemented by forms which may be achieved.'})
 
+        # an ival which renames its min/max virts, as the activity type does
+        modl.addType('test:activity', 'ival', {'names': {'min': 'began', 'max': 'ended'}}, {})
+
         modl.addType('test:org', 'guid', {}, {})
         modl.addForm('test:org', {}, (
             ('name', ('str', {}), {'doc': 'The name of the org.'}),
@@ -102,6 +105,8 @@ class DataModelTest(s_t_utils.SynTest):
         modl.addForm('test:award', {}, (
             ('name', ('str', {}), {'doc': 'The name of the award.'}),
             ('issuer', ('test:org', {}), {'doc': 'The org which issued the award.'}),
+            ('period', ('ival', {}), {'doc': 'The period of the award.'}),
+            ('active', ('test:activity', {}), {'doc': 'The time the award was active.'}),
         ))
 
         modl.addType('test:goal', 'guid', {}, {
@@ -123,6 +128,63 @@ class DataModelTest(s_t_utils.SynTest):
         modl.addForm('test:achieved', {}, (
             ('achievement', ('test:award:able', {}), {'doc': 'The achievement.'}),
         ))
+
+        # the last step may name a virt of its prop, or of a type its poly accepts
+        virtcols = (
+            {'type': 'prop', 'opts': {'name': 'achievement.type'}},
+            {'type': 'prop', 'opts': {'name': 'period.min'}},
+            {'type': 'prop', 'opts': {'name': 'achievement::period.min'}},
+            {'type': 'prop', 'opts': {'name': 'active.began'}},
+            {'type': 'prop', 'opts': {'name': 'span.ended'}},
+            {'type': 'prop', 'opts': {'name': 'achievement::active.began'}},
+        )
+        virtprops = (
+            ('achievement', ('test:award:able', {}), {'doc': 'The achievement.'}),
+            ('period', ('poly', {'types': ('ival',)}), {'doc': 'The period.'}),
+            ('active', ('test:activity', {}), {'doc': 'The active period.'}),
+            ('span', ('poly', {'types': ('test:activity',)}), {'doc': 'The span.'}),
+        )
+
+        modl.addType('test:achieved:virt', 'guid', {}, {'display': {'columns': virtcols}})
+        modl.addForm('test:achieved:virt', {}, virtprops)
+        self.nn(modl.form('test:achieved:virt'))
+
+        # and from the props already on the form when a model is loaded
+        modl.addModelDefs(({
+            'types': (
+                ('test:achieved:virtmod', ('guid', {}), {'display': {'columns': virtcols}, 'props': virtprops}),
+            ),
+        },))
+        self.nn(modl.form('test:achieved:virtmod'))
+        self.nn(modl.prop('test:achieved:virtmod:period'))
+
+        virtnewps = (
+            ('name.newp', 'Form test:achieved:virtnewp defines prop column name.newp but property'
+                          ' test:achieved:virtnewp:name has no virtual property named newp.'),
+            ('achievement::name.newp', 'Form test:achieved:virtnewp defines prop column achievement::name.newp'
+                                       ' but property test:award:name, test:goal:name has no virtual property named newp.'),
+            ('newp.min', 'Form test:achieved:virtnewp defines prop column newp.min'
+                         ' but test:achieved:virtnewp has no property named newp.'),
+            ('achievement.type::name', 'Form test:achieved:virtnewp defines prop column achievement.type::name'
+                                       ' but test:achieved:virtnewp has no property named achievement.type.'),
+            # a renamed virt is only offered by its new name
+            ('active.min', 'Form test:achieved:virtnewp defines prop column active.min'
+                           ' but property test:achieved:virtnewp:active has no virtual property named min.'),
+            ('achievement::active.max', 'Form test:achieved:virtnewp defines prop column achievement::active.max'
+                                        ' but property test:award:active has no virtual property named max.'),
+        )
+        for colname, mesg in virtnewps:
+            modl.addType('test:achieved:virtnewp', 'guid', {}, {
+                'display': {'columns': ({'type': 'prop', 'opts': {'name': colname}},)},
+            })
+            with self.raises(s_exc.BadFormDef) as cm:
+                modl.addForm('test:achieved:virtnewp', {}, (
+                    ('name', ('str', {}), {'doc': 'The name.'}),
+                    ('achievement', ('test:award:able', {}), {'doc': 'The achievement.'}),
+                    ('active', ('test:activity', {}), {'doc': 'The active period.'}),
+                ))
+            self.eq(cm.exception.get('mesg'), mesg)
+            modl.delType('test:achieved:virtnewp')
 
         # but none of the forms accepted by the poly have an org prop
         modl.addType('test:achieved:newp', 'guid', {}, {
@@ -166,6 +228,75 @@ class DataModelTest(s_t_utils.SynTest):
             ))
         self.isin('test:achieved:arry:awards does not reference a form', cm.exception.get('mesg'))
 
+        # a form which fails to be added leaves none of it behind, including what its interfaces added
+        modl.addType('test:award:newp', 'guid', {}, {
+            'interfaces': (('test:award:able', {}),),
+            'display': {'columns': ({'type': 'prop', 'opts': {'name': 'newp'}},)},
+        })
+        with self.raises(s_exc.BadFormDef):
+            modl.addForm('test:award:newp', {}, (('name', ('str', {}), {}),))
+
+        for name in ('test:achieved:newp', 'test:achieved:nope', 'test:achieved:arry', 'test:award:newp',
+                     'test:achieved:virtnewp'):
+            self.none(modl.form(name))
+            self.none(modl.prop(f'{name}:name'))
+
+        self.notin('test:award:newp', modl.formsbyiface['test:award:able'])
+        self.none(modl.forminfos.get('test:award:newp'))
+
+        # or what it took from its parent form
+        modl.addType('test:award:child', 'test:award', {}, {'display': {'columns': ({'type': 'prop', 'opts': {'name': 'newp'}},)}})
+        with self.raises(s_exc.BadFormDef):
+            modl.addForm('test:award:child', {}, ())
+
+        self.notin('test:award:child', modl.childforms['test:award'])
+        self.none(modl.prop('test:award:child:issuer'))
+
+        # a column may name a virt of the form's own type
+        async with self.getTestCore() as core:
+
+            modl = core.model
+
+            srvcols = (
+                {'type': 'prop', 'opts': {'name': '.ip'}},
+                {'type': 'prop', 'opts': {'name': '.port'}},
+            )
+            modl.addType('test:server', 'inet:server', {}, {'display': {'columns': srvcols}})
+            modl.addForm('test:server', {}, ())
+            self.nn(modl.form('test:server'))
+
+            modl.addModelDefs(({
+                'types': (
+                    ('test:servermod', ('inet:server', {}), {'display': {'columns': srvcols}, 'props': (
+                        ('server', ('inet:server', {}), {'doc': 'The server.'}),
+                    )}),
+                ),
+            },))
+            self.nn(modl.form('test:servermod'))
+            self.nn(modl.prop('test:servermod:server'))
+
+            srvnewps = (
+                ('.newp', 'Form test:server:newp defines prop column .newp'
+                          ' but test:server:newp has no virtual property named newp.'),
+                ('.created', 'Form test:server:newp defines prop column .created'
+                             ' but test:server:newp has no virtual property named created.'),
+                ('server::.port', 'Form test:server:newp defines prop column server::.port'
+                                  ' but inet:server, test:server, test:servermod has no property named .port.'),
+            )
+            for colname, mesg in srvnewps:
+                modl.addType('test:server:newp', 'inet:server', {}, {
+                    'display': {'columns': ({'type': 'prop', 'opts': {'name': colname}},)},
+                })
+                with self.raises(s_exc.BadFormDef) as cm:
+                    modl.addForm('test:server:newp', {}, (
+                        ('server', ('inet:server', {}), {'doc': 'The server.'}),
+                    ))
+                self.eq(cm.exception.get('mesg'), mesg)
+                modl.delType('test:server:newp')
+
+            self.none(modl.form('test:server:newp'))
+            self.none(modl.prop('test:server:newp:server'))
+
     async def test_datamodel_formname(self):
         modl = s_datamodel.getBaseModel()
         mods = (
@@ -201,6 +332,127 @@ class DataModelTest(s_t_utils.SynTest):
 
         with self.raises(s_exc.NoSuchIface):
             modl.addModelDefs(mods)
+
+    async def test_datamodel_deconflict(self):
+
+        modl = s_datamodel.getBaseModel()
+
+        with self.raises(s_exc.BadTypeDef):
+            modl.addIface('test:bad:able', {'deconflict': ({'name': 'by nothing', 'props': ()},)})
+
+        with self.raises(s_exc.BadTypeDef):
+            modl.addIface('test:noname:able', {'deconflict': ({'props': ('name',)},)})
+
+        modl.addIface('test:plain:able', {
+            'props': (
+                ('other', ('str', {}), {}),
+            ),
+        })
+
+        modl.addIface('test:name:able', {
+            'deconflict': [{'name': 'by name', 'props': ['name'], 'unsets': ['id']}],
+            'props': (
+                ('id', ('str', {}), {}),
+                ('name', ('str', {}), {}),
+            ),
+        })
+
+        modl.addIface('test:other:able', {
+            'deconflict': ({'name': 'by other', 'props': ('other',)},),
+            'props': (
+                ('other', ('str', {}), {}),
+            ),
+        })
+
+        namestrat = ({'name': 'by name', 'props': ('name',), 'unsets': ('id',)},)
+        self.eq(modl.ifaces['test:name:able']['deconflict'], namestrat)
+
+        # a guid form inherits the strategies of the first interface which declares them
+        modl.addType('test:inherit', 'guid', {}, {
+            'interfaces': (('test:plain:able', {}), ('test:name:able', {}), ('test:other:able', {})),
+        })
+        form = modl.addForm('test:inherit', {}, ())
+        self.eq(form.deconflict, namestrat)
+        self.none(form.type.opts['deconflict'])
+        self.eq(form.pack()['deconflict'], namestrat)
+
+        modl.addType('test:order', 'guid', {}, {
+            'interfaces': (('test:other:able', {}), ('test:name:able', {})),
+        })
+        form = modl.addForm('test:order', {}, ())
+        self.eq(form.deconflict, ({'name': 'by other', 'props': ('other',), 'unsets': ()},))
+
+        # sub-interfaces are checked before the next listed interface
+        modl.addIface('test:sub:able', {
+            'interfaces': (('test:plain:able', {}), ('test:name:able', {})),
+        })
+        modl.addType('test:subiface', 'guid', {}, {
+            'interfaces': (('test:sub:able', {}), ('test:other:able', {})),
+        })
+        form = modl.addForm('test:subiface', {}, ())
+        self.eq(form.deconflict, namestrat)
+        self.eq(list(form.ifaces), ['test:sub:able', 'test:plain:able', 'test:name:able', 'test:other:able'])
+
+        # strategies from an interface added with a prefix are not supported
+        modl.addType('test:prefixed', 'guid', {}, {
+            'interfaces': (('test:name:able', {'prefix': 'pref'}),),
+        })
+        with self.raises(s_exc.BadFormDef) as exc:
+            modl.addForm('test:prefixed', {}, ())
+        self.eq(exc.exception.get('interface'), 'test:name:able')
+        self.isin('not supported on prefixed interfaces', exc.exception.get('mesg'))
+
+        # a prefixed interface without strategies, or a form level value, is fine
+        modl.addType('test:prefixed2', 'guid', {}, {
+            'interfaces': (('test:plain:able', {'prefix': 'pref'}), ('test:other:able', {})),
+        })
+        form = modl.addForm('test:prefixed2', {}, ())
+        self.eq(form.deconflict, ({'name': 'by other', 'props': ('other',), 'unsets': ()},))
+
+        modl.addType('test:prefixed3', 'guid', {'deconflict': ({'name': 'by pref:name', 'props': ('pref:name',)},)}, {
+            'interfaces': (('test:name:able', {'prefix': 'pref'}),),
+        })
+        form = modl.addForm('test:prefixed3', {}, ())
+        self.eq(form.deconflict, ({'name': 'by pref:name', 'props': ('pref:name',), 'unsets': ()},))
+
+        # a form level value overrides the interface
+        modl.addType('test:override', 'guid', {'deconflict': ({'name': 'by name and id', 'props': ('name', 'id')},)}, {
+            'interfaces': (('test:name:able', {}),),
+        })
+        form = modl.addForm('test:override', {}, ())
+        self.eq(form.deconflict, ({'name': 'by name and id', 'props': ('name', 'id'), 'unsets': ()},))
+
+        # an empty form level value opts out of interface strategies
+        modl.addType('test:optout', 'guid', {'deconflict': ()}, {
+            'interfaces': (('test:name:able', {}),),
+        })
+        form = modl.addForm('test:optout', {}, ())
+        self.eq(form.deconflict, ())
+        self.eq(form.type.opts['deconflict'], ())
+        self.notin('deconflict', form.pack())
+
+        # forms which are not guids do not inherit strategies
+        modl.addType('test:notguid', 'str', {}, {
+            'interfaces': (('test:name:able', {}),),
+        })
+        form = modl.addForm('test:notguid', {}, ())
+        self.eq(form.deconflict, ())
+
+        modl.addType('test:nostrat', 'guid', {}, {})
+        form = modl.addForm('test:nostrat', {}, ())
+        self.eq(form.deconflict, ())
+        self.notin('deconflict', form.pack())
+
+        # strategy props must be props of the form
+        modl.addType('test:badprop', 'guid', {'deconflict': ({'name': 'by newp', 'props': ('newp',)},)}, {})
+        with self.raises(s_exc.BadFormDef) as exc:
+            modl.addForm('test:badprop', {}, (('name', ('str', {}), {}),))
+        self.eq(exc.exception.get('prop'), 'newp')
+
+        modl.addType('test:badunset', 'guid', {'deconflict': ({'name': 'by name', 'props': ('name',), 'unsets': ('newp',)},)}, {})
+        with self.raises(s_exc.BadFormDef) as exc:
+            modl.addForm('test:badunset', {}, (('name', ('str', {}), {}),))
+        self.eq(exc.exception.get('prop'), 'newp')
 
     async def test_datamodel_dynamics(self):
 
@@ -578,12 +830,6 @@ class DataModelTest(s_t_utils.SynTest):
                 await core.addTagProp('_depr', ('test:dep:easy', {}), {})
                 await dstream.expect('tag property _depr is using a deprecated type test:dep:easy', timeout=6)
 
-            # TODO: how do we want to warn for polyprops which allow deprecated types?
-            # mesg = 'extended property test:str:_depr is using a deprecated type test:dep:easy'
-            # with self.getLoggerStream('synapse.cortex') as cstream:
-            #    await core.addFormProp('test:str', '_depr', ('test:dep:easy', {}), {})
-            #    await cstream.expect(mesg, timeout=6)
-
             # Deprecated ctor information propagates upward to types and forms
             msgs = await core.stormlist('[test:dep:str=" test" :beep=" boop "]')
             self.stormIsInWarn('form test:dep:str is deprecated or using a deprecated type', msgs)
@@ -629,7 +875,8 @@ class DataModelTest(s_t_utils.SynTest):
                     ))
 
                 self.isin(errmesg, cm.exception.get('mesg'))
-                self.none(modl.form('test:bad').prop('prop'))
+                self.none(modl.form('test:bad'))
+                self.none(modl.prop('test:bad:prop'))
 
             await core.fini()
 
@@ -1247,6 +1494,126 @@ class DataModelTest(s_t_utils.SynTest):
             self.notin('_test:diamond', core.model.formsbyiface['base:activity'])
             self.notin('_test:diamond:period', core.model.ifaceprops['base:activity:period'])
 
+            # extended guid forms inherit deconflict and may override it using interface props
+            await core.addForm('_test:reported', 'guid', {}, {'interfaces': (('meta:reported', {}),)})
+            self.eq(core.model.form('_test:reported').deconflict, (
+                {'name': 'by reporter and id', 'props': ('reporter:name', 'id'), 'unsets': ()},
+                {'name': 'by reporter and name', 'props': ('reporter:name', 'name'), 'unsets': ()},
+            ))
+
+            forms = core.model.getModelDict()['forms']
+            self.eq(forms['_test:reported']['deconflict'], core.model.form('_test:reported').deconflict)
+            self.eq(forms['ou:org']['deconflict'], core.model.form('ou:org').deconflict)
+
+            # it:software and it:hardware key on :version when it is set and otherwise skip versioned nodes
+            verstrats = (
+                {'name': 'by reporter, id, and version', 'props': ('reporter:name', 'id', 'version'), 'unsets': ()},
+                {'name': 'by reporter, name, and version', 'props': ('reporter:name', 'name', 'version'), 'unsets': ()},
+                {'name': 'by reporter and id', 'props': ('reporter:name', 'id'), 'unsets': ('version',)},
+                {'name': 'by reporter and name', 'props': ('reporter:name', 'name'), 'unsets': ('version',)},
+            )
+            for formname in ('it:software', 'it:hardware'):
+                self.eq(core.model.form(formname).deconflict, verstrats)
+                self.eq(forms[formname]['deconflict'], verstrats)
+
+            # the strategy names and props of each form, in precedence order
+            reported = (
+                ('by reporter and id', ('reporter:name', 'id')),
+                ('by reporter and name', ('reporter:name', 'name')),
+            )
+            declared = {
+                'doc:report': (
+                    ('by publisher and id', ('publisher:name', 'id')),
+                    ('by publisher and url', ('publisher:name', 'url')),
+                ),
+                'entity:contact': (
+                    ('by type and id', ('type', 'id')),
+                    ('by type and name', ('type', 'name')),
+                    ('by type and email', ('type', 'email')),
+                ),
+                'entity:goal': reported,
+                'entity:goal:financial': reported,
+                'entity:goal:people': reported,
+                'entity:motive': (
+                    ('by actor and goal', ('actor', 'goal')),
+                ),
+                'geo:place': (
+                    ('by name and id', ('name', 'id')),
+                    ('by name', ('name',)),
+                ),
+                'pol:country': (
+                    ('by code', ('code',)),
+                    ('by name', ('name',)),
+                ),
+                'risk:alert': (
+                    ('by created, id, and platform', ('created', 'id', 'platform')),
+                    ('by created and id', ('created', 'id')),
+                ),
+                'risk:vulnerable': (
+                    ('by node and to', ('node', 'to')),
+                ),
+            }
+            for formname, strats in declared.items():
+                valu = tuple({'name': name, 'props': props, 'unsets': ()} for (name, props) in strats)
+                self.eq(core.model.form(formname).deconflict, valu)
+                self.eq(forms[formname]['deconflict'], valu)
+
+            opts = {'deconflict': ({'name': 'by name', 'props': ('name',)},)}
+            await core.addForm('_test:reported2', 'guid', opts, {'interfaces': (('meta:reported', {}),)})
+            self.eq(core.model.form('_test:reported2').deconflict, ({'name': 'by name', 'props': ('name',), 'unsets': ()},))
+
+            # an empty value opts an extended form out of its interface strategies
+            await core.addForm('_test:optout', 'guid', {'deconflict': ()}, {'interfaces': (('meta:reported', {}),)})
+            self.eq(core.model.form('_test:optout').deconflict, ())
+            self.notin('deconflict', core.model.getModelDict()['forms']['_test:optout'])
+
+            # an extended form based on a form uses the props and strategies of the parent form
+            await core.addForm('_test:org', 'ou:org', {}, {})
+            self.eq(core.model.form('_test:org').deconflict, core.model.form('ou:org').deconflict)
+
+            # the strategy props of an extended form are checked before the nexus push
+            await core.addFormProp('ou:org', '_foo', ('str', {}), {})
+            nexsindx = await core.getNexsIndx()
+
+            # the extended props of a parent form are added after extended forms on boot
+            opts = {'deconflict': ({'name': 'by _foo', 'props': ('_foo',)},)}
+            with self.raises(s_exc.BadFormDef) as exc:
+                await core.addForm('_test:extparent', 'ou:org', opts, {})
+            self.eq(exc.exception.get('prop'), '_foo')
+
+            # extended props do not exist yet when the form is added
+            opts = {'deconflict': ({'name': 'by _name', 'props': ('_name',)},)}
+            with self.raises(s_exc.BadFormDef) as exc:
+                await core.addForm('_test:ownprops', 'guid', opts, {})
+            self.eq(exc.exception.get('prop'), '_name')
+
+            opts = {'deconflict': ({'name': 'by reporter and newp', 'props': ('reporter:name', 'newp')},)}
+            with self.raises(s_exc.BadFormDef) as exc:
+                await core.addForm('_test:badsub', 'guid', opts, {'interfaces': (('meta:reported', {}),)})
+            self.eq(exc.exception.get('prop'), 'newp')
+
+            with self.raises(s_exc.BadFormDef) as exc:
+                await core.addForm('_test:prefixed', 'guid', {}, {'interfaces': (('meta:reported', {'prefix': 'pref'}),)})
+            self.eq(exc.exception.get('interface'), 'meta:reported')
+
+            self.eq(nexsindx, await core.getNexsIndx())
+            self.none(core.model.form('_test:ownprops'))
+            self.none(core.model.type('_test:ownprops'))
+            self.none(core.model.form('_test:badsub'))
+            self.none(core.model.type('_test:badsub'))
+            self.none(core.model.form('_test:extparent'))
+            self.none(core.model.type('_test:extparent'))
+
+            # a corrected retry succeeds, using props of interfaces and their sub-interfaces
+            opts = {'deconflict': ({'name': 'by reporter and name', 'props': ('reporter:name', 'name')},)}
+            await core.addForm('_test:badsub', 'guid', opts, {'interfaces': (('meta:reported', {}),)})
+            self.eq(core.model.form('_test:badsub').deconflict, ({'name': 'by reporter and name', 'props': ('reporter:name', 'name'), 'unsets': ()},))
+
+            opts = {'deconflict': ({'name': 'by operator and mass', 'props': ('operator', 'phys:mass')},)}
+            await core.addForm('_test:ownprops', 'guid', opts, {'interfaces': (('transport:vehicle', {}),)})
+            self.eq(core.model.form('_test:ownprops').deconflict, ({'name': 'by operator and mass', 'props': ('operator', 'phys:mass'), 'unsets': ()},))
+            self.len(1, await core.nodes('[ _test:ownprops=* ]'))
+
     async def test_datamodel_edges(self):
 
         async with self.getTestCore() as core:
@@ -1698,7 +2065,6 @@ class DataModelTest(s_t_utils.SynTest):
             await core.nodes('[ inet:net=1.0.0.0/8 ]')
 
             self.len(2, await core.nodes('inet:net=1.0.0.0/8 -> _test:ip'))
-            # TODO: avoid min/max duplication somehow?
             self.len(9, await core.nodes('inet:net=1.0.0.0/8 -> inet:ip'))
 
             self.len(2, await core.nodes('inet:net=1.0.0.0/8 -> it:host:ip'))

@@ -2,6 +2,7 @@ import synapse.lib.base as s_base
 import synapse.lib.cell as s_cell
 import synapse.lib.reflect as s_reflect
 import synapse.lib.version as s_version
+import synapse.lib.stormtypes as s_stormtypes
 
 import synapse.tests.utils as s_t_utils
 
@@ -21,12 +22,30 @@ class Echo(s_base.Base):
         for i in range(n):
             yield i
 
+    @s_stormtypes.stormfunc(readonly=True)
+    def roecho(self, args):
+        return args
+
+    @s_stormtypes.stormfunc(readonly=True)
+    async def rogenr(self, n):
+        for i in range(n):
+            yield i
+
+    @s_stormtypes.stormfunc(readonly=False)
+    def rwecho(self, args):
+        return args
+
 class TstCellApi(s_cell.CellApi):
     async def giggles(self):
         yield 'giggles'
 
     @s_cell.adminapi(log=False)
     async def wrapped_giggles(self):
+        yield 'giggles'
+
+    @s_cell.adminapi(log=False)
+    @s_stormtypes.stormfunc(readonly=True)
+    async def wrapped_rogiggles(self):
         yield 'giggles'
 
 class TstCell(s_cell.Cell):
@@ -68,6 +87,13 @@ class ReflectTest(s_t_utils.SynTest):
             self.eq(sharinfo.get('classes'),
                     ['synapse.tests.test_lib_reflect.Echo', 'synapse.lib.base.Base'])
 
+            meths = sharinfo.get('meths')
+            self.eq(meths['echo'], {})
+            self.eq(meths['mygenr'], {'genr': True})
+            self.eq(meths['roecho'], {'storm:readonly': True})
+            self.eq(meths['rogenr'], {'genr': True, 'storm:readonly': True})
+            self.eq(meths['rwecho'], {})
+
         # Check attribute information for a Cell / CellApi wrapper which sets
         # the __syn_wrapped__ attribute on a few functions of the CellApi
         # class. This also tests unwrapped async generator detection.
@@ -82,3 +108,6 @@ class ReflectTest(s_t_utils.SynTest):
                     self.isin('giggles', meths)
                     self.isin('wrapped_giggles', meths)
                     self.isin('dyniter', meths)
+                    self.eq(meths['giggles'], {'genr': True})
+                    self.eq(meths['wrapped_giggles'], {'genr': True})
+                    self.eq(meths['wrapped_rogiggles'], {'genr': True, 'storm:readonly': True})

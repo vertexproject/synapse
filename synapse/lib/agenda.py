@@ -349,7 +349,6 @@ class _Appt:
     @classmethod
     def unpack(cls, stor, val):
         recs = [ApptRec.unpack(tupl) for tupl in val['recs']]
-        # TODO: MOAR INSANITY
         loglevel = val.get('loglevel', 'WARNING')
         appt = cls(stor, val['iden'], val['recur'], val['indx'], val['storm'], val['creator'], val['user'], recs,
                    nexttime=val['nexttime'], view=val.get('view'), loglevel=loglevel)
@@ -640,7 +639,6 @@ class Agenda(s_base.Base):
 
         recs, nexttime, recur = self._processPeriodParams(reqs, incunit, incvals)
 
-        # TODO: this is insane. Make _Appt take the cdef directly...
         appt = _Appt(self, iden, recur, indx, storm, creator, user, recs, nexttime=nexttime, view=view,
                            created=created, affinity=affinity, loglevel=loglevel)
         self._addappt(iden, appt)
@@ -938,7 +936,7 @@ class Agenda(s_base.Base):
         if appt.affinity is None:
             return None
         try:
-            prox = await s_telepath.openurl(f'aha://{appt.affinity}', timeout=timeout)
+            prox = await s_telepath.openurl(f'aha://{appt.affinity}', timeout=timeout, reqvalidcert=self.core.reqValidCert)
             return prox
         except Exception as e:
             logger.warning(

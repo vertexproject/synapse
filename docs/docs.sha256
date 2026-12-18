@@ -2,21 +2,21 @@
 # verify with: sha256sum -c docs.sha256
 315eb288e1cb312a4e061cc54aa55d045de68980b2c225d417e91f7fde489a16  ../synapse/assets/docs/300_changes/index.md
 #
-9c564944a37e337b8d5f066e29db65352e288de25f3527871e705bf240b680fb  ../synapse/assets/docs/adminguide.md
+ecc5ca0454404f99ed4eb5d390ae96b380beda4a460a39efd68ecff0c35137d6  ../synapse/assets/docs/adminguide.md
 #
 3ebe68061552a5d42db82e3bdde0db7f0cd90acb0d7bac2afe9c6581d6669df2  ../synapse/assets/docs/contributing.md
 #
 654901e317c46e91b57bb6d07ba1724259b8a98c8925c58151a2a7b4fa5f83a6  ../synapse/assets/docs/datamodel.md
 #
-ed3d6ddf240e41c08bd23e176676f60c05db0270c8c139d820ce6c1353934d68  ../synapse/assets/docs/datamodel_forms.md
+cb827d2906bfaea0d53a58b70ef8286781be0e782ef570ffbc4410232fafc2a0  ../synapse/assets/docs/datamodel_forms.md
 #
-0af66f67c49839accaa9219c201b6f2e72dc3354f899f608483975f9cd3aa27f  ../synapse/assets/docs/datamodel_types.md
+13170656de3aded00915e79d0c15abb6e6abc498b230008386ed48c752d19b28  ../synapse/assets/docs/datamodel_types.md
 #
 14f901706f4a74c463731f44118faf5162ce630848d2da7b0b78d0219bb3abb7  ../synapse/assets/docs/devguide.md
 #
-1758ef4fde0d1099636d77abac105c016b7297cfba0c58a7b952b3968c300561  ../synapse/assets/docs/devguides/adv_power_ups.md
+088fcad9e1a7f4c7d894dcad2a378f1cfc9b0c07617e8f477eb26461e133cbc1  ../synapse/assets/docs/devguides/adv_power_ups.md
 #
-2b9e09235d0c516997867779cb6673cb3aba88e7aa358f3a58a024d4c33f9709  ../synapse/assets/docs/devopsguide.md
+2ce86e316ece5e4158205b51fd82e4947e9d4f127d09c9e37c89c4641a5768fa  ../synapse/assets/docs/devopsguide.md
 #
 60f25a1314c13d5c38e2b63437c58762bdeed002d208edea06f5613e72077966  ../synapse/assets/docs/getting_started.md
 #
@@ -24,13 +24,13 @@ e35ad122383319a29ba7529119df8fce5b24ab6b2a435e6647fb0c99282b6cd2  ../synapse/ass
 #
 b4ee048c14a84d9d8fddef6918f24afd7a5d3498a3954cc510715056ccc70b2e  ../synapse/assets/docs/intro.md
 #
-cc798fd95adb6737ff2509ae4a9c67bb3e79de5efd0e02990105bc1c5014f3af  ../synapse/assets/docs/storm_lib_modelext.md
+0300f2c0a20e3340c91387dd73c419fdae2f23708daf6e619a33f5074fa612a3  ../synapse/assets/docs/storm_lib_modelext.md
 #
 addc0a499552f8633d20d3f62dbe8d91c5ce76f5839bbbcbe7b0f2b4ac732fe7  ../synapse/assets/docs/stormtypes.md
 #
-4f856ecf14284aafca665fd579241373419f999baed1476619b1d35b5b37b1eb  ../synapse/assets/docs/stormtypes_libs.md
+e62ebf28404d7a5b40cfca13269a8d4964d5347ea74adca3cd714a1477f0bcf8  ../synapse/assets/docs/stormtypes_libs.md
 #
-e37838ca03593af75d100ca1ebd9665140b8daeebcff849daed4eb54fcfed8cc  ../synapse/assets/docs/stormtypes_prims.md
+0afc9357be9e908368da6ae93716d8ba08bf4d533ba114d32f4d9a9825d56994  ../synapse/assets/docs/stormtypes_prims.md
 #
 ef7d0aa3b518b08e8baa43c060fad5376b3a1f592c84ec06bda1ddffef673b46  ../synapse/assets/docs/userguide.md
 #
@@ -38,15 +38,17 @@ ef7d0aa3b518b08e8baa43c060fad5376b3a1f592c84ec06bda1ddffef673b46  ../synapse/ass
 #
 b6453a856a370886f29da35f8c69ccc65ebceb581f24329ca5ceb718e2eed8c4  ../synapse/assets/docs/userguides/data_model.md
 #
-3ef685013ca807a8b9ed6cb53ca541b92306d7837133b4a0503501d37b826864  ../synapse/assets/docs/userguides/index_storm_adv.md
+93e3fcdb7d64478a84298c44d3fe7c670df4ed559cefb9644c82d693835de80b  ../synapse/assets/docs/userguides/index_storm_adv.md
 #
 fb9bc90ec25142e30b4f61c792a4c6b07946496271edc3acb14f231f865bc638  ../synapse/assets/docs/userguides/index_storm_ref.md
 #
-d4a112f67fb18464a65474bc0dc79aca0b38c48eec9eaadc262575f1918dea55  ../synapse/assets/docs/userguides/index_tools.md
+2d2a8b1d806fe5ed26d238201c01fbc487aa856000e0e751f9f690b0dcc81105  ../synapse/assets/docs/userguides/index_tools.md
 #
 950b7a9f63a94b4a428da067fd0cdb421dd2a091039cec9aba5e6be23fdaf43a  ../synapse/assets/docs/userguides/storm_adv_classes.md
 #
 1ac496ff6efc6158d1a339b0a703da6e7968c7cea36f468e06bbbb8b63008e6c  ../synapse/assets/docs/userguides/storm_adv_control.md
+#
+75f1cd0b68b49a976c23e76839f67bf319b915043c52e37788be5930a99aaaa4  ../synapse/assets/docs/userguides/storm_adv_counters.md
 #
 3df1ca8da307b392b1e11a1575f631885d2cc10389c61bc62be368f3c029f29d  ../synapse/assets/docs/userguides/storm_adv_functions.md
 #
@@ -56,9 +58,9 @@ dea69557cbe0038137daf6356c06aa1b677b6f23160272867d1cab5606e51ea3  ../synapse/ass
 #
 1ffeaa3710dc5c67a172f8b317b02af4dbc64b8a369aa061decc444875798458  ../synapse/assets/docs/userguides/storm_adv_vaults.md
 #
-1d57c2790f279adefe757b3e47043cecec9290413c1fa263c01c2b3271258d07  ../synapse/assets/docs/userguides/storm_ref_automation.md
+d74cfb8236daee8d0f908e769001d707cff96968e168367d29d30138c24c5174  ../synapse/assets/docs/userguides/storm_ref_automation.md
 #
-f6437d48f61b297c8786af5ff5d03b1ca73b0c881d93fd8f24580840f7b65572  ../synapse/assets/docs/userguides/storm_ref_cmd.md
+69059868f87174b908702331a60f8f6dd1ba633e90d9fadf77713c8287e1cf42  ../synapse/assets/docs/userguides/storm_ref_cmd.md
 #
 c3c6dd97ee1d499432b58f47d40e95bbee1e2bce214565ad8eae3e30b2e09b38  ../synapse/assets/docs/userguides/storm_ref_data_mod.md
 #
@@ -66,7 +68,7 @@ c3c6dd97ee1d499432b58f47d40e95bbee1e2bce214565ad8eae3e30b2e09b38  ../synapse/ass
 #
 d98bde6094d6e805802fffd903a8264c8134653aea394d56a4fa861d22c93ec7  ../synapse/assets/docs/userguides/storm_ref_intro.md
 #
-11da04690d9116db60aca21b7213e5f803a4340db0ffba58e1e8b7bb41d3c4e4  ../synapse/assets/docs/userguides/storm_ref_lift.md
+0887d57a4d8cbb0a4cab091e6676d8d300a3c6551b9962d2959398eb5c50f93a  ../synapse/assets/docs/userguides/storm_ref_lift.md
 #
 e8922c873e01c9132d89d6256e9bb87d336583e922ee2c43ba659200d9ccfa54  ../synapse/assets/docs/userguides/storm_ref_model_introspect.md
 #
@@ -76,7 +78,7 @@ e8922c873e01c9132d89d6256e9bb87d336583e922ee2c43ba659200d9ccfa54  ../synapse/ass
 #
 bd415d227fdbd0a1d5b8a94c4bdfdbea0186015f3fa7b5f70dfc804a24fcb214  ../synapse/assets/docs/userguides/storm_ref_syntax.md
 #
-ec0a19df5755d795c0c6a8f577773c820b1ce2dcc637e30e5304b41548b5ad4d  ../synapse/assets/docs/userguides/storm_ref_type_specific.md
+fc4f8fdce4ec65a8ee07c206a6e0feffd2494c7b481625610a19e100ddc79934  ../synapse/assets/docs/userguides/storm_ref_type_specific.md
 #
 731edb60f5cee5944fd045e26b73a894c94ac525b54ad947c8a5bc6b95e0b627  ../synapse/assets/docs/userguides/syn_tools_aha_clone.md
 #
@@ -91,6 +93,8 @@ ec0a19df5755d795c0c6a8f577773c820b1ce2dcc637e30e5304b41548b5ad4d  ../synapse/ass
 7511da2603b042c57dbebe5c30c1219e989ce723a001bcabe5866e9c45986be1  ../synapse/assets/docs/userguides/syn_tools_aha_provision_service.md
 #
 189665560fb706de77d79eb39fcd63b2c5f2d7018c349b0514818a96ba51eded  ../synapse/assets/docs/userguides/syn_tools_aha_provision_user.md
+#
+9bfad929642f9062e327f4113693a1ba10992c81e348af957e61ec47c8af21f9  ../synapse/assets/docs/userguides/syn_tools_aha_revoke.md
 #
 d8a234f172fbc8c777dc4903672454d3fcf3a36c8dcd62d2202cf757aed67892  ../synapse/assets/docs/userguides/syn_tools_axon_copy.md
 #
@@ -154,9 +158,9 @@ bb3a2f6b72a2a2f16b1688f43657dac8acd3c4eb174db79ebed91df96c48a968  synapse/adming
 #
 8e59e8903ac2212be0b2effcc29abcc9bdcbe51ca1d594eb14f1f1d39a150cc2  synapse/devguide.md
 #
-676bf0e8d01638ba9192fbbd646e02f995b0e78d955c8d766cff1df9b4132450  synapse/devguides/adv_power_ups.md
+21be932e02e0eaff48c576a1a05f12c968edbb7ed6d2bc4cdab83bc6fa3cec41  synapse/devguides/adv_power_ups.md
 #
-06aaa598d29f9ffa160937318eae91cb930715ca1bfdd43c0f7a9f2e782e74a1  synapse/devopsguide.md
+69893b895f673580b91c43472f51a7869fc1c52dc3987e847b3aec82355e0844  synapse/devopsguide.md
 #
 e63bc37015d6d0567c4693b970a3240a17361fae977668ecc39aef9fc021b201  synapse/getting_started.md
 #
@@ -164,7 +168,7 @@ e63bc37015d6d0567c4693b970a3240a17361fae977668ecc39aef9fc021b201  synapse/gettin
 #
 bf307404d7a45650c8ccfa16b2b526a7378292028e0c4857655a78ffe6764de4  synapse/intro.md
 #
-8e370b5dbf815316eca15bbdfde60ae0861fdddc047b0b65b943cdf1e5bb9ae2  synapse/storm_lib_modelext.md
+c94279bad2bfdd7546f1bef9b8d9c34007708cd140f962fc1c1c280ff4ed08a4  synapse/storm_lib_modelext.md
 #
 38868fe974d6fec0968620186a2ddbb06e8e627b71fcf28a56b5737d88c231eb  synapse/stormtypes.md
 #
@@ -178,15 +182,17 @@ c408cfd206bb43b31c57a8aaa7eb6cdd3692ca96b3343f1dbf841eb2eea82c67  synapse/usergu
 #
 759819bdb298a026e3d66cae576132f40e74dd7f3faf0edb39c85c67563bfe6d  synapse/userguides/data_model.md
 #
-6fa86c8fed71ae5890e27d5d976360508cb39d0119ce1c6c30d0bafd1b73876f  synapse/userguides/index_storm_adv.md
+587eb9dc7daa8dcddd2003ba1027a5b016ec51ccc875a1a22169197febf6d8c8  synapse/userguides/index_storm_adv.md
 #
 798ec33c054d4472e6e61dac7edf6d19eb7ce02f2e078003f6056d3323994a27  synapse/userguides/index_storm_ref.md
 #
-eff67cadca13040f1611cc7eacae239c9659495a89abc49a4cd106fc016c09aa  synapse/userguides/index_tools.md
+5effe945881e0b8c9ae09b41630f9c7d84c55e8558f14f2d6eca2503bc981db9  synapse/userguides/index_tools.md
 #
 9580bb4c4f68020b12e99df9fe14f8013a6c73bb8e5ea73c95f4f2696bc4633e  synapse/userguides/storm_adv_classes.md
 #
 13ff10a1365b7461a8b94e2b3b1fb2ad6aa4e60975c6cd978f9fd35558416912  synapse/userguides/storm_adv_control.md
+#
+0e75987f383a579425e4fd22bd1e43f35e15c9227964f3be6f5c22710be75ef8  synapse/userguides/storm_adv_counters.md
 #
 da306300a856e37f4a1fa6830ec749542f028d722f939c73124e05e781b600f2  synapse/userguides/storm_adv_functions.md
 #
@@ -196,9 +202,9 @@ da306300a856e37f4a1fa6830ec749542f028d722f939c73124e05e781b600f2  synapse/usergu
 #
 b1d066338919da338e8bf7d86929229d3200b660db8eae11140a7d808acf5b34  synapse/userguides/storm_adv_vaults.md
 #
-d4869b702b789ca1b5d9b72b5bee8ce9563d7a5a5eaa8e3fae58df2f78f59c18  synapse/userguides/storm_ref_automation.md
+c58a8868f9d80da696708284a0835e1fb323bff14512c6fe19fd427f4f117768  synapse/userguides/storm_ref_automation.md
 #
-68608033658fa6d2a0ac0aefdb2f52564248b88cc1231f7274b1e181d2010e5b  synapse/userguides/storm_ref_cmd.md
+ea41895f42539b075e15e3644aab5a1722aae4ee21a24cefd8781b51aaaa6c45  synapse/userguides/storm_ref_cmd.md
 #
 827b251f43377b9c5f0581a25dacbefd6debe97300d33524126abcf6fe3d9660  synapse/userguides/storm_ref_data_mod.md
 #
@@ -206,7 +212,7 @@ fdffe09985bd77f877af9ef29ed7254b2e7f0db06976c1050dbb25e533998451  synapse/usergu
 #
 d7ca56e4347763ac27235cb707f891dfb89fb6258cbc529188939e007bec6366  synapse/userguides/storm_ref_intro.md
 #
-8d195f577abea8c20e3d26997149d05424f3294d544a0dff0212a73e0224ef81  synapse/userguides/storm_ref_lift.md
+44d21dcf1cabac2ec8a0189418af12c3b61cc3aaeebae0cebead0fce34945a5f  synapse/userguides/storm_ref_lift.md
 #
 f07c8f6a213e93b488ca97ac2c782817a6d4fbdff4d5de9d12504b31ff2ccbc7  synapse/userguides/storm_ref_model_introspect.md
 #
@@ -216,7 +222,7 @@ f07c8f6a213e93b488ca97ac2c782817a6d4fbdff4d5de9d12504b31ff2ccbc7  synapse/usergu
 #
 3b4018d290c66e12c50a2a311ff062f52989b209bfe5875f51185674d24ff21e  synapse/userguides/storm_ref_syntax.md
 #
-65cf8c48c24475bf0d4c794255ea8ba1313b73b57c7e26185221114adec2eac5  synapse/userguides/storm_ref_type_specific.md
+409804ea2f297ad67db7e259fce18862521229144489e8c53d850eae6119132e  synapse/userguides/storm_ref_type_specific.md
 #
 29d880b9d47c9f3337fe764205867fdd80e91c5f86eed26550f7865115993ddd  synapse/userguides/syn_tools_aha_clone.md
 #
@@ -231,6 +237,8 @@ fd9c714d8c55a25a811afb286e7b755b399baf602f227d373d0a0dd68d50960b  synapse/usergu
 044fa2cc4c92c44dde978cb659548b884d071484b559eed024fdeba993c07e81  synapse/userguides/syn_tools_aha_provision_service.md
 #
 64f0aa0049bd8b753f66b1f0a600b3e79e24ebf0a830922015c4eb1b0145d9e2  synapse/userguides/syn_tools_aha_provision_user.md
+#
+e0a23715ba8835f5c18c3a8ea53638bd5a10bb15b757b37234dc639ef58cabf8  synapse/userguides/syn_tools_aha_revoke.md
 #
 df2d7907bcfc1019adef951950b3e275ea6c285285f0381d913ab4dae774f431  synapse/userguides/syn_tools_axon_copy.md
 #

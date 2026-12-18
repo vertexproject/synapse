@@ -57,7 +57,7 @@ class HasCoreTest(s_t_utils.SynTest):
         # a HasCore cell resolves the cortex by cell type ( aha://cortex... )
         async with self.getTestAha() as aha:
 
-            async with self.addSvcToAha(aha, '00.cortex', s_cortex.Cortex):
+            async with self.addSvcToAha(aha, '00.cortex', s_cortex.Cortex) as cortex:
 
                 async with self.addSvcToAha(aha, '00.hascore', HasCoreCell) as cell:
 
@@ -73,6 +73,67 @@ class HasCoreTest(s_t_utils.SynTest):
                     # force the lazy getCoreInfo fetch path
                     cell._has_coreinfo = {}
                     self.isin('cell', await cell.getCoreInfo())
+
+                    async def waitfor(func):
+                        for _ in range(200):
+                            if await func():
+                                return True
+                            await asyncio.sleep(0.05)
+                        return False  # pragma: no cover
+
+                    # layer push and pull links check the server cert with the cortex
+                    corehash = cortex.certdir.getHostCertHash('00.cortex.synapse')
+
+                    q = '$view = $lib.view.get().fork() return(($view.iden, $view.layers.0.iden))'
+                    view0, layr0 = await cortex.callStorm(q)
+                    view1, layr1 = await cortex.callStorm(q)
+                    view2, layr2 = await cortex.callStorm(q)
+
+                    opts = {'vars': {'layr0': layr0, 'layr2': layr2, 'url': f'aha://00.cortex.../*/layer/{layr1}'}}
+                    await cortex.callStorm('$lib.layer.get($layr0).addPush($url)', opts=opts)
+                    await cortex.callStorm('$lib.layer.get($layr2).addPull($url)', opts=opts)
+
+                    await cortex.nodes('[ inet:fqdn=vertex.link ]', opts={'view': view0})
+
+                    async def pulled():
+                        return await cortex.count('inet:fqdn=vertex.link', opts={'view': view2}) == 1
+
+                    self.true(await waitfor(pulled))
+
+                    # $lib.telepath.open() checks the server cert with the cortex
+                    q = 'return($lib.telepath.open("aha://00.cortex...").getCellIden())'
+                    self.eq(cortex.iden, await cortex.callStorm(q))
+
+                    links = list(cortex.certlinks.get(corehash))
+                    self.true(len(links) >= 2)
+
+                    # revoking the cortex cert closes the outgoing links which use it
+                    proxy = await cell.getCore()
+                    self.eq(corehash, proxy.link.peerhash)
+                    self.isin(proxy.link, cell.certlinks.get(corehash))
+
+                    async def closed():
+                        return all(link.isfini for link in links)
+
+                    with self.getLoggerStream('synapse.telepath') as stream:
+                        await aha.revokeAhaCert(corehash)
+                        self.true(await proxy.waitfini(timeout=10))
+                        self.true(await waitfor(closed))
+
+                        # the HasCore client reconnects and is refused
+                        await stream.expect(f'Certificate has been revoked certhash={corehash}.')
+
+                    with self.raises(TimeoutError):
+                        await cell.getCore(timeout=0.5)
+
+                    # the push and pull reconnect and are refused
+                    with self.getLoggerStream('synapse.lib.cell') as stream:
+                        await stream.expect(f'Certificate has been revoked certhash={corehash}.')
+
+                    self.notin(corehash, cortex.certlinks)
+
+                    with self.raises(s_exc.LinkBadCert):
+                        await cortex.callStorm(q)
 
 class CortexTest(s_t_utils.SynTest):
     '''
@@ -881,6 +942,15 @@ class CortexTest(s_t_utils.SynTest):
             divert (true) $x($node)
             '''
             self.len(0, await core.nodes(storm))
+
+            # readonly runtimes allow divert but still reject edits made by the generator
+            storm = 'function y() { test:str } divert (true) $y()'
+            nodes = await core.nodes(storm, opts={'readonly': True})
+            self.sorteq(['bar', 'foo'], [n.ndef[1] for n in nodes])
+
+            storm = 'function y() { [ ou:org=* ] } divert (true) $y()'
+            with self.raises(s_exc.IsReadOnly):
+                await core.nodes(storm, opts={'readonly': True})
 
     async def test_cortex_limits(self):
         async with self.getTestCore(conf={'max:nodes': 10}) as core:
@@ -2193,7 +2263,7 @@ class CortexTest(s_t_utils.SynTest):
                 return [node.ndef[1] for node in nodes]
 
             async def buidRevEq(query):
-                # TODO buid based ordering is not stable (and shouldn't be)
+                # Buid based ordering is not stable, so compare sorted values.
                 val1 = list(sorted(await nodeVals(query)))
                 val2 = list(sorted(await nodeVals(f'reverse({query})')))
                 self.len(5, val1)
@@ -2817,7 +2887,6 @@ class CortexTest(s_t_utils.SynTest):
 
             q = 'test:comp +(:hehe<2 or #meep.gorp)'
             self.len(2, await core.nodes(q))
-            # TODO Add not tests
 
             with self.raises(s_exc.NoSuchCmpr):
                 await core.nodes('test:str*near=newp')
@@ -3916,6 +3985,237 @@ class CortexTest(s_t_utils.SynTest):
             await core.nodes('[test:str=hehe :hehe=notaform]')
             with self.raises(s_exc.NoSuchForm):
                 await core.nodes('test:str=hehe +:hehe::loc=us')
+
+    async def test_cortex_counters(self):
+
+        with self.getTestDir() as dirn:
+
+            async with self.getTestCoreAndProxy(dirn=dirn) as (core, prox):
+
+                visi = await core.auth.addUser('visi')
+
+                cdef = await core.addCounter({'name': 'tickets', 'creator': visi.iden})
+                iden = cdef['iden']
+                self.eq('tickets', cdef['name'])
+                self.eq(visi.iden, cdef['creator'])
+                self.eq(0, cdef['next'])
+                self.eq(-1, cdef['nexsoffs'])
+                self.eq(cdef['created'], cdef['updated'])
+                self.eq(s_cell.PERM_ADMIN, cdef['permissions']['users'][visi.iden])
+                self.eq(s_cell.PERM_READ, cdef['permissions']['default'])
+
+                self.eq(cdef, core.getCounter(iden))
+                self.eq(cdef, core.reqCounter(iden))
+                self.eq(cdef, await prox.getCounter(iden))
+
+                rdef = await core.addCounter({'name': 'other'})
+                self.eq(core.auth.rootuser.iden, rdef['creator'])
+
+                # adding with an iden in use is refused, replaying the add is not
+                with self.raises(s_exc.DupIden):
+                    await core.addCounter({'name': 'dup', 'iden': iden})
+
+                self.eq(cdef, await core._addCounter(dict(cdef, name='dup')))
+
+                with self.raises(s_exc.SchemaViolation):
+                    await core.addCounter({'name': ''})
+
+                with self.raises(s_exc.SchemaViolation):
+                    await core.addCounter({'name': 'x' * 492})
+
+                idens = sorted([iden, rdef['iden']])
+                self.eq(idens, sorted([c['iden'] async for c in core.getCounters()]))
+                self.eq(idens, sorted([c['iden'] async for c in prox.getCounters()]))
+
+                newp = s_common.guid()
+                self.none(core.getCounter(newp))
+                self.none(await prox.getCounter(newp))
+
+                for badiden in ('newp', 10, None):
+                    with self.raises(s_exc.BadArg):
+                        core.getCounter(badiden)
+
+                with self.raises(s_exc.BadArg):
+                    await prox.getCounter('newp')
+
+                with self.raises(s_exc.NoSuchIden):
+                    core.reqCounter(newp)
+
+                with self.raises(s_exc.NoSuchIden):
+                    await core.getCounterNext(newp)
+
+                with self.raises(s_exc.NoSuchIden):
+                    await prox.getCounterValue(newp)
+
+                with self.raises(s_exc.NoSuchIden):
+                    await core.setCounterName(newp, 'newp')
+
+                with self.raises(s_exc.NoSuchIden):
+                    await core.setCounterNext(newp, 1)
+
+                with self.raises(s_exc.NoSuchIden):
+                    await core.setCounterPerm(newp, visi.iden, s_cell.PERM_EDIT)
+
+                with self.raises(s_exc.NoSuchIden):
+                    await core.delCounter(newp)
+
+                # handlers skip a counter which was removed after the push
+                self.none(await core._push('counter:set:name', newp, 'newp', s_common.now()))
+                self.none(await core._push('counter:set:next', newp, 1, s_common.now()))
+                self.none(await core._push('counter:del', newp))
+                self.none(await core._push('counter:next', newp))
+                self.none(await core._push('counter:set:perm', newp, 'users', visi.iden, s_cell.PERM_EDIT))
+
+                # values are issued in order, and the value is what next issues
+                self.eq(0, await core.getCounterValue(iden))
+                self.eq(0, await core.getCounterNext(iden))
+                self.eq(1, await prox.getCounterNext(iden))
+                self.eq(2, await core.getCounterNext(iden))
+                self.eq(3, await core.getCounterValue(iden))
+                self.eq(3, await prox.getCounterValue(iden))
+                self.eq(0, await core.getCounterValue(rdef['iden']))
+
+                # rename
+                ndef = await core.setCounterName(iden, 'renamed')
+                self.eq('renamed', ndef['name'])
+                self.ge(ndef['updated'], cdef['updated'])
+                self.eq(3, ndef['next'])
+
+                with self.raises(s_exc.SchemaViolation):
+                    await core.setCounterName(iden, '')
+
+                with self.raises(s_exc.SchemaViolation):
+                    await core.setCounterName(iden, 10)
+
+                # set the next value
+                ndef = await core.setCounterNext(iden, 10)
+                self.eq(10, ndef['next'])
+                self.eq(10, await core.getCounterNext(iden))
+                self.eq(11, await core.getCounterValue(iden))
+
+                ndef = await core.setCounterNext(iden, s_const.COUNTER_MIN)
+                self.eq(s_const.COUNTER_MIN, await core.getCounterNext(iden))
+
+                for badv in (s_const.COUNTER_MAX + 1, s_const.COUNTER_MIN - 1, 'newp', 1.5, True):
+                    with self.raises(s_exc.BadArg):
+                        await core.setCounterNext(iden, badv)
+
+                with self.raises(s_exc.BadArg):
+                    await core._push('counter:set:next', iden, s_const.COUNTER_MAX + 1, s_common.now())
+
+                # the largest value is never issued, so the next value stays in range
+                await core.setCounterNext(iden, s_const.COUNTER_MAX - 1)
+                self.eq(s_const.COUNTER_MAX - 1, await core.getCounterNext(iden))
+                self.eq(s_const.COUNTER_MAX, await core.getCounterValue(iden))
+
+                with self.raises(s_exc.BadState):
+                    await core.getCounterNext(iden)
+
+                self.none(await core._push('counter:next', iden))
+                self.eq(s_const.COUNTER_MAX, await core.getCounterValue(iden))
+
+                await core.setCounterNext(iden, 5)
+
+                # perms
+                ndef = await core.setCounterPerm(iden, visi.iden, s_cell.PERM_EDIT)
+                self.eq(s_cell.PERM_EDIT, ndef['permissions']['users'][visi.iden])
+
+                ndef = await core.setCounterPerm(iden, visi.iden, None)
+                self.notin(visi.iden, ndef['permissions']['users'])
+
+                role = await core.auth.addRole('counterole')
+                ndef = await core.setCounterPerm(iden, role.iden, s_cell.PERM_ADMIN)
+                self.eq(s_cell.PERM_ADMIN, ndef['permissions']['roles'][role.iden])
+
+                ndef = await core.setCounterPerm(iden, role.iden, None)
+                self.notin(role.iden, ndef['permissions']['roles'])
+
+                with self.raises(s_exc.NoSuchIden):
+                    await core.setCounterPerm(iden, newp, s_cell.PERM_EDIT)
+
+                for badv in (s_cell.PERM_ADMIN + 1, s_cell.PERM_DENY - 1):
+                    with self.raises(s_exc.BadArg):
+                        await core.setCounterPerm(iden, visi.iden, badv)
+
+                self.notin(visi.iden, core.reqCounter(iden)['permissions']['users'])
+
+                # a counter deleted between the check and the push raises to the caller
+                origpush = core._push
+
+                async def delThenPush(name, ciden, *args):
+                    await origpush('counter:del', ciden)
+                    return await origpush(name, ciden, *args)
+
+                for func, args in ((core.getCounterNext, ()), (core.setCounterPerm, (visi.iden, s_cell.PERM_EDIT))):
+                    racedef = await core.addCounter({'name': 'race'})
+                    with mock.patch.object(core, '_push', delThenPush):
+                        with self.raises(s_exc.NoSuchIden):
+                            await func(racedef['iden'], *args)
+
+                    self.none(core.getCounter(racedef['iden']))
+
+                # a counter which reaches its maximum between the check and the push raises BadState
+                async def maxThenPush(name, ciden, *args):
+                    await origpush('counter:set:next', ciden, s_const.COUNTER_MAX, s_common.now())
+                    return await origpush(name, ciden, *args)
+
+                racedef = await core.addCounter({'name': 'race'})
+                with mock.patch.object(core, '_push', maxThenPush):
+                    with self.raises(s_exc.BadState):
+                        await core.getCounterNext(racedef['iden'])
+
+                self.eq(s_const.COUNTER_MAX, await core.getCounterValue(racedef['iden']))
+
+                # delete
+                ddef = await core.delCounter(rdef['iden'])
+                self.eq(rdef['iden'], ddef['iden'])
+                self.none(core.getCounter(rdef['iden']))
+
+                # the CoreApi methods require an admin
+                async with core.getLocalProxy(user='visi') as vprox:
+                    with self.raises(s_exc.AuthDeny):
+                        await vprox.getCounterNext(iden)
+
+            async with self.getTestCore(dirn=dirn) as core:
+                cdef = core.reqCounter(iden)
+                self.eq('renamed', cdef['name'])
+                self.eq(5, await core.getCounterValue(iden))
+                self.eq(5, await core.getCounterNext(iden))
+                self.none(core.getCounter(rdef['iden']))
+
+            # restarting replays the last entry, which must not issue another value
+            async with self.getTestCore(dirn=dirn) as core:
+                self.eq(6, await core.getCounterValue(iden))
+                self.eq(6, await core.getCounterNext(iden))
+
+        # applying every entry twice never skips or repeats a value
+        with self.withNexusReplay(replay=True):
+            async with self.getTestCore() as core:
+                iden = (await core.addCounter({'name': 'replay'}))['iden']
+                self.eq([0, 1, 2], [await core.getCounterNext(iden) for _ in range(3)])
+                self.eq(3, await core.getCounterValue(iden))
+
+                await core.setCounterNext(iden, 7)
+                self.eq(7, await core.getCounterNext(iden))
+                self.eq(8, await core.getCounterValue(iden))
+
+        # mirrors ask the leader for values without syncing first
+        async with self.getTestCluster({'cortex': {'mirrors': 1}}) as clus:
+
+            core00 = clus.cortex
+            core01 = clus.svcs['001.cortex']
+
+            iden = (await core00.addCounter({'name': 'mirror'}))['iden']
+            await core01.sync()
+
+            self.eq(0, await core01.getCounterNext(iden))
+            self.eq(1, await core00.getCounterNext(iden))
+            self.eq(2, await core01.getCounterValue(iden))
+            self.eq(2, await core01.getCounterNext(iden))
+            self.eq(3, await core00.getCounterValue(iden))
+
+            await core01.sync()
+            self.eq(3, core01.reqCounter(iden)['next'])
 
 class CortexBasicTest(s_t_utils.SynTest):
     '''
@@ -5814,8 +6114,7 @@ class CortexBasicTest(s_t_utils.SynTest):
             self.none(nodes[0].get('deprprop'))
             self.len(0, await core1.nodes('test:deprprop', opts={'view': view2_iden}))
 
-            # TODO: we skip locked forms when attempting to norm
-            # should we raise IsDeprLocked if there are locked forms and no unlocked forms norm successfully??
+            # Locked forms are skipped when norming, so this raises BadTypeValu.
             with self.raises(s_exc.BadTypeValu):
                 q = '[test:deprform=dform :deprprop=(1, 2)]'
                 await core1.nodes(q, opts={'view': view2_iden})
@@ -6485,9 +6784,6 @@ class CortexBasicTest(s_t_utils.SynTest):
             self.len(1, nodes)
             nodes = await core.nodes('[test:int=42] if $(not $none) {[test:str=yep]} else {spin}', opts=opts)
             self.len(2, nodes)
-
-            # TODO:  implement move-along mechanism
-            # await _test('$(1 / 0)', 0)
 
             # Test non-runtsafe
             q = '[test:type10=1 :intprop=24] $val=:intprop [test:int=$(1 + $val)]'
@@ -8121,6 +8417,7 @@ class CortexBasicTest(s_t_utils.SynTest):
                         {'debug': 'yes'},
                         {'graph': 1234},
                         {'node:opts': {'repr': 'yes'}},
+                        {'node:opts': {'selector': 'yes'}},
                         {'meta': ()},
                         {'vars': ()}):
 
@@ -8179,6 +8476,45 @@ class CortexBasicTest(s_t_utils.SynTest):
             self.len(1, await core.callStorm('return($lib.cron.list())'))
             msgs = await core.stormlist('cron.list')
             self.stormIsInPrint('$lib.print(woot)', msgs)
+
+    async def test_cortex_deluser_held(self):
+
+        # a running query that resolved the user before the delete must fail
+        # closed afterwards, at least as it would when locked. The telepath
+        # link case is covered against plain Cell APIs in test_cell_deluser_held.
+        async with self.getTestCore() as core:
+
+            visi = await core.auth.addUser('visi')
+            await visi.addRule((True, ('globals',)))
+            await visi.addRule((True, ('queue',)))
+
+            await core.setStormVar('hehe', 'haha')
+            await core.callStorm('$lib.queue.gen(syn12506)')
+
+            # a running query which reads a global var for each queue item
+            q = '''
+                for ($offs, $item) in $lib.queue.byname(syn12506).gets(wait=(true)) {
+                    $lib.print($lib.globals.hehe)
+                }
+            '''
+            genr = core.storm(q, opts={'user': visi.iden})
+
+            async def nextMesg(mtype):
+                async for mesg in genr:
+                    if mesg[0] in (mtype, 'err'):
+                        return mesg
+
+            await core.callStorm('$lib.queue.byname(syn12506).put(foo)')
+            self.eq('haha', (await nextMesg('print'))[1]['mesg'])
+
+            await core.auth.delUser(visi.iden)
+
+            await core.callStorm('$lib.queue.byname(syn12506).put(bar)')
+            mesg = await nextMesg('print')
+            self.eq('err', mesg[0])
+            self.eq('AuthDeny', mesg[1][0])
+
+            await genr.aclose()
 
     async def test_cortex_behold(self):
         async with self.getTestCore() as core:
@@ -11861,12 +12197,40 @@ class CortexBasicTest(s_t_utils.SynTest):
                 core.extprops.set('noexist:form:_test:extprop',
                                   ('noexist:form', '_test:extprop', ('str', {}), {}))
 
+                # a form which fails part way through being added leaves nothing behind
+                with self.raises(s_exc.NoSuchType):
+                    await core.callStorm('$lib.model.ext.addForm(_f:news, doc:report, ({}), ({}))')
+
+                self.none(core.model.form('_f:news'))
+                self.none(core.model.type('_f:news'))
+                self.notin('_f:news', core.model.childforms['doc:report'])
+                self.none(core.extforms.get('_f:news'))
+
+                await core.callStorm('$lib.model.ext.addForm(_f:news, str, ({}), ({}))')
+                self.nn(core.model.form('_f:news'))
+
+                # types and forms which are based on, or name, ones which sort after them
+                core.exttypes.set('_aa:sub', ('_aa:sub', '_zz:lower', {}, {}))
+                core.exttypes.set('_aa:onform', ('_aa:onform', '_zz:form', {}, {}))
+                core.exttypes.set('_aa:comp', ('_aa:comp', 'comp', {'fields': (('z', '_zz:form'),)}, {}))
+                core.exttypes.set('_zz:lower', ('_zz:lower', 'str', {'lower': True}, {}))
+                core.extforms.set('_zz:form', ('_zz:form', 'guid', {}, {}))
+                core.extforms.set('_bad:report', ('_bad:report', 'doc:report', {}, {}))
+
             with self.getLoggerStream('synapse.cortex') as stream:
                 async with self.getTestCore(dirn=dirn) as core:
                     # Boot must succeed and the valid model must be intact.
                     self.nn(core.model.forms.get('inet:asn'))
 
+                    for name in ('_aa:sub', '_aa:onform', '_aa:comp', '_zz:lower', '_zz:form'):
+                        self.nn(core.model.type(name))
+
+                    self.nn(core.model.form('_zz:form'))
+                    self.none(core.model.type('_bad:report'))
+                    self.notin('_bad:report', core.model.childforms['doc:report'])
+
                 await stream.expect('ext prop (noexist:form:_test:extprop) error')
+                await stream.expect("Extended form (_bad:report) error: NoSuchType: name='_bad:report:type:taxonomy'")
 
         with self.getTestDir() as dirn:
             async with self.getTestCore(dirn=dirn) as core:

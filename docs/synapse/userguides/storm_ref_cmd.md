@@ -1328,6 +1328,7 @@ Storm includes `macro.*` commands that allow you to work with macros (see [Macro
 - [macro.get](storm_ref_cmd.md#storm-macro-get)
 - [macro.exec](storm_ref_cmd.md#storm-macro-exec)
 - [macro.del](storm_ref_cmd.md#storm-macro-del)
+- [macro.grant](storm_ref_cmd.md#storm-macro-grant)
 
 Help for individual `macro.*` commands can be displayed using:
 
@@ -1396,6 +1397,19 @@ The `macro.del` command deletes the specified macro from a Cortex.
 
 ```mdstorm
 macro.del --help
+```
+
+<a id="storm-macro-grant"></a>
+
+
+### macro.grant
+
+The `macro.grant` command sets or revokes the permissions granted to a user or role on the specified macro. The permission level is one of `deny`, `read`, `edit`, or `admin`. Admin permission on the macro is required.
+
+**Syntax:**
+
+```mdstorm
+macro.grant --help
 ```
 
 <a id="storm-max"></a>

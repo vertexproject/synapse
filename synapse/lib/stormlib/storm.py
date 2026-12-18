@@ -107,6 +107,7 @@ class StormExecCmd(s_storm.Cmd):
         storm.exec $pivot
     '''
     name = 'storm.exec'
+
     def getArgParser(self):
         pars = s_storm.Cmd.getArgParser(self)
         pars.add_argument('query', help='The Storm to execute.')

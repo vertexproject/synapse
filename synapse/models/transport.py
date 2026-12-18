@@ -2,9 +2,6 @@ modeldefs = (
     {
         'types': (
 
-
-            # TODO is transport:journey a thing?
-
             ('transport:cargo', ('guid', {}), {
                 'props': (
 
@@ -163,7 +160,6 @@ modeldefs = (
                     ('id', ('base:id', {}), {
                         'doc': 'The license ID.'}),
 
-                    # TODO type ( drivers license, commercial trucking, etc? )
                     ('contact', ('entity:actor', {}), {
                         'doc': 'The contact info of the licensee.'}),
 
@@ -350,7 +346,6 @@ modeldefs = (
 
                     ('operator', ('entity:actor', {}), {
                         'doc': 'The contact information of the operator.'}),
-                    # TODO tonnage / gross tonnage?
                 ),
                 'doc': 'An individual sea vessel.'}),
 

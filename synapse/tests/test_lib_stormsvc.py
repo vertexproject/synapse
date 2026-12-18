@@ -9,6 +9,7 @@ import synapse.tests.utils as s_test
 import synapse.lib.cell as s_cell
 import synapse.lib.share as s_share
 import synapse.lib.stormsvc as s_stormsvc
+import synapse.lib.stormtypes as s_stormtypes
 
 import synapse.tools.service.backup as s_tools_backup
 
@@ -186,6 +187,15 @@ class RealService(s_test.StubStormSvc):
         yield '1.2.3.4'
         yield '5.5.5.5'
         yield '123.123.123.123'
+
+    @s_stormtypes.stormfunc(readonly=True)
+    async def roasn(self):
+        return 30
+
+    @s_stormtypes.stormfunc(readonly=True)
+    async def roipv4s(self):
+        yield '6.6.6.6'
+        yield '7.7.7.7'
 
 class NodeCreateService(s_test.StubStormSvc):
     celltype = 'ncreate'
@@ -697,10 +707,32 @@ class StormSvcTest(s_test.SynTest):
                     msgs = await core.stormlist('$svc=$lib.service.get(real)', {'user': user.iden})
                     self.stormIsInErr('must have permission service.get', msgs)
 
+                    msgs = await core.stormlist('$svc=$lib.service.get(real)', {'user': user.iden, 'readonly': True})
+                    self.stormIsInErr('must have permission service.get', msgs)
+
                     await user.addRule((True, ('service', 'get')))
                     msgs = await core.stormlist('$svc=$lib.service.get(real) $lib.print($svc)', {'user': user.iden})
                     self.stormIsInPrint('telepath:proxy', msgs)
                     self.len(0, [m for m in msgs if m[0] == 'warn'])
+
+                    msgs = await core.stormlist('$svc=$lib.service.get(real) $lib.print($svc)', {'user': user.iden, 'readonly': True})
+                    self.stormIsInPrint('telepath:proxy', msgs)
+                    self.len(0, [m for m in msgs if m[0] in ('warn', 'err')])
+
+                    # service methods marked readonly safe may be called from a readonly runtime
+                    rdonly = {'user': user.iden, 'readonly': True}
+                    self.eq(30, await core.callStorm('return($lib.service.get(real).roasn())', opts=rdonly))
+
+                    q = '$ips = () for $ip in $lib.service.get(real).roipv4s() { $ips.append($ip) } return($ips)'
+                    self.eq(['6.6.6.6', '7.7.7.7'], await core.callStorm(q, opts=rdonly))
+
+                    with self.raises(s_exc.IsReadOnly) as cm:
+                        await core.callStorm('return($lib.service.get(real).asn())', opts=rdonly)
+                    self.eq('asn() is not marked readonly safe.', cm.exception.get('mesg'))
+
+                    with self.raises(s_exc.IsReadOnly) as cm:
+                        await core.callStorm('for $ip in $lib.service.get(real).ipv4s() { }', opts=rdonly)
+                    self.eq('ipv4s() is not marked readonly safe.', cm.exception.get('mesg'))
 
                     q = '$hasfoo=$lib.service.has($svc) if $hasfoo {$lib.print(yes)} else {$lib.print(no)}'
                     msgs = await core.stormlist(q, {'vars': {'svc': 'foo'}})

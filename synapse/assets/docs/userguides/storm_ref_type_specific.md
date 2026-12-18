@@ -82,8 +82,8 @@ ou:org=7918de6a997e984dbf966f8002df95ad
         :names.size = 1
         :websites = ['https://vertex.link/']
         :websites.size = 1
-        .created = 2026-11-30T15:10:21.266736Z
-        .updated = 2026-11-30T15:10:21.913339Z
+        .created = 2026-12-14T19:30:31.361361Z
+        .updated = 2026-12-14T19:30:31.376017Z
 ```
 
 Set the `:names` property of an organization (`ou:org`) node to contain multiple variations of the organization name:
@@ -96,8 +96,8 @@ ou:org=7918de6a997e984dbf966f8002df95ad
         :names.size = 2
         :websites = ['https://vertex.link/']
         :websites.size = 1
-        .created = 2026-11-30T15:10:21.266736Z
-        .updated = 2026-11-30T15:10:21.92247Z
+        .created = 2026-12-14T19:30:31.361361Z
+        .updated = 2026-12-14T19:30:31.378674Z
 ```
 
 > [!WARNING]
@@ -111,8 +111,8 @@ ou:org=96df93d36ef3399ca05a49a3e8a3e3ad
         :name = Monty Python
         :names = ["Monty Python's Flying Circus", 'The Spanish Inquisition']
         :names.size = 2
-        .created = 2026-11-30T15:10:21.932932Z
-        .updated = 2026-11-30T15:10:21.939084Z
+        .created = 2026-12-14T19:30:31.382518Z
+        .updated = 2026-12-14T19:30:31.385631Z
 ```
 
 Remove a name from the array of names associated with an organization:
@@ -123,8 +123,8 @@ ou:org=96df93d36ef3399ca05a49a3e8a3e3ad
         :name = Monty Python
         :names = ["Monty Python's Flying Circus"]
         :names.size = 1
-        .created = 2026-11-30T15:10:21.932932Z
-        .updated = 2026-11-30T15:10:21.945193Z
+        .created = 2026-12-14T19:30:31.382518Z
+        .updated = 2026-12-14T19:30:31.387965Z
 ```
 
 Add multiple values to the array of names associated with an organization:
@@ -135,8 +135,8 @@ ou:org=96df93d36ef3399ca05a49a3e8a3e3ad
         :name = Monty Python
         :names = ["Monty Python's Flying Circus", 'Spamalot', 'The Spanish Inquisition']
         :names.size = 3
-        .created = 2026-11-30T15:10:21.932932Z
-        .updated = 2026-11-30T15:10:21.952708Z
+        .created = 2026-12-14T19:30:31.382518Z
+        .updated = 2026-12-14T19:30:31.390904Z
 ```
 
 Remove multiple values from the array of names associated with an organization:
@@ -147,8 +147,8 @@ ou:org=96df93d36ef3399ca05a49a3e8a3e3ad
         :name = Monty Python
         :names = ["Monty Python's Flying Circus"]
         :names.size = 1
-        .created = 2026-11-30T15:10:21.932932Z
-        .updated = 2026-11-30T15:10:21.959304Z
+        .created = 2026-12-14T19:30:31.382518Z
+        .updated = 2026-12-14T19:30:31.393546Z
 ```
 
 > [!TIP]
@@ -163,8 +163,8 @@ entity:contact=eb141bade0f7833c7998d9871f7dd871
         :emails.size = 1
         :name = ron the cat
         :type = vertex.employee
-        .created = 2026-11-30T15:10:21.974865Z
-        .updated = 2026-11-30T15:10:21.976782Z
+        .created = 2026-12-14T19:30:31.399306Z
+        .updated = 2026-12-14T19:30:31.400084Z
 ```
 
 **Usage Notes:**
@@ -187,8 +187,8 @@ it:software=a4104c5dfe79350292c6f7603f5f9dae
         :names = ['Backdoor.APT.CookieCutter', 'Pirpi', 'SHOTPUT']
         :names.size = 3
         :reporter:name = MITRE
-        .created = 2026-11-30T15:10:21.989982Z
-        .updated = 2026-11-30T15:10:21.991955Z
+        .created = 2026-12-14T19:30:31.406869Z
+        .updated = 2026-12-14T19:30:31.407644Z
 ```
 
 In the example above, the case-sensitivity and order of the array elements do not matter, because Synapse normalizes and sorts the `it:softwarename` values before locating the corresponding node. However, if one of the elements does not match exactly (as in the following example), Synapse is unable to lift the node:
@@ -214,8 +214,8 @@ ou:org=7918de6a997e984dbf966f8002df95ad
         :names.size = 2
         :websites = ['https://vertex.link/']
         :websites.size = 1
-        .created = 2026-11-30T15:10:21.266736Z
-        .updated = 2026-11-30T15:10:21.92247Z
+        .created = 2026-12-14T19:30:31.361361Z
+        .updated = 2026-12-14T19:30:31.378674Z
 ```
 
 Lift the `ou:org` node(s) whose `:names` property contains a name that includes the string `vertex`:
@@ -228,16 +228,16 @@ ou:org=7918de6a997e984dbf966f8002df95ad
         :names.size = 2
         :websites = ['https://vertex.link/']
         :websites.size = 1
-        .created = 2026-11-30T15:10:21.266736Z
-        .updated = 2026-11-30T15:10:21.92247Z
+        .created = 2026-12-14T19:30:31.361361Z
+        .updated = 2026-12-14T19:30:31.378674Z
 ou:org=7918de6a997e984dbf966f8002df95ad
         :name = vertex
         :names = ['The Vertex Project', 'The Vertex Project, LLC']
         :names.size = 2
         :websites = ['https://vertex.link/']
         :websites.size = 1
-        .created = 2026-11-30T15:10:21.266736Z
-        .updated = 2026-11-30T15:10:21.92247Z
+        .created = 2026-12-14T19:30:31.361361Z
+        .updated = 2026-12-14T19:30:31.378674Z
 ```
 
 > [!TIP]
@@ -252,8 +252,8 @@ crypto:x509:cert=1239ca963e0bf5801029ee309279af85
         :identities:fqdns.size = 2
         :issuer = CN=Microsoft Certificate Authority
         :sha256 = 6b60c1c833979494caff32bf02391793ac85f533516367f12a1cea857bbacba7
-        .created = 2026-11-30T15:10:22.026944Z
-        .updated = 2026-11-30T15:10:22.029079Z
+        .created = 2026-12-14T19:30:31.422684Z
+        .updated = 2026-12-14T19:30:31.423421Z
 ```
 
 Filter a set of articles (`doc:report` nodes) by Proofpoint to include only those with a topic that starts with "cyber":
@@ -265,15 +265,15 @@ doc:report=35f46fad2d9c564cd9f6164b15a65ae3
         :title = more things happened today
         :topics = ['cybersecurity', 'zero trust']
         :topics.size = 2
-        .created = 2026-11-30T15:10:22.059586Z
-        .updated = 2026-11-30T15:10:22.071575Z
+        .created = 2026-12-14T19:30:31.431539Z
+        .updated = 2026-12-14T19:30:31.432027Z
 doc:report=8856a1e346dbac855fc30a8e1478bf8a
         :publisher:name = proofpoint
         :title = report about stuff
         :topics = ['cybercrime', 'ransomware']
         :topics.size = 2
-        .created = 2026-11-30T15:10:22.074168Z
-        .updated = 2026-11-30T15:10:22.075328Z
+        .created = 2026-12-14T19:30:31.432621Z
+        .updated = 2026-12-14T19:30:31.432882Z
 ```
 
 See [Lift by (Arrays) (*[ ])](storm_ref_lift.md#lift-by-arrays) and [Filter by (Arrays) (*[ ])](storm_ref_filter.md#filter-by-arrays) for additional details.
@@ -294,16 +294,16 @@ inet:fqdn=microsoft.com
         :issuffix = false
         :iszone = true
         :zone = microsoft.com
-        .created = 2026-11-30T15:10:22.029079Z
-        .updated = 2026-11-30T15:10:22.03095Z
+        .created = 2026-12-14T19:30:31.423421Z
+        .updated = 2026-12-14T19:30:31.423938Z
 inet:fqdn=office365.com
         :domain = com
         :host = office365
         :issuffix = false
         :iszone = true
         :zone = office365.com
-        .created = 2026-11-30T15:10:22.029079Z
-        .updated = 2026-11-30T15:10:22.034003Z
+        .created = 2026-12-14T19:30:31.423421Z
+        .updated = 2026-12-14T19:30:31.424848Z
 ```
 
 Pivot from a set of `entity:name` nodes to any nodes that reference those names (e.g., `ou:org` nodes where the `entity:name` is present in the `:name` property or `:names` array):
@@ -314,14 +314,14 @@ ou:org=e365491864a971d208683af6d0c5258a
         :name = valisministeerium
         :names = ['ministry of foreign affairs of estonia']
         :names.size = 1
-        .created = 2026-11-30T15:10:22.120064Z
-        .updated = 2026-11-30T15:10:22.12128Z
+        .created = 2026-12-14T19:30:31.442934Z
+        .updated = 2026-12-14T19:30:31.443293Z
 ou:org=d9a396b7dbd4be115c04961f650a239c
         :name = ministry of public security
         :names = ['mps']
         :names.size = 1
-        .created = 2026-11-30T15:10:22.11638Z
-        .updated = 2026-11-30T15:10:22.11787Z
+        .created = 2026-12-14T19:30:31.441326Z
+        .updated = 2026-12-14T19:30:31.441947Z
 ```
 
 <a id="type-duration"></a>
@@ -410,8 +410,8 @@ it:sec:c2:config=d55ce84c26e688c9739c96398f289788
         :connect:delay = 00:17:00
         :family = redtree
         :file = f46d3ee70e8824a45370cbeed445289f
-        .created = 2026-11-30T15:10:22.156879Z
-        .updated = 2026-11-30T15:10:22.165245Z
+        .created = 2026-12-14T19:30:31.456069Z
+        .updated = 2026-12-14T19:30:31.459043Z
 ```
 
 Set the duration of a compromise (`risk:compromise` node) to six days, six hours, 46 minutes, and 23 seconds:
@@ -426,8 +426,8 @@ risk:compromise=7e85e3476e8c18bdbf6aec4289361a68
         :period.duration = 6D 06:46:23
         :period.precision = microsecond
         :reporter:name = vertex
-        .created = 2026-11-30T15:10:22.175677Z
-        .updated = 2026-11-30T15:10:22.211303Z
+        .created = 2026-12-14T19:30:31.462188Z
+        .updated = 2026-12-14T19:30:31.46599Z
 ```
 
 Or:
@@ -442,8 +442,8 @@ risk:compromise=7e85e3476e8c18bdbf6aec4289361a68
         :period.duration = 6D 06:46:23
         :period.precision = microsecond
         :reporter:name = vertex
-        .created = 2026-11-30T15:10:22.175677Z
-        .updated = 2026-11-30T15:10:22.211303Z
+        .created = 2026-12-14T19:30:31.462188Z
+        .updated = 2026-12-14T19:30:31.46599Z
 ```
 
 **Usage Notes:**
@@ -494,8 +494,8 @@ For example:
 storm> [ file:bytes=( { "sha256": "9386e8594f33d2563e21f9f10932932c144fdbbfcfc731258c36d698d3a2b2a2" } ) ]
 file:bytes=264567425038c066219f09f726df5145
         :sha256 = 9386e8594f33d2563e21f9f10932932c144fdbbfcfc731258c36d698d3a2b2a2
-        .created = 2026-11-30T15:10:22.227348Z
-        .updated = 2026-11-30T15:10:22.227348Z
+        .created = 2026-12-14T19:30:31.472428Z
+        .updated = 2026-12-14T19:30:31.472428Z
 ```
 
 or
@@ -505,8 +505,8 @@ storm> $sha256=9386e8594f33d2563e21f9f10932932c144fdbbfcfc731258c36d698d3a2b2a2
 [ file:bytes=( { "sha256": $sha256 } ) ]
 file:bytes=264567425038c066219f09f726df5145
         :sha256 = 9386e8594f33d2563e21f9f10932932c144fdbbfcfc731258c36d698d3a2b2a2
-        .created = 2026-11-30T15:10:22.227348Z
-        .updated = 2026-11-30T15:10:22.227348Z
+        .created = 2026-12-14T19:30:31.472428Z
+        .updated = 2026-12-14T19:30:31.472428Z
 ```
 
 A `file:bytes` node **represents** a file object. You can create a `file:bytes` node even if you do not have the actual file. A `file:bytes` node may also be created programmatically (such as via a Synapse [Power-Up](../glossary.md#gloss-power-up)).
@@ -554,8 +554,8 @@ ou:org=7918de6a997e984dbf966f8002df95ad
         :names.size = 2
         :websites = ['https://vertex.link/']
         :websites.size = 1
-        .created = 2026-11-30T15:10:21.266736Z
-        .updated = 2026-11-30T15:10:21.92247Z
+        .created = 2026-12-14T19:30:31.361361Z
+        .updated = 2026-12-14T19:30:31.378674Z
 ```
 
 Alternatively, the guid value can be copied and pasted.
@@ -579,8 +579,8 @@ storm> [ inet:email=training@vertex.link ]
 inet:email=training@vertex.link
         :fqdn = vertex.link
         :username = training
-        .created = 2026-11-30T15:10:22.243115Z
-        .updated = 2026-11-30T15:10:22.243115Z
+        .created = 2026-12-14T19:30:31.479162Z
+        .updated = 2026-12-14T19:30:31.479162Z
 ```
 
 Guid forms are notable in that their primary property - a 128-bit value represented in hex - has no obvious relationship to whatever the form represents. For example, the primary property of an organization node (e.g., `ou:org=0efcf9b86fa373fab26112f2b29b94ca`) does not tell you anything about the organization itself, such as its name, location, or URL. This means that guids are useful for guaranteeing that nodes are **unique** (you cannot create two different `ou:org` nodes in Synapse with the same guid), but less useful for **deconfliction**.
@@ -589,18 +589,18 @@ Most importantly, it is still possible for users or processes to inadvertently c
 
 ```stormdoc
 storm> ou:org:name='the vertex project'
-ou:org=f1523f3d85cd23452b9296ceeacd465e
+ou:org=7de05d6a8f31d474ee60c8b65de49145
         :name = the vertex project
         :websites = ['https://vertex.link/']
         :websites.size = 1
-        .created = 2026-11-30T15:10:22.283667Z
-        .updated = 2026-11-30T15:10:22.286062Z
-ou:org=c03c6e3afccb98abf1bf34aea3720823
+        .created = 2026-12-14T19:30:31.48929Z
+        .updated = 2026-12-14T19:30:31.490158Z
+ou:org=55875271c6e5f69686c2f4fa48c7bcef
         :name = the vertex project
         :websites = ['https://vertex.link/']
         :websites.size = 1
-        .created = 2026-11-30T15:10:22.288077Z
-        .updated = 2026-11-30T15:10:22.289157Z
+        .created = 2026-12-14T19:30:31.49068Z
+        .updated = 2026-12-14T19:30:31.491412Z
 ```
 
 The nodes above have different guid values - they are unique and have been deconflicted based on their primary property. But looking at the secondary properties, it is clear (to a human) that both `ou:org` nodes are meant to represent The Vertex Project - this is a problem, because we do not want two different nodes for one organization.
@@ -639,8 +639,8 @@ storm> [ ou:org=( { "name": "the vertex project", "email": "info@vertex.link" } 
 ou:org=4d6e7a274a2cb69edf7d01922b85fdc7
         :email = info@vertex.link
         :name = the vertex project
-        .created = 2026-11-30T15:10:22.319976Z
-        .updated = 2026-11-30T15:10:22.319976Z
+        .created = 2026-12-14T19:30:31.506105Z
+        .updated = 2026-12-14T19:30:31.506105Z
 ```
 
 In the query above:
@@ -669,8 +669,8 @@ storm> [ ou:org=( { "name": "the vertex project", "email": "info@vertex.link" } 
 ou:org=4d6e7a274a2cb69edf7d01922b85fdc7
         :email = info@vertex.link
         :name = the vertex project
-        .created = 2026-11-30T15:10:22.333206Z
-        .updated = 2026-11-30T15:10:22.333206Z
+        .created = 2026-12-14T19:30:31.510392Z
+        .updated = 2026-12-14T19:30:31.510392Z
 ```
 
 ```stormdoc
@@ -678,8 +678,8 @@ storm> $name='the vertex project' $email=info@vertex.link [ ou:org=( { "name": $
 ou:org=4d6e7a274a2cb69edf7d01922b85fdc7
         :email = info@vertex.link
         :name = the vertex project
-        .created = 2026-11-30T15:10:22.333206Z
-        .updated = 2026-11-30T15:10:22.333206Z
+        .created = 2026-12-14T19:30:31.510392Z
+        .updated = 2026-12-14T19:30:31.510392Z
 ```
 
 - When creating a new node using dictionary syntax, Synapse uses an algorithm (the guid generator or "guid grinder") to generate a predictable guid using the dictionary content as input. The dictionary is converted to a sorted (alphabetical) list of `(<key>, <normalized value>)` tuples that are fed to the algorithm (the same algorithm is implemented by the `$lib.guid()` library (see [`$lib.guid()`](../stormtypes_libs.md#stormlibs-lib-guid)).
@@ -709,8 +709,8 @@ ou:org=4d6e7a274a2cb69edf7d01922b85fdc7
         :dns:mx.size = 2
         :email = info@vertex.link
         :name = the vertex project
-        .created = 2026-11-30T15:10:22.333206Z
-        .updated = 2026-11-30T15:10:22.346301Z
+        .created = 2026-12-14T19:30:31.510392Z
+        .updated = 2026-12-14T19:30:31.517104Z
 ```
 
 The following dictionary syntax identifies and lifts the existing node (note the guid value), because **both** MX FQDNs in the JSON dictionary are present on the existing node:
@@ -722,8 +722,8 @@ ou:org=4d6e7a274a2cb69edf7d01922b85fdc7
         :dns:mx.size = 2
         :email = info@vertex.link
         :name = the vertex project
-        .created = 2026-11-30T15:10:22.333206Z
-        .updated = 2026-11-30T15:10:22.346301Z
+        .created = 2026-12-14T19:30:31.510392Z
+        .updated = 2026-12-14T19:30:31.517104Z
 ```
 
 In contrast, the following dictionary syntax only contains one of the `:dns:mx` values, so fails to deconflict and creates a new node with a different guid:
@@ -734,8 +734,8 @@ ou:org=8621515203b49ce5a95800989f9a783b
         :dns:mx = ['vertex.link']
         :dns:mx.size = 1
         :name = vertex
-        .created = 2026-11-30T15:10:22.366314Z
-        .updated = 2026-11-30T15:10:22.366314Z
+        .created = 2026-12-14T19:30:31.525131Z
+        .updated = 2026-12-14T19:30:31.525131Z
 ```
 
 <a id="guid-dictionary-special-keys"></a>
@@ -754,8 +754,8 @@ meta:note=ff21a3dc1182a8bd1ad0bc79800513a4
         :creator = 4d2217d714db5e75719c988bf1798895
         :creator:name = alice liddell
         :text = example note
-        .created = 2026-11-30T15:10:22.371731Z
-        .updated = 2026-11-30T15:10:22.380326Z
+        .created = 2026-12-14T19:30:31.5278Z
+        .updated = 2026-12-14T19:30:31.53251Z
 ```
 
 The named form must be allowed by the target. If it is not (or it is not a guid form), normalization raises an error, which the `?=` operator and `$try` (see below) suppress. When `$as` is provided where the form is already fixed by context, it must match that form.
@@ -772,8 +772,8 @@ ou:org=53dc5b6083904309a43641eb7b74e444
         :desc = a great org
         :name = vertex project
         :phone = +1 (555) 123-4567
-        .created = 2026-11-30T15:10:22.391631Z
-        .updated = 2026-11-30T15:10:22.391631Z
+        .created = 2026-12-14T19:30:31.539089Z
+        .updated = 2026-12-14T19:30:31.539089Z
 ```
 
 **Virtual property keys**
@@ -806,8 +806,8 @@ biz:listing=d9efd209ec0c275beaae1ae42aa2ac26
         :name = widget
         :price = 10USD
         :price.currency = USD
-        .created = 2026-11-30T15:10:22.403703Z
-        .updated = 2026-11-30T15:10:22.403703Z
+        .created = 2026-12-14T19:30:31.546425Z
+        .updated = 2026-12-14T19:30:31.546425Z
 ```
 
 *Example -- econ:price virtual key in \`\`\$props\`\`*:
@@ -818,8 +818,8 @@ biz:listing=e3fd0b6a1d41ad7196f2855d54b65290
         :name = widget2
         :price = 5USD
         :price.currency = USD
-        .created = 2026-11-30T15:10:22.417432Z
-        .updated = 2026-11-30T15:10:22.417432Z
+        .created = 2026-12-14T19:30:31.555477Z
+        .updated = 2026-12-14T19:30:31.555477Z
 ```
 
 **\$try**
@@ -831,8 +831,8 @@ storm> [ ou:org=( { "name": "vertex project", "$try": true, "$props": { "phone":
 ou:org=53dc5b6083904309a43641eb7b74e444
         :desc = fine value
         :name = vertex project
-        .created = 2026-11-30T15:10:22.432699Z
-        .updated = 2026-11-30T15:10:22.432699Z
+        .created = 2026-12-14T19:30:31.564782Z
+        .updated = 2026-12-14T19:30:31.564782Z
 ```
 
 **\$salt**
@@ -845,8 +845,8 @@ The `$salt` value itself is not stored on the node.
 storm> [ ou:org=( { "name": "salty org", "$salt": "source-a" } ) ]
 ou:org=31dcb02de25cf801c504649249da2b51
         :name = salty org
-        .created = 2026-11-30T15:10:22.444246Z
-        .updated = 2026-11-30T15:10:22.444246Z
+        .created = 2026-12-14T19:30:31.573832Z
+        .updated = 2026-12-14T19:30:31.573832Z
 ```
 
 **\$unsets**
@@ -861,17 +861,60 @@ Each name in `$unsets` must be a valid property on the form. Specifying a proper
 storm> [ ou:org=( { "name": "example org" } ) ]
 ou:org=5b35796aed18ace44190dbabb6067ffc
         :name = example org
-        .created = 2026-11-30T15:10:22.450535Z
-        .updated = 2026-11-30T15:10:22.450535Z
+        .created = 2026-12-14T19:30:31.577625Z
+        .updated = 2026-12-14T19:30:31.577625Z
 ```
 
 ```stormdoc
 storm> [ ou:org=( { "name": "example org", "$unsets": ["desc"] } ) ]
 ou:org=5b35796aed18ace44190dbabb6067ffc
         :name = example org
-        .created = 2026-11-30T15:10:22.450535Z
-        .updated = 2026-11-30T15:10:22.450535Z
+        .created = 2026-12-14T19:30:31.577625Z
+        .updated = 2026-12-14T19:30:31.577625Z
 ```
+
+<a id="guid-deconflict-option"></a>
+
+### Form Deconfliction Strategies
+
+A guid form may declare how its nodes deconflict using the `deconflict` type option. The option is a list of strategies in precedence order. Each strategy is a dictionary with a `name` to display it by, such as `by name`, a `props` list of property names to deconflict on, and an optional `unsets` list of property names which must not be set, the same as the [`$unsets`](storm_ref_type_specific.md#guid-dictionary-special-keys) key. Every property a strategy names must be a property of the form.
+
+Deconflict strategies are model declarations for clients, such as Optic, which construct guid dictionaries for a form. They do not change how a guid dictionary deconflicts: adding a node with a guid dictionary matches only the keys it is given.
+
+```python
+('guid', {'deconflict': (
+    {'name': 'by reporter and id', 'props': ('reporter:name', 'id')},
+    {'name': 'by reporter and name', 'props': ('reporter:name', 'name')},
+)})
+```
+
+A strategy applies to a node only when the node has every property in `props` set and none of the properties in `unsets`. Its matching dictionary includes `unsets` as the `$unsets` key, so it also only matches existing nodes which lack those properties.
+
+Use `unsets` to make strategies mutually exclusive: a strategy's matching dictionary does not match nodes which have a property in its `unsets` set, even when they share every property in its `props`. For example, `it:software` keys on `:version` when it is set, and lists it in `unsets` when it is not, so a software family without a version does not match a versioned node of the same name:
+
+```python
+('guid', {'deconflict': (
+    {'name': 'by reporter, id, and version', 'props': ('reporter:name', 'id', 'version')},
+    {'name': 'by reporter, name, and version', 'props': ('reporter:name', 'name', 'version')},
+    {'name': 'by reporter and id', 'props': ('reporter:name', 'id'), 'unsets': ('version',)},
+    {'name': 'by reporter and name', 'props': ('reporter:name', 'name'), 'unsets': ('version',)},
+)})
+```
+
+An interface may also declare `deconflict`. A guid form which does not set the type option uses the strategies of the first interface which declares them, checking each interface's own interfaces before the next one, and a value set on the form itself overrides any interface. Set the option to an empty list to opt a form out of the strategies of its interfaces. Deconflict strategies are not supported on interfaces which a form adds with a prefix. A form's effective strategies are included as `deconflict` in its entry in the model dictionary returned by `getModelDict()`.
+
+The data model declares the following strategies:
+
+- Forms which implement the `meta:reported` interface, other than `it:software` and `it:hardware`, deconflict `by reporter and id` on `:reporter:name` and `:id`, then `by reporter and name` on `:reporter:name` and `:name`.
+- `it:software` and `it:hardware` deconflict `by reporter, id, and version` on `:reporter:name`, `:id`, and `:version`, then `by reporter, name, and version` on `:reporter:name`, `:name`, and `:version`, then `by reporter and id` and `by reporter and name` as above, with `:version` in `unsets`.
+- `doc:report` deconflicts `by publisher and id` on `:publisher:name` and `:id`, then `by publisher and url` on `:publisher:name` and `:url`.
+- `entity:contact` deconflicts `by type and id` on `:type` and `:id`, then `by type and name` on `:type` and `:name`, then `by type and email` on `:type` and `:email`.
+- `entity:motive` deconflicts `by actor and goal` on `:actor` and `:goal`.
+- `geo:place` deconflicts `by name and id` on `:name` and `:id`, then `by name` on `:name`.
+- `ou:org` deconflicts `by name` on `:name`.
+- `pol:country` deconflicts `by code` on `:code`, then `by name` on `:name`.
+- `risk:alert` deconflicts `by created, id, and platform` on `:created`, `:id`, and `:platform`, then `by created and id` on `:created` and `:id`.
+- `risk:vulnerable` deconflicts `by node and to` on `:node` and `:to`.
 
 <a id="guid-predictable"></a>
 
@@ -884,8 +927,8 @@ To create a predictable guid, provide a list of ordered inputs (enclosed in pare
 ```stormdoc
 storm> [ ou:org=('the vertex project', 'https://vertex.link/') ]
 ou:org=d7f0d5bd78b358a74147995fc9b2e1b2
-        .created = 2026-11-30T15:10:22.470263Z
-        .updated = 2026-11-30T15:10:22.470263Z
+        .created = 2026-12-14T19:30:31.588156Z
+        .updated = 2026-12-14T19:30:31.588156Z
 ```
 
 Note that this is a "blank" node with no secondary properties set. Unlike dictionary syntax where the JSON dictionary lists properties and values as `key:value` pairs, the syntax for predictable guids simply provides a list of strings to the algorithm. You can set the properties once the node has been created, or set them as part of your original query:
@@ -896,8 +939,8 @@ ou:org=d7f0d5bd78b358a74147995fc9b2e1b2
         :name = the vertex project
         :websites = ['https://vertex.link/']
         :websites.size = 1
-        .created = 2026-11-30T15:10:22.470263Z
-        .updated = 2026-11-30T15:10:22.476943Z
+        .created = 2026-12-14T19:30:31.588156Z
+        .updated = 2026-12-14T19:30:31.591942Z
 ```
 
 Secondary property deconfliction (provided by dictionary syntax and described above) is the preferred deconfliction method to avoid duplicate nodes. However, predictable guids may be useful when:
@@ -915,36 +958,36 @@ Secondary property deconfliction (provided by dictionary syntax and described ab
 ```stormdoc
 storm> [ ou:org=('the vertex project', https://vertex.link/) ]
 ou:org=d7f0d5bd78b358a74147995fc9b2e1b2
-        .created = 2026-11-30T15:10:22.490966Z
-        .updated = 2026-11-30T15:10:22.490966Z
+        .created = 2026-12-14T19:30:31.597729Z
+        .updated = 2026-12-14T19:30:31.597729Z
 ```
 
 ```stormdoc
 storm> $name='the vertex project' $url=https://vertex.link/ [ ou:org=($name, $url) ]
 ou:org=d7f0d5bd78b358a74147995fc9b2e1b2
-        .created = 2026-11-30T15:10:22.490966Z
-        .updated = 2026-11-30T15:10:22.490966Z
+        .created = 2026-12-14T19:30:31.597729Z
+        .updated = 2026-12-14T19:30:31.597729Z
 ```
 
 ```stormdoc
 storm> $guid=$lib.guid('the vertex project', https://vertex.link/) [ ou:org=$guid ]
 ou:org=d7f0d5bd78b358a74147995fc9b2e1b2
-        .created = 2026-11-30T15:10:22.490966Z
-        .updated = 2026-11-30T15:10:22.490966Z
+        .created = 2026-12-14T19:30:31.597729Z
+        .updated = 2026-12-14T19:30:31.597729Z
 ```
 
 ```stormdoc
 storm> $name='the vertex project' $url=https://vertex.link/ $guid=$lib.guid($name, $url) [ ou:org=$guid ]
 ou:org=d7f0d5bd78b358a74147995fc9b2e1b2
-        .created = 2026-11-30T15:10:22.490966Z
-        .updated = 2026-11-30T15:10:22.490966Z
+        .created = 2026-12-14T19:30:31.597729Z
+        .updated = 2026-12-14T19:30:31.597729Z
 ```
 
 ```stormdoc
 storm> $name='the vertex project' $url=https://vertex.link/ [ ou:org=$lib.guid($name, $url) ]
 ou:org=d7f0d5bd78b358a74147995fc9b2e1b2
-        .created = 2026-11-30T15:10:22.490966Z
-        .updated = 2026-11-30T15:10:22.490966Z
+        .created = 2026-12-14T19:30:31.597729Z
+        .updated = 2026-12-14T19:30:31.597729Z
 ```
 
 - The input to the algorithm is interpreted as a structured list of **string values** (i.e., `(str_0, str_1, str_2...str_n)`). To consistently generate the same guid, each string must be **identical** (note that strings are case sensitive) and in the **same order** each time.
@@ -958,19 +1001,19 @@ You can specify the asterisk ( `*` ) as the primary property value when creating
 
 ```stormdoc
 storm> [ ou:org=* ]
-ou:org=38d74e2ac0bb1aada64fd128fd012c0b
-        .created = 2026-11-30T15:10:22.517433Z
-        .updated = 2026-11-30T15:10:22.517433Z
+ou:org=633781d9eb8fc2565edf0d1c0ccbe2c0
+        .created = 2026-12-14T19:30:31.615989Z
+        .updated = 2026-12-14T19:30:31.615989Z
 ```
 
 Note that this is a "blank" node with no secondary properties set. You can set the properties once the node has been created, or set them as part of your original query:
 
 ```stormdoc
 storm> [ ou:org=* :name='the vertex project' ]
-ou:org=3977aa64cc4c869e4724b85316849439
+ou:org=f3f91d81481f194afee727c5747c1a6e
         :name = the vertex project
-        .created = 2026-11-30T15:10:22.521396Z
-        .updated = 2026-11-30T15:10:22.522785Z
+        .created = 2026-12-14T19:30:31.620529Z
+        .updated = 2026-12-14T19:30:31.6215Z
 ```
 
 > [!WARNING]
@@ -1004,8 +1047,8 @@ Lift an org node by its name:
 storm> ou:org:name='foo corporation'
 ou:org=911df639e39ea5756ada95e7285c31d2
         :name = foo corporation
-        .created = 2026-11-30T15:10:22.527897Z
-        .updated = 2026-11-30T15:10:22.527897Z
+        .created = 2026-12-14T19:30:31.628075Z
+        .updated = 2026-12-14T19:30:31.628075Z
 ```
 
 Lift a DNS request node by the name used in the DNS query:
@@ -1015,8 +1058,8 @@ storm> inet:dns:request:query:name=pop.seznam.cz
 inet:dns:request=e24e2348a8e3ccc2ce7002aaecdb7376
         :query:name = pop.seznam.cz
         :time = 2020-04-30T09:30:33Z
-        .created = 2026-11-30T15:10:22.537108Z
-        .updated = 2026-11-30T15:10:22.537108Z
+        .created = 2026-12-14T19:30:31.638915Z
+        .updated = 2026-12-14T19:30:31.638915Z
 ```
 
 It is also possible to lift and filter guid nodes using a "sufficiently unique" prefix match of the guid value.
@@ -1031,8 +1074,8 @@ entity:contact=92a43adc904c5e62c4cc80817004c7f5
         :name = ozzie the pony
         :org:name = vertex
         :type = vertex.employee
-        .created = 2026-11-30T15:10:22.550881Z
-        .updated = 2026-11-30T15:10:22.551817Z
+        .created = 2026-12-14T19:30:31.654341Z
+        .updated = 2026-12-14T19:30:31.655272Z
 ```
 
 The length of the value that is "sufficiently unique" will vary depending on the data in your instance of Synapse. If your selection criteria matches more than one node, Synapse will return all matches.
@@ -1049,11 +1092,11 @@ entity:contact=eb141bade0f7833c7998d9871f7dd871
         :emails = ['ron@vertex.link']
         :emails.size = 1
         :name = ron the cat
-        :org = 3977aa64cc4c869e4724b85316849439
+        :org = f3f91d81481f194afee727c5747c1a6e
         :title = cattribution analyst
         :type = vertex.employee
-        .created = 2026-11-30T15:10:21.974865Z
-        .updated = 2026-11-30T15:10:22.569023Z
+        .created = 2026-12-14T19:30:31.399306Z
+        .updated = 2026-12-14T19:30:31.665864Z
 ```
 
 > [!NOTE]
@@ -1150,24 +1193,24 @@ inet:fqdn=ayuisyahooapis.com
         :issuffix = false
         :iszone = true
         :zone = ayuisyahooapis.com
-        .created = 2026-11-30T15:10:22.574373Z
-        .updated = 2026-11-30T15:10:22.575036Z
+        .created = 2026-12-14T19:30:31.668248Z
+        .updated = 2026-12-14T19:30:31.66858Z
 inet:fqdn=micyuisyahooapis.com
         :domain = com
         :host = micyuisyahooapis
         :issuffix = false
         :iszone = true
         :zone = micyuisyahooapis.com
-        .created = 2026-11-30T15:10:22.576526Z
-        .updated = 2026-11-30T15:10:22.577133Z
+        .created = 2026-12-14T19:30:31.66909Z
+        .updated = 2026-12-14T19:30:31.669294Z
 inet:fqdn=usyahooapis.com
         :domain = com
         :host = usyahooapis
         :issuffix = false
         :iszone = true
         :zone = usyahooapis.com
-        .created = 2026-11-30T15:10:22.578378Z
-        .updated = 2026-11-30T15:10:22.578866Z
+        .created = 2026-12-14T19:30:31.669774Z
+        .updated = 2026-12-14T19:30:31.669947Z
 ```
 
 Lift all domains ending with `s.wordpress.com`:
@@ -1180,32 +1223,32 @@ inet:fqdn=dogs.wordpress.com
         :issuffix = false
         :iszone = false
         :zone = wordpress.com
-        .created = 2026-11-30T15:10:22.591678Z
-        .updated = 2026-11-30T15:10:22.592168Z
+        .created = 2026-12-14T19:30:31.674698Z
+        .updated = 2026-12-14T19:30:31.67488Z
 inet:fqdn=sss.wordpress.com
         :domain = wordpress.com
         :host = sss
         :issuffix = false
         :iszone = false
         :zone = wordpress.com
-        .created = 2026-11-30T15:10:22.593694Z
-        .updated = 2026-11-30T15:10:22.595129Z
+        .created = 2026-12-14T19:30:31.675359Z
+        .updated = 2026-12-14T19:30:31.675914Z
 inet:fqdn=www.sss.wordpress.com
         :domain = sss.wordpress.com
         :host = www
         :issuffix = false
         :iszone = false
         :zone = wordpress.com
-        .created = 2026-11-30T15:10:22.593694Z
-        .updated = 2026-11-30T15:10:22.595913Z
+        .created = 2026-12-14T19:30:31.675359Z
+        .updated = 2026-12-14T19:30:31.676227Z
 inet:fqdn=cats.wordpress.com
         :domain = wordpress.com
         :host = cats
         :issuffix = false
         :iszone = false
         :zone = wordpress.com
-        .created = 2026-11-30T15:10:22.587851Z
-        .updated = 2026-11-30T15:10:22.590642Z
+        .created = 2026-12-14T19:30:31.673428Z
+        .updated = 2026-12-14T19:30:31.674315Z
 ```
 
 Filter a set of DNS A records to those with domains ending with `.museum`:
@@ -1215,8 +1258,8 @@ storm> inet:dns:a +:fqdn=*.museum
 inet:dns:a=('woot.museum', '5.6.7.8')
         :fqdn = woot.museum
         :ip = 5.6.7.8
-        .created = 2026-11-30T15:10:22.611306Z
-        .updated = 2026-11-30T15:10:22.611306Z
+        .created = 2026-12-14T19:30:31.682033Z
+        .updated = 2026-12-14T19:30:31.682033Z
 ```
 
 **Usage Notes**
@@ -1320,20 +1363,20 @@ inet:ip=2606:4700:3031::6815:1c72
         :scope = global
         :type = unicast
         :version = 6
-        .created = 2026-11-30T15:10:22.815181Z
-        .updated = 2026-11-30T15:10:22.815181Z
+        .created = 2026-12-14T19:30:31.768236Z
+        .updated = 2026-12-14T19:30:31.768236Z
 inet:ip=2606:4700:3031::6815:1c76
         :scope = global
         :type = unicast
         :version = 6
-        .created = 2026-11-30T15:10:22.816456Z
-        .updated = 2026-11-30T15:10:22.816456Z
+        .created = 2026-12-14T19:30:31.768756Z
+        .updated = 2026-12-14T19:30:31.768756Z
 inet:ip=2606:4700:3031::6815:1c77
         :scope = global
         :type = unicast
         :version = 6
-        .created = 2026-11-30T15:10:22.817501Z
-        .updated = 2026-11-30T15:10:22.817501Z
+        .created = 2026-12-14T19:30:31.771276Z
+        .updated = 2026-12-14T19:30:31.771276Z
 ```
 
 Filter a set of DNS A records to only include those whose IP value is within the `172.16.0.0/12` RFC1918 range:
@@ -1343,13 +1386,13 @@ storm> inet:dns:a:fqdn=woot.com +:ip=172.16.0.0/12
 inet:dns:a=('woot.com', '172.16.47.12')
         :fqdn = woot.com
         :ip = 172.16.47.12
-        .created = 2026-11-30T15:10:22.832022Z
-        .updated = 2026-11-30T15:10:22.832022Z
+        .created = 2026-12-14T19:30:31.776837Z
+        .updated = 2026-12-14T19:30:31.776837Z
 inet:dns:a=('woot.com', '172.31.1.1')
         :fqdn = woot.com
         :ip = 172.31.1.1
-        .created = 2026-11-30T15:10:22.834255Z
-        .updated = 2026-11-30T15:10:22.834255Z
+        .created = 2026-12-14T19:30:31.77738Z
+        .updated = 2026-12-14T19:30:31.77738Z
 ```
 
 <a id="type-int"></a>
@@ -1380,8 +1423,8 @@ biz:listing=09b216f462057dd2018e92695231a1a6
         :name = widgets for sale
         :price = 10USD
         :price.currency = USD
-        .created = 2026-11-30T15:10:22.847186Z
-        .updated = 2026-11-30T15:10:22.852944Z
+        .created = 2026-12-14T19:30:31.783245Z
+        .updated = 2026-12-14T19:30:31.785787Z
 ```
 
 Use a hex value to set the `:ip:proto` property for an `inet:flow` node to 6:
@@ -1398,8 +1441,8 @@ inet:flow=4e43f635884ea6c381992ae0c78a964e
         :server = tcp://142.118.95.50:8888
         :server.ip = 142.118.95.50
         :server.port = 8888
-        .created = 2026-11-30T15:10:22.860269Z
-        .updated = 2026-11-30T15:10:22.866282Z
+        .created = 2026-12-14T19:30:31.788264Z
+        .updated = 2026-12-14T19:30:31.790986Z
 ```
 
 Use the octal value 755 to set the POSIX permissions for a RAR archive entry:
@@ -1411,8 +1454,8 @@ file:mime:rar:entry=20271c769d69a6db5c691dbe391214e9
         :extra:posix:perms = 493
         :file = a1ad3c4eb92948a788eb3b60246984c2
         :parent = 2030fb2331688d4b6d55afb26828dd8e
-        .created = 2026-11-30T15:10:22.879616Z
-        .updated = 2026-11-30T15:10:22.886552Z
+        .created = 2026-12-14T19:30:31.795807Z
+        .updated = 2026-12-14T19:30:31.79903Z
 ```
 
 On POSIX systems, permissions are commonly represented in octal (e.g., 755), which can be input to Synapse as `0o755`. The decimal equivalent is `493`.
@@ -1423,8 +1466,8 @@ Use the binary value `0001001011001011` (decimal `4811`) to create an `inet:asn`
 storm> [ inet:asn=0b0001001011001011 :registrant:name='china telecom group' ]
 inet:asn=4811
         :registrant:name = china telecom group
-        .created = 2026-11-30T15:10:22.892409Z
-        .updated = 2026-11-30T15:10:22.893554Z
+        .created = 2026-12-14T19:30:31.801912Z
+        .updated = 2026-12-14T19:30:31.802507Z
 ```
 
 Set the assessed `:sophistication` of the threat group `Feisty Ferret` (a `meta:score` type) to `30` (medium):
@@ -1435,8 +1478,8 @@ risk:threat=a7790228f04ae89ca7191985ebde147b
         :name = Feisty Ferret
         :reporter:name = Vertex
         :sophistication = medium
-        .created = 2026-11-30T15:10:22.899915Z
-        .updated = 2026-11-30T15:10:22.906204Z
+        .created = 2026-12-14T19:30:31.805711Z
+        .updated = 2026-12-14T19:30:31.808781Z
 ```
 
 ```stormdoc
@@ -1445,8 +1488,8 @@ risk:threat=a7790228f04ae89ca7191985ebde147b
         :name = Feisty Ferret
         :reporter:name = Vertex
         :sophistication = medium
-        .created = 2026-11-30T15:10:22.899915Z
-        .updated = 2026-11-30T15:10:22.906204Z
+        .created = 2026-12-14T19:30:31.805711Z
+        .updated = 2026-12-14T19:30:31.808781Z
 ```
 
 ### Insertion
@@ -1468,15 +1511,15 @@ file:bytes=d10f43a328c4a88e890796899a7a938b
         :name = How Microsoft names threat actors.pdf
         :sha256 = c6cc9e435242360927ad5f96f728e53d14fa26575c880b79ef484c1f53ffb79f
         :size = 777764
-        .created = 2026-11-30T15:10:22.919941Z
-        .updated = 2026-11-30T15:10:22.921459Z
+        .created = 2026-12-14T19:30:31.81793Z
+        .updated = 2026-12-14T19:30:31.818477Z
 file:bytes=9598a93c22a11711a854b43cb4247e90
         :mime = application/pdf
         :name = apt-groups.pdf
         :sha256 = 5aac0dc3f10d2ec185b1aa8b44dce0d1d54abd9233dcb343939d6cbd597e2b2e
         :size = 253613
-        .created = 2026-11-30T15:10:22.925858Z
-        .updated = 2026-11-30T15:10:22.926918Z
+        .created = 2026-12-14T19:30:31.819739Z
+        .updated = 2026-12-14T19:30:31.820016Z
 ```
 
 Lift all `inet:flow` nodes tagged with `#my.tag` and filter to include only those where the `:ip:proto` property is 6, using the hex value `0x06`:
@@ -1493,8 +1536,8 @@ inet:flow=dc28a73bb22ed29d5cd258f3d5fd207c
         :server = tcp://62.152.42.139:1234
         :server.ip = 62.152.42.139
         :server.port = 1234
-        .created = 2026-11-30T15:10:22.967121Z
-        .updated = 2026-11-30T15:10:22.969711Z
+        .created = 2026-12-14T19:30:31.826088Z
+        .updated = 2026-12-14T19:30:31.826802Z
         #my.tag
 ```
 
@@ -1507,8 +1550,8 @@ file:mime:rar:entry=20271c769d69a6db5c691dbe391214e9
         :extra:posix:perms = 493
         :file = a1ad3c4eb92948a788eb3b60246984c2
         :parent = 2030fb2331688d4b6d55afb26828dd8e
-        .created = 2026-11-30T15:10:22.879616Z
-        .updated = 2026-11-30T15:10:22.886552Z
+        .created = 2026-12-14T19:30:31.795807Z
+        .updated = 2026-12-14T19:30:31.79903Z
 ```
 
 Lift all of the threat groups whose assessed sophistication (a `meta:score` type) is greater than or equal to `high` (`40`):
@@ -1519,14 +1562,14 @@ risk:threat=8406e8c96597070824fde48eeec14b12
         :name = Sparkling Unicorn
         :reporter:name = Vertex
         :sophistication = high
-        .created = 2026-11-30T15:10:22.99252Z
-        .updated = 2026-11-30T15:10:22.99252Z
+        .created = 2026-12-14T19:30:31.840004Z
+        .updated = 2026-12-14T19:30:31.840004Z
 risk:threat=8f4b4322fc195affd1399cf611d63317
         :name = Vicious Wombat
         :reporter:name = Vertex
         :sophistication = highest
-        .created = 2026-11-30T15:10:22.990397Z
-        .updated = 2026-11-30T15:10:22.990397Z
+        .created = 2026-12-14T19:30:31.839018Z
+        .updated = 2026-12-14T19:30:31.839018Z
 ```
 
 <a id="type-ival"></a>
@@ -1619,8 +1662,8 @@ inet:dns:a=('yoyodyne.com', '16.16.16.16')
         :seen.max = 2018-12-16T12:57:00Z
         :seen.duration = 3D 11:52:00
         :seen.precision = microsecond
-        .created = 2026-11-30T15:10:23.002853Z
-        .updated = 2026-11-30T15:10:23.00609Z
+        .created = 2026-12-14T19:30:31.845794Z
+        .updated = 2026-12-14T19:30:31.846785Z
 ```
 
 `ival` types cannot be used with comparison operators such as "less than" or "greater than or equal to".
@@ -1641,8 +1684,8 @@ inet:dns:a=('hurr.com', '4.4.4.4')
         :seen.max = 2019-03-12T18:17:00Z
         :seen.duration = 66D 08:39:00
         :seen.precision = microsecond
-        .created = 2026-11-30T15:10:23.021732Z
-        .updated = 2026-11-30T15:10:23.024618Z
+        .created = 2026-12-14T19:30:31.852425Z
+        .updated = 2026-12-14T19:30:31.853301Z
 inet:dns:a=('derp.net', '8.8.8.8')
         :fqdn = derp.net
         :ip = 8.8.8.8
@@ -1651,8 +1694,8 @@ inet:dns:a=('derp.net', '8.8.8.8')
         :seen.max = 2019-03-22T10:14:00Z
         :seen.duration = 14D 02:48:00
         :seen.precision = microsecond
-        .created = 2026-11-30T15:10:23.026503Z
-        .updated = 2026-11-30T15:10:23.02996Z
+        .created = 2026-12-14T19:30:31.853912Z
+        .updated = 2026-12-14T19:30:31.854997Z
 inet:dns:a=('blergh.org', '2.2.2.2')
         :fqdn = blergh.org
         :ip = 2.2.2.2
@@ -1661,8 +1704,8 @@ inet:dns:a=('blergh.org', '2.2.2.2')
         :seen.max = 2019-04-27T00:03:00Z
         :seen.duration = 29D 01:41:00
         :seen.precision = microsecond
-        .created = 2026-11-30T15:10:23.031717Z
-        .updated = 2026-11-30T15:10:23.035264Z
+        .created = 2026-12-14T19:30:31.855496Z
+        .updated = 2026-12-14T19:30:31.856377Z
 ```
 
 `ival` types cannot be used with the `*range=` custom comparator. `*range=` can only be used to specify a range of individual values (such as `time` or `int`).
@@ -1741,13 +1784,13 @@ storm> ou:org:place:loc^=tr
 ou:org=729523c7015f7601feb284e1fdbaf64c
         :name = republic of turkey ministry of foreign affairs
         :place:loc = tr.ankara
-        .created = 2026-11-30T15:10:23.04965Z
-        .updated = 2026-11-30T15:10:23.05088Z
+        .created = 2026-12-14T19:30:31.861548Z
+        .updated = 2026-12-14T19:30:31.861842Z
 ou:org=152b0923ee4d4fab577cd887433ba66f
         :name = adeo it consulting services
         :place:loc = tr.istanbul
-        .created = 2026-11-30T15:10:23.052526Z
-        .updated = 2026-11-30T15:10:23.053441Z
+        .created = 2026-12-14T19:30:31.862313Z
+        .updated = 2026-12-14T19:30:31.86259Z
 ```
 
 Lift all IP addresses geolocated in the province of Ontario, Canada (`ca.on`):
@@ -1758,20 +1801,20 @@ inet:ip=149.248.52.240
         :place:loc = ca.on
         :type = unicast
         :version = 4
-        .created = 2026-11-30T15:10:23.066316Z
-        .updated = 2026-11-30T15:10:23.067707Z
+        .created = 2026-12-14T19:30:31.868137Z
+        .updated = 2026-12-14T19:30:31.86873Z
 inet:ip=49.51.12.195
         :place:loc = ca.on.barrie
         :type = unicast
         :version = 4
-        .created = 2026-11-30T15:10:23.069068Z
-        .updated = 2026-11-30T15:10:23.069616Z
+        .created = 2026-12-14T19:30:31.869332Z
+        .updated = 2026-12-14T19:30:31.869743Z
 inet:ip=199.201.123.200
         :place:loc = ca.on.keswick
         :type = unicast
         :version = 4
-        .created = 2026-11-30T15:10:23.070461Z
-        .updated = 2026-11-30T15:10:23.07102Z
+        .created = 2026-12-14T19:30:31.870258Z
+        .updated = 2026-12-14T19:30:31.870676Z
 ```
 
 > [!NOTE]
@@ -1789,14 +1832,14 @@ geo:place=965638e363dcca0e7148136ad68551aa
         :latlong = 47.6205099,-122.3514714
         :loc = us.wa.seattle
         :name = space needle
-        .created = 2026-11-30T15:10:23.085859Z
-        .updated = 2026-11-30T15:10:23.088186Z
+        .created = 2026-12-14T19:30:31.877736Z
+        .updated = 2026-12-14T19:30:31.878562Z
 geo:place=c50de88c5787c9eaae2697544cc679f2
         :latlong = 47.4502535,-122.3110105
         :loc = us.wa.seattle
         :name = seattle-tacoma international airport
-        .created = 2026-11-30T15:10:23.0902Z
-        .updated = 2026-11-30T15:10:23.09123Z
+        .created = 2026-12-14T19:30:31.879658Z
+        .updated = 2026-12-14T19:30:31.880391Z
 ```
 
 When **lifting** on `:loc` property values using the equals operator ( `=` ), a single asterisk ( `*` ) can be used as a wildcard to represent any trailing string following a dot boundary (including no trailing string - `:loc=us.*` will match `:loc=us` as well as `:loc=us.tx.austin`). The asterisk must immediately follow a dot boundary and must be the final character in the expression (e.g., expressions such as `:loc=us.*.rochester` and `:loc=us.m*` are invalid; the expressions will not generate an error but will fail to return any nodes).
@@ -1808,13 +1851,13 @@ storm> ou:org:place:loc=tr.*
 ou:org=729523c7015f7601feb284e1fdbaf64c
         :name = republic of turkey ministry of foreign affairs
         :place:loc = tr.ankara
-        .created = 2026-11-30T15:10:23.04965Z
-        .updated = 2026-11-30T15:10:23.05088Z
+        .created = 2026-12-14T19:30:31.861548Z
+        .updated = 2026-12-14T19:30:31.861842Z
 ou:org=152b0923ee4d4fab577cd887433ba66f
         :name = adeo it consulting services
         :place:loc = tr.istanbul
-        .created = 2026-11-30T15:10:23.052526Z
-        .updated = 2026-11-30T15:10:23.053441Z
+        .created = 2026-12-14T19:30:31.862313Z
+        .updated = 2026-12-14T19:30:31.86259Z
 ```
 
 Lift all IP addresses geolocated in the province of Ontario, Canada:
@@ -1825,20 +1868,20 @@ inet:ip=149.248.52.240
         :place:loc = ca.on
         :type = unicast
         :version = 4
-        .created = 2026-11-30T15:10:23.066316Z
-        .updated = 2026-11-30T15:10:23.067707Z
+        .created = 2026-12-14T19:30:31.868137Z
+        .updated = 2026-12-14T19:30:31.86873Z
 inet:ip=49.51.12.195
         :place:loc = ca.on.barrie
         :type = unicast
         :version = 4
-        .created = 2026-11-30T15:10:23.069068Z
-        .updated = 2026-11-30T15:10:23.069616Z
+        .created = 2026-12-14T19:30:31.869332Z
+        .updated = 2026-12-14T19:30:31.869743Z
 inet:ip=199.201.123.200
         :place:loc = ca.on.keswick
         :type = unicast
         :version = 4
-        .created = 2026-11-30T15:10:23.070461Z
-        .updated = 2026-11-30T15:10:23.07102Z
+        .created = 2026-12-14T19:30:31.870258Z
+        .updated = 2026-12-14T19:30:31.870676Z
 ```
 
 > [!NOTE]
@@ -1895,18 +1938,18 @@ storm> inet:http:request:header:name=User-Agent
 inet:http:request:header=('user-agent', 'Mozilla/4.0 (compatible; Windows NT 5.1; MSIE 8.0)')
         :name = user-agent
         :value = Mozilla/4.0 (compatible; Windows NT 5.1; MSIE 8.0)
-        .created = 2026-11-30T15:10:23.115724Z
-        .updated = 2026-11-30T15:10:23.115724Z
+        .created = 2026-12-14T19:30:31.890574Z
+        .updated = 2026-12-14T19:30:31.890574Z
 inet:http:request:header=('user-agent', 'mozilla/4.0 (compatible; windows nt 5.1; msie 8.0)')
         :name = user-agent
         :value = mozilla/4.0 (compatible; windows nt 5.1; msie 8.0)
-        .created = 2026-11-30T15:10:23.117298Z
-        .updated = 2026-11-30T15:10:23.117298Z
+        .created = 2026-12-14T19:30:31.89147Z
+        .updated = 2026-12-14T19:30:31.89147Z
 inet:http:request:header=('user-agent', 'MoZiLlA/4.0 (compatible; WINDOWS NT 5.1; msie 8.0)')
         :name = user-agent
         :value = MoZiLlA/4.0 (compatible; WINDOWS NT 5.1; msie 8.0)
-        .created = 2026-11-30T15:10:23.11867Z
-        .updated = 2026-11-30T15:10:23.11867Z
+        .created = 2026-12-14T19:30:31.892139Z
+        .updated = 2026-12-14T19:30:31.892139Z
 ```
 
 The `inet:http:request:header:name` property is its own type (`inet:http:header:name`), and is normalized to lowercase (`lower: true`). The comparison string `User-Agent` is normalized to `user-agent` before Synapse uses the string to find matching values.
@@ -1918,8 +1961,8 @@ storm> inet:http:request:header:value='Mozilla/4.0 (compatible; Windows NT 5.1; 
 inet:http:request:header=('user-agent', 'Mozilla/4.0 (compatible; Windows NT 5.1; MSIE 8.0)')
         :name = user-agent
         :value = Mozilla/4.0 (compatible; Windows NT 5.1; MSIE 8.0)
-        .created = 2026-11-30T15:10:23.115724Z
-        .updated = 2026-11-30T15:10:23.115724Z
+        .created = 2026-12-14T19:30:31.890574Z
+        .updated = 2026-12-14T19:30:31.890574Z
 ```
 
 The `inet:http:request:header:value` property is type `str`, which preserves case. The comparison is case-sensitive and only returns the node whose value exactly matches the specified case.
@@ -1931,8 +1974,8 @@ storm> inet:http:request:header:value^=Mozilla
 inet:http:request:header=('user-agent', 'Mozilla/4.0 (compatible; Windows NT 5.1; MSIE 8.0)')
         :name = user-agent
         :value = Mozilla/4.0 (compatible; Windows NT 5.1; MSIE 8.0)
-        .created = 2026-11-30T15:10:23.115724Z
-        .updated = 2026-11-30T15:10:23.115724Z
+        .created = 2026-12-14T19:30:31.890574Z
+        .updated = 2026-12-14T19:30:31.890574Z
 ```
 
 Prefix (`^=`) operations are case-sensitive based on their type, so case matters here (just as it did in the previous example).
@@ -1944,13 +1987,13 @@ storm> inet:http:request:header:name=User-Agent +:value~=AppleWebKit
 inet:http:request:header=('user-agent', 'Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/42.0.2311.135 Safari/537.36 Edge/12.10136')
         :name = user-agent
         :value = Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/42.0.2311.135 Safari/537.36 Edge/12.10136
-        .created = 2026-11-30T15:10:23.142246Z
-        .updated = 2026-11-30T15:10:23.142246Z
+        .created = 2026-12-14T19:30:31.901082Z
+        .updated = 2026-12-14T19:30:31.901082Z
 inet:http:request:header=('user-agent', 'mozilla/5.0 (windows nt 10.0; win64; x64) applewebkit/537.36 (khtml, like gecko) chrome/125.0.0.0 safari/537.36')
         :name = user-agent
         :value = mozilla/5.0 (windows nt 10.0; win64; x64) applewebkit/537.36 (khtml, like gecko) chrome/125.0.0.0 safari/537.36
-        .created = 2026-11-30T15:10:23.144732Z
-        .updated = 2026-11-30T15:10:23.144732Z
+        .created = 2026-12-14T19:30:31.901916Z
+        .updated = 2026-12-14T19:30:31.901916Z
 ```
 
 Regular expression comparisons (`~=`) are case-insensitive based on the comparison operator, regardless of the value's type. In this example the comparison string `AppleWebKit` returns nodes that match regardless of case, even though `:value` is case-sensitive.
@@ -1995,8 +2038,8 @@ syn:tag=rep.us_cisa.lapsus
         :base = lapsus
         :depth = 2
         :up = rep.us_cisa
-        .created = 2026-11-30T15:10:23.157554Z
-        .updated = 2026-11-30T15:10:23.157554Z
+        .created = 2026-12-14T19:30:31.906871Z
+        .updated = 2026-12-14T19:30:31.906871Z
 ```
 
 In the above example:
@@ -2024,8 +2067,8 @@ inet:fqdn=woot.com
         :issuffix = false
         :iszone = true
         :zone = woot.com
-        .created = 2026-11-30T15:10:22.607533Z
-        .updated = 2026-11-30T15:10:23.165732Z
+        .created = 2026-12-14T19:30:31.680848Z
+        .updated = 2026-12-14T19:30:31.910252Z
         #some.new.tag
 ```
 
@@ -2048,32 +2091,32 @@ storm> syn:tag^=cno
 syn:tag=cno
         :base = cno
         :depth = 0
-        .created = 2026-11-30T15:10:23.176777Z
-        .updated = 2026-11-30T15:10:23.176777Z
+        .created = 2026-12-14T19:30:31.914242Z
+        .updated = 2026-12-14T19:30:31.914242Z
 syn:tag=cno.mal
         :base = mal
         :depth = 1
         :up = cno
-        .created = 2026-11-30T15:10:23.179107Z
-        .updated = 2026-11-30T15:10:23.179107Z
+        .created = 2026-12-14T19:30:31.914991Z
+        .updated = 2026-12-14T19:30:31.914991Z
 syn:tag=cno.mal.redtree
         :base = redtree
         :depth = 2
         :up = cno.mal
-        .created = 2026-11-30T15:10:23.179107Z
-        .updated = 2026-11-30T15:10:23.179107Z
+        .created = 2026-12-14T19:30:31.914991Z
+        .updated = 2026-12-14T19:30:31.914991Z
 syn:tag=cno.threat
         :base = threat
         :depth = 1
         :up = cno
-        .created = 2026-11-30T15:10:23.176777Z
-        .updated = 2026-11-30T15:10:23.176777Z
+        .created = 2026-12-14T19:30:31.914242Z
+        .updated = 2026-12-14T19:30:31.914242Z
 syn:tag=cno.threat.t27
         :base = t27
         :depth = 2
         :up = cno.threat
-        .created = 2026-11-30T15:10:23.176777Z
-        .updated = 2026-11-30T15:10:23.176777Z
+        .created = 2026-12-14T19:30:31.914242Z
+        .updated = 2026-12-14T19:30:31.914242Z
 ```
 
 Lift all tags associated with data reported by Sophos where the final tag element starts with `co`:
@@ -2085,15 +2128,15 @@ syn:tag=rep.sophos.cobalt_shadow
         :depth = 2
         :title = COBALT SHADOW (Sophos)
         :up = rep.sophos
-        .created = 2026-11-30T15:10:23.191069Z
-        .updated = 2026-11-30T15:10:23.192255Z
+        .created = 2026-12-14T19:30:31.920255Z
+        .updated = 2026-12-14T19:30:31.920946Z
 syn:tag=rep.sophos.copper_fieldstone
         :base = copper_fieldstone
         :depth = 2
         :title = COPPER FIELDSTONE (Sophos)
         :up = rep.sophos
-        .created = 2026-11-30T15:10:23.193807Z
-        .updated = 2026-11-30T15:10:23.194662Z
+        .created = 2026-12-14T19:30:31.921639Z
+        .updated = 2026-12-14T19:30:31.922076Z
 ```
 
 **Usage notes:**
@@ -2159,8 +2202,8 @@ financial_gain.
 entity:goal:type:taxonomy=financial_gain
         :base = financial_gain
         :depth = 0
-        .created = 2026-11-30T15:10:23.208544Z
-        .updated = 2026-11-30T15:10:23.208544Z
+        .created = 2026-12-14T19:30:31.927159Z
+        .updated = 2026-12-14T19:30:31.927159Z
 ```
 
 ### Parsing
@@ -2197,33 +2240,33 @@ storm> ind:industry:type^=media
 ind:industry=7ae4b38ab2f6ff357ccc3af9f2fe08eb
         :name = media
         :type = media
-        .created = 2026-11-30T15:10:23.229614Z
-        .updated = 2026-11-30T15:10:23.229614Z
+        .created = 2026-12-14T19:30:31.936227Z
+        .updated = 2026-12-14T19:30:31.936227Z
 ind:industry=6942ca4b2a116555a05a8a61df2f95ae
         :name = entertainment
         :type = media.entertainment
-        .created = 2026-11-30T15:10:23.24055Z
-        .updated = 2026-11-30T15:10:23.24055Z
+        .created = 2026-12-14T19:30:31.942201Z
+        .updated = 2026-12-14T19:30:31.942201Z
 ind:industry=3012dd13ad13769abb640315e0268b50
         :name = journalism and news media
         :type = media.journalism
-        .created = 2026-11-30T15:10:23.232568Z
-        .updated = 2026-11-30T15:10:23.232568Z
+        .created = 2026-12-14T19:30:31.937754Z
+        .updated = 2026-12-14T19:30:31.937754Z
 ind:industry=856018e7b0b5666acc29c93f96031e0c
         :name = journalists and reporters
         :type = media.journalism.reporters
-        .created = 2026-11-30T15:10:23.234735Z
-        .updated = 2026-11-30T15:10:23.234735Z
+        .created = 2026-12-14T19:30:31.938942Z
+        .updated = 2026-12-14T19:30:31.938942Z
 ind:industry=54c66062e7d30a118d7e5d0e61948cfd
         :name = publishing
         :type = media.publishing
-        .created = 2026-11-30T15:10:23.236519Z
-        .updated = 2026-11-30T15:10:23.236519Z
+        .created = 2026-12-14T19:30:31.940056Z
+        .updated = 2026-12-14T19:30:31.940056Z
 ind:industry=5a5686c1c34b3dea70b97631a4abd710
         :name = print media
         :type = media.publishing.print
-        .created = 2026-11-30T15:10:23.238582Z
-        .updated = 2026-11-30T15:10:23.238582Z
+        .created = 2026-12-14T19:30:31.941134Z
+        .updated = 2026-12-14T19:30:31.941134Z
 ```
 
 Lift all industries (`ind:industry` nodes) within the "media" category / taxonomy whose subcategory starts with "j":
@@ -2233,13 +2276,13 @@ storm> ind:industry:type^=media.j
 ind:industry=3012dd13ad13769abb640315e0268b50
         :name = journalism and news media
         :type = media.journalism
-        .created = 2026-11-30T15:10:23.232568Z
-        .updated = 2026-11-30T15:10:23.232568Z
+        .created = 2026-12-14T19:30:31.937754Z
+        .updated = 2026-12-14T19:30:31.937754Z
 ind:industry=856018e7b0b5666acc29c93f96031e0c
         :name = journalists and reporters
         :type = media.journalism.reporters
-        .created = 2026-11-30T15:10:23.234735Z
-        .updated = 2026-11-30T15:10:23.234735Z
+        .created = 2026-12-14T19:30:31.938942Z
+        .updated = 2026-12-14T19:30:31.938942Z
 ```
 
 **Usage notes:**
@@ -2451,8 +2494,8 @@ storm> inet:dns:request +:time>=2026/05/03
 inet:dns:request=f80daf2844fb74ee9c7eacbf1dcc1ab9
         :query:name = derp.net
         :time = 2026-05-27T19:22:00Z
-        .created = 2026-11-30T15:10:23.268063Z
-        .updated = 2026-11-30T15:10:23.268063Z
+        .created = 2026-12-14T19:30:31.955985Z
+        .updated = 2026-12-14T19:30:31.955985Z
 ```
 
 > [!NOTE]
@@ -2548,8 +2591,8 @@ econ:purchase=d0ebab858783087921a6d4b34ea1c82b
         :seller:name = swanson
         :time = 2026-04-22T00:00:00Z
         :time.precision = day
-        .created = 2026-11-30T15:10:23.279018Z
-        .updated = 2026-11-30T15:10:23.287174Z
+        .created = 2026-12-14T19:30:31.961825Z
+        .updated = 2026-12-14T19:30:31.965802Z
 ```
 
 > [!NOTE]

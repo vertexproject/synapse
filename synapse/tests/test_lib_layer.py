@@ -2917,7 +2917,7 @@ class LayerTest(s_t_utils.SynTest):
                         )
                         (meta:topic=emmett :desc=emmett)
                         (meta:topic=biff :desc=biff)
-                        (meta:topic=george :desc=george)
+                        (meta:topic=george :desc=george +#rank.lead:_score=3)
                         (meta:topic=loraine :desc=loraine)
                         <(seen)+ {[ meta:source=(movie, "Back to the Future") :name=BTTF :type=movie ]}
                     ]
@@ -2992,6 +2992,7 @@ class LayerTest(s_t_utils.SynTest):
 
                     meta:topic=emmett [ -:desc ]
                     meta:topic=marty [ -#performance:_score -#role.protagonist ]
+                    meta:topic=george [ -#rank.lead:_score ]
                     $node.data.pop(movie)
                 ''', opts=opts)
 
@@ -3022,7 +3023,8 @@ class LayerTest(s_t_utils.SynTest):
                     ('node', 'tag', 'del', 'role', 'protagonist'),
 
                     # Tagprop del (tombstone)
-                    ('node', 'tag', 'del', 'performance', '_score'),
+                    ('node', 'tag', 'del', 'performance'),
+                    ('node', 'tag', 'del', 'rank', 'lead'),
 
                     # Nodedata del (tombstone)
                     ('node', 'data', 'del', 'movie'),
@@ -3056,7 +3058,8 @@ class LayerTest(s_t_utils.SynTest):
 
                     # Tag/tagprop add (restore tombstone)
                     ('node', 'tag', 'add', 'role', 'protagonist'),
-                    ('node', 'tag', 'add', 'performance', '_score'),
+                    ('node', 'tag', 'add', 'performance'),
+                    ('node', 'tag', 'add', 'rank', 'lead'),
 
                     # Nodedata set (tombstone restore)
                     ('node', 'data', 'set', 'movie'),
@@ -3065,6 +3068,93 @@ class LayerTest(s_t_utils.SynTest):
                     ('node', 'edge', 'add', 'seen'),
 
                 })
+
+                # Broad add rules must not skip tombstone delete perms on merge, and
+                # broad delete rules must not skip tombstone add perms on wipe.
+                async def getSeen(user, gateiden, delete=False):
+                    seen.clear()
+                    with mock.patch.object(s_auth.User, 'confirm', confirm):
+                        await layr.confirmLayerEditPerms(user, gateiden, delete=delete)
+                    return set(seen)
+
+                addperms = (
+                    ('node', 'add'),
+                    ('node', 'prop', 'set'),
+                    ('node', 'tag', 'add'),
+                    ('node', 'data', 'set'),
+                    ('node', 'edge', 'add'),
+                )
+                delperms = (
+                    ('node', 'del'),
+                    ('node', 'prop', 'del'),
+                    ('node', 'tag', 'del'),
+                    ('node', 'data', 'del'),
+                    ('node', 'edge', 'del'),
+                )
+
+                adduser = await core.auth.addUser('adder')
+                deluser = await core.auth.addUser('deleter')
+                for gateiden in (parent.iden, layr.iden):
+                    for perm in addperms:
+                        await adduser.addRule((True, perm), gateiden=gateiden)
+                    for perm in delperms:
+                        await deluser.addRule((True, perm), gateiden=gateiden)
+
+                tombdel = {
+                    ('node', 'del', 'meta:topic'),
+                    ('node', 'prop', 'del', 'meta:topic', 'desc'),
+                    ('node', 'tag', 'del', 'role', 'protagonist'),
+                    ('node', 'tag', 'del', 'performance'),
+                    ('node', 'tag', 'del', 'rank', 'lead'),
+                    ('node', 'data', 'del', 'movie'),
+                    ('node', 'edge', 'del', 'seen'),
+                }
+                tombadd = {
+                    ('node', 'add', 'meta:topic'),
+                    ('node', 'prop', 'set', 'meta:topic', 'desc'),
+                    ('node', 'tag', 'add', 'role', 'protagonist'),
+                    ('node', 'tag', 'add', 'performance'),
+                    ('node', 'tag', 'add', 'rank', 'lead'),
+                    ('node', 'data', 'set', 'movie'),
+                    ('node', 'edge', 'add', 'seen'),
+                }
+
+                self.eq(tombdel, await getSeen(adduser, parent.iden))
+                self.eq(tombadd, await getSeen(deluser, layr.iden, delete=True))
+
+                self.eq(await getSeen(deluser, parent.iden), {
+                    ('node', 'add', 'syn:tag'),
+                    ('node', 'add', 'test:str'),
+                    ('node', 'prop', 'set', 'syn:tag', 'up'),
+                    ('node', 'prop', 'set', 'syn:tag', 'base'),
+                    ('node', 'prop', 'set', 'syn:tag', 'depth'),
+                    ('node', 'tag', 'add', 'foo', 'bar'),
+                })
+
+                self.eq(await getSeen(adduser, layr.iden, delete=True), {
+                    ('node', 'del', 'syn:tag'),
+                    ('node', 'del', 'test:str'),
+                    ('node', 'prop', 'del', 'syn:tag', 'up'),
+                    ('node', 'prop', 'del', 'syn:tag', 'base'),
+                    ('node', 'prop', 'del', 'syn:tag', 'depth'),
+                    ('node', 'tag', 'del', 'foo', 'bar'),
+                })
+
+                # Form and prop tombstones are gated separately.
+                await adduser.addRule((True, ('node', 'prop', 'del')), gateiden=parent.iden)
+                self.eq(tombdel - {('node', 'prop', 'del', 'meta:topic', 'desc')}, await getSeen(adduser, parent.iden))
+
+                await adduser.delRule((True, ('node', 'prop', 'del')), gateiden=parent.iden)
+                await adduser.addRule((True, ('node', 'del')), gateiden=parent.iden)
+                self.eq(tombdel - {('node', 'del', 'meta:topic')}, await getSeen(adduser, parent.iden))
+
+                await deluser.addRule((True, ('node', 'prop', 'set')), gateiden=layr.iden)
+                self.eq(tombadd - {('node', 'prop', 'set', 'meta:topic', 'desc')},
+                        await getSeen(deluser, layr.iden, delete=True))
+
+                await deluser.delRule((True, ('node', 'prop', 'set')), gateiden=layr.iden)
+                await deluser.addRule((True, ('node', 'add')), gateiden=layr.iden)
+                self.eq(tombadd - {('node', 'add', 'meta:topic')}, await getSeen(deluser, layr.iden, delete=True))
 
                 # Unknown tombstone type -> else branch logs and continues.
                 # Patch abrvToByts to return bytes with an unrecognised tombtype

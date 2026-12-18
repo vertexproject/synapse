@@ -915,6 +915,13 @@ class DocHelp:
             else:  # pragma: no cover
                 logger.warning(f'No ctor/type available for [{formname}]')
 
+def _stripDeconflict(opts):
+    # every guid type carries the option, so only list it when it declares strategies
+    if opts and not opts.get('deconflict', True):
+        return {k: v for (k, v) in opts.items() if k != 'deconflict'}
+
+    return opts
+
 def processCtorsMd(md, dochelp, ctors, types):
     '''
     Args:
@@ -959,6 +966,7 @@ def processCtorsMd(md, dochelp, ctors, types):
         for cmpr in tnfo.get('lift_cmprs'):
             md.addLines(f'- `{cmpr}`')
 
+        opts = _stripDeconflict(opts)
         if opts:
             md.addLines('', f'The base type `{name}` has the following default options set:', '')
             for k, v in opts.items():
@@ -982,6 +990,19 @@ def _renderEnumMd(valu):
             lines.append(f'| {a} | {b} |')
     else:  # pragma: no cover
         raise ValueError(f'Unknown enum type {type(valu)}')
+    lines.append('')
+    return lines
+
+def _renderDeconflictMd(strats):
+    lines = ['', 'Guid deconfliction strategies, in precedence order:', '',
+             '| name | props | unsets |', '|---|---|---|']
+    for strat in strats:
+        name = strat['name'].replace('|', '\\|')
+        props = ', '.join(f'`:{prop}`' for prop in strat['props'])
+        unsets = ', '.join(f'`:{prop}`' for prop in strat['unsets'])
+        row = f'| {name} | {props} | {unsets}'
+        lines.append(f'{row.rstrip()} |')
+
     lines.append('')
     return lines
 
@@ -1012,6 +1033,7 @@ def processTypesMd(md, dochelp, types):
 
         info = tnfo['info']
         opts = tnfo.get('opts')
+        deconf = None
         if info['bases'][-1] == 'poly':
             names = _getPolyTypeNames(('poly', opts))
             members = ' or '.join(mdRef(n, getMdLink(n, 'dm-type')) for n in names)
@@ -1023,6 +1045,10 @@ def processTypesMd(md, dochelp, types):
             base_anchor = getMdLink(info['bases'][-1], 'dm-type')
             baseref = mdRef(info['bases'][-1], base_anchor)
             md.addLines(doc, f'The `{name}` type is derived from the base type: {baseref}.')
+
+            if opts:
+                opts = dict(opts)
+                deconf = opts.pop('deconflict', None)
 
         ifaces = info.pop('interfaces', None)
         if ifaces:
@@ -1053,6 +1079,9 @@ def processTypesMd(md, dochelp, types):
                     md.addLines('```', '')
                 else:
                     md.addLines(f'- {key}: `{valu}`')
+
+        if deconf:
+            md.addLines(*_renderDeconflictMd(deconf))
 
         for key in info_ignores:
             info.pop(key, None)
@@ -1145,6 +1174,9 @@ def processInterfacesMd(md, ifaces, knownnames=None):
 
                 tref = ' or '.join(_typeref(n, '`unknown`') for n in names)
                 md.addLines(f'- `:{pname}` ({tref}) - {pdoc}')
+
+        if (deconf := info.get('deconflict')):
+            md.addLines(*_renderDeconflictMd(deconf))
 
 def has_popts_data(props):
     # Props contain "doc" which we pop out, and "array" (rendered in the type column).
@@ -1352,6 +1384,10 @@ def processFormsPropsMd(md, dochelp, forms, alledges, modeldict=None):
                         row.append('')
 
                 md.addLines('| ' + ' | '.join(row) + ' |')
+
+        if modeldict is not None and (deconf := modeldict['forms'][name].get('deconflict')):
+            md.addLines('', '**Deconfliction Strategies:**')
+            md.addLines(*_renderDeconflictMd(deconf))
 
         if formedges:
 

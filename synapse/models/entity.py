@@ -273,7 +273,13 @@ modeldefs = (
                 'props': (),
                 'doc': 'A hierarchical taxonomy of entity contact types.'}),
 
-            ('entity:contact', ('guid', {}), {
+            ('entity:contact', ('guid', {
+                    'deconflict': (
+                        {'name': 'by type and id', 'props': ('type', 'id')},
+                        {'name': 'by type and name', 'props': ('type', 'name')},
+                        {'name': 'by type and email', 'props': ('type', 'email')},
+                    ),
+                }), {
                 'template': {'title': 'contact'},
                 'interfaces': (
                     ('entity:actor', {}),
@@ -407,9 +413,6 @@ modeldefs = (
 
                     ('type', ('entity:had:type:taxonomy', {}), {
                         'doc': 'A taxonomy for different types of possession.'}),
-
-                    # TODO: add a purchase property to link back to a purchase event?
-
                 ),
                 'doc': 'An item which was possessed by an actor.'}),
 
@@ -515,7 +518,11 @@ modeldefs = (
                 ),
                 'doc': 'A goal for a change in the number of people such as people reached, recruited, or removed.'}),
 
-            ('entity:motive', ('guid', {}), {
+            ('entity:motive', ('guid', {
+                    'deconflict': (
+                        {'name': 'by actor and goal', 'props': ('actor', 'goal')},
+                    ),
+                }), {
                 'interfaces': (
                     ('entity:activity', {}),
                 ),
@@ -646,9 +653,6 @@ modeldefs = (
                     'columns': (
                         {'type': 'prop', 'opts': {'name': 'actor::name'}},
                         {'type': 'prop', 'opts': {'name': 'institution::name'}},
-                        # TODO allow columns to use virtual props
-                        # {'type': 'prop', 'opts': {'name': 'period.min'}},
-                        # {'type': 'prop', 'opts': {'name': 'period.max'}},
                     ),
                 },
                 'props': (
@@ -809,7 +813,6 @@ modeldefs = (
                         'ex': 'attendee',
                         'doc': 'The role which the actor registered for.'}),
 
-                    # TODO: this could eventually include non-inet registration like postal mail...
                     ('request', ('inet:proto:request', {}), {
                         'doc': 'The request which the actor sent in order to register.'}),
                 ),
@@ -868,6 +871,15 @@ modeldefs = (
                 'interfaces': (
                     ('entity:activity', {}),
                 ),
+                'display': {
+                    'columns': (
+                        {'type': 'prop', 'opts': {'name': 'actor:name'}},
+                        {'type': 'prop', 'opts': {'name': 'actor::username'}},
+                        {'type': 'prop', 'opts': {'name': 'authorable::title'}},
+                        {'type': 'prop', 'opts': {'name': 'authorable::name'}},
+                        {'type': 'prop', 'opts': {'name': 'authorable::id'}},
+                    ),
+                },
                 'props': (
 
                     ('authorable', ('doc:authorable', {}), {

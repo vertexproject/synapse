@@ -34,6 +34,7 @@ import synapse.lib.oauth as s_oauth
 import synapse.lib.queue as s_queue
 import synapse.lib.scope as s_scope
 import synapse.lib.storm as s_storm
+import synapse.lib.types as s_types
 import synapse.lib.agenda as s_agenda
 import synapse.lib.config as s_config
 import synapse.lib.parser as s_parser
@@ -103,6 +104,7 @@ import synapse.lib.stormlib.quorum as s_stormlib_quorum  # noqa: F401
 import synapse.lib.stormlib.random as s_stormlib_random  # noqa: F401
 import synapse.lib.stormlib.scrape as s_stormlib_scrape   # noqa: F401
 import synapse.lib.stormlib.vertex as s_stormlib_vertex
+import synapse.lib.stormlib.counter as s_stormlib_counter  # noqa: F401
 import synapse.lib.stormlib.infosec as s_stormlib_infosec  # noqa: F401
 import synapse.lib.stormlib.spooled as s_stormlib_spooled  # noqa: F401
 import synapse.lib.stormlib.tabular as s_stormlib_tabular  # noqa: F401
@@ -159,6 +161,31 @@ reqValidStormMacro = s_config.getJsValidator({
         'creator',
         'created',
         'updated',
+        'permissions',
+    ],
+})
+
+reqValidCounterDef = s_config.getJsValidator({
+    'type': 'object',
+    'properties': {
+        'iden': {'type': 'string', 'pattern': s_config.re_iden},
+        'name': {'type': 'string', 'minLength': 1, 'maxLength': 491},
+        'creator': {'type': 'string', 'pattern': s_config.re_iden},
+        'created': {'type': 'integer'},
+        'updated': {'type': 'integer'},
+        'next': {'type': 'integer', 'minimum': s_const.COUNTER_MIN, 'maximum': s_const.COUNTER_MAX},
+        'nexsoffs': {'type': 'integer'},
+        'permissions': s_msgpack.deepcopy(s_schemas.easyPermSchema),
+    },
+    'additionalProperties': False,
+    'required': [
+        'iden',
+        'name',
+        'next',
+        'creator',
+        'created',
+        'updated',
+        'nexsoffs',
         'permissions',
     ],
 })
@@ -512,6 +539,56 @@ class CoreApi(s_cell.CellApi):
     @s_cell.adminapi()
     async def delStormInput(self, iden):
         return await self.cell.delStormInput(iden)
+
+    @s_cell.adminapi()
+    async def getCounter(self, iden):
+        '''
+        Get a counter definition by iden.
+
+        Args:
+            iden (str): The iden of the counter.
+
+        Returns:
+            dict: The counter definition, or None if it does not exist.
+        '''
+        return self.cell.getCounter(iden)
+
+    @s_cell.adminapi()
+    async def getCounters(self):
+        '''
+        Yield every counter definition.
+
+        Yields:
+            dict: A counter definition.
+        '''
+        async for cdef in self.cell.getCounters():
+            yield cdef
+
+    @s_cell.adminapi()
+    async def getCounterNext(self, iden):
+        '''
+        Return the next value of a counter and advance it.
+
+        Args:
+            iden (str): The iden of the counter.
+
+        Returns:
+            int: The value of the counter before it was advanced.
+        '''
+        return await self.cell.getCounterNext(iden)
+
+    @s_cell.adminapi()
+    async def getCounterValue(self, iden):
+        '''
+        Return the value the next call to getCounterNext() returns for a counter.
+
+        Args:
+            iden (str): The iden of the counter.
+
+        Returns:
+            int: The current value of the counter.
+        '''
+        return await self.cell.getCounterValue(iden)
 
     @s_cell.adminapi()
     async def bumpStormDmon(self, iden):
@@ -949,6 +1026,7 @@ class Cortex(s_oauth.OAuthMixin, s_axon.HasAxon, s_jsonstor.HasJsonStor, s_cell.
 
         # NOTE: we may not make *any* nexus actions in this method
         self.macrodb = self.slab.initdb('storm:macros')
+        self.counterdb = self.slab.initdb('counters')
         self.httpextapidb = self.slab.initdb('http:ext:apis')
         self.viewhookdb = self.slab.initdb('view:hooks')
 
@@ -1318,6 +1396,258 @@ class Cortex(s_oauth.OAuthMixin, s_axon.HasAxon, s_jsonstor.HasJsonStor, s_cell.
             retn.append(mdef)
 
         return retn
+
+    def getCounter(self, iden):
+        '''
+        Get a counter definition by iden, or None if it does not exist.
+        '''
+        if not isinstance(iden, str) or not s_common.isguid(iden):
+            raise s_exc.BadArg(mesg=f'Invalid counter iden: {iden}')
+
+        byts = self.slab.get(s_common.uhex(iden), db=self.counterdb)
+        if byts is None:
+            return None
+
+        return s_msgpack.un(byts)
+
+    def reqCounter(self, iden):
+        '''
+        Get a counter definition by iden, or raise NoSuchIden if it does not exist.
+        '''
+        cdef = self.getCounter(iden)
+        if cdef is None:
+            raise s_exc.NoSuchIden(mesg=f'Counter not found: {iden}', iden=iden)
+
+        return cdef
+
+    async def getCounters(self):
+        '''
+        Yield every counter definition.
+        '''
+        for lkey, byts in self.slab.scanByFull(db=self.counterdb):
+            await asyncio.sleep(0)
+            yield s_msgpack.un(byts)
+
+    async def addCounter(self, cdef):
+        '''
+        Add a counter which starts at 0.
+
+        Args:
+            cdef (dict): The counter definition. It requires a name, and may give a creator and iden.
+
+        Returns:
+            dict: The new counter definition.
+        '''
+        cdef = dict(cdef)
+
+        iden = cdef.setdefault('iden', s_common.guid())
+        if self.getCounter(iden) is not None:
+            raise s_exc.DupIden(mesg=f'A counter with iden {iden} already exists.', iden=iden)
+
+        now = s_common.now()
+        cdef['created'] = now
+        cdef['updated'] = now
+        cdef['next'] = 0
+        cdef['nexsoffs'] = -1
+
+        creator = cdef.setdefault('creator', self.auth.rootuser.iden)
+
+        self._initEasyPerm(cdef)
+        cdef['permissions']['users'][creator] = s_cell.PERM_ADMIN
+
+        reqValidCounterDef(cdef)
+
+        return await self._push('counter:add', cdef)
+
+    @s_nexus.Pusher.onPush('counter:add', reader=False)
+    async def _addCounter(self, cdef):
+
+        reqValidCounterDef(cdef)
+
+        oldv = self.getCounter(cdef['iden'])
+        if oldv is not None:
+            return oldv
+
+        await self.slab.put(s_common.uhex(cdef['iden']), s_msgpack.en(cdef), db=self.counterdb)
+        return cdef
+
+    async def setCounterName(self, iden, name):
+        '''
+        Set the name of a counter.
+        '''
+        cdef = self.reqCounter(iden)
+        cdef['name'] = name
+        reqValidCounterDef(cdef)
+
+        return await self._push('counter:set:name', iden, name, s_common.now())
+
+    @s_nexus.Pusher.onPush('counter:set:name', reader=False)
+    async def _setCounterName(self, iden, name, updated):
+
+        cdef = self.getCounter(iden)
+        if cdef is None:
+            return None
+
+        cdef['name'] = name
+        cdef['updated'] = updated
+        reqValidCounterDef(cdef)
+
+        await self.slab.put(s_common.uhex(iden), s_msgpack.en(cdef), db=self.counterdb)
+        return cdef
+
+    def _reqCounterValu(self, valu):
+
+        if not isinstance(valu, int) or isinstance(valu, bool):
+            raise s_exc.BadArg(mesg=f'Counter values must be integers: {valu!r}')
+
+        if valu < s_const.COUNTER_MIN or valu > s_const.COUNTER_MAX:
+            mesg = f'Counter values must be between {s_const.COUNTER_MIN} and {s_const.COUNTER_MAX}: {valu}'
+            raise s_exc.BadArg(mesg=mesg)
+
+        return valu
+
+    async def setCounterNext(self, iden, valu):
+        '''
+        Set the value the next call to getCounterNext() returns for a counter.
+        '''
+        self._reqCounterValu(valu)
+        self.reqCounter(iden)
+
+        return await self._push('counter:set:next', iden, valu, s_common.now())
+
+    @s_nexus.Pusher.onPush('counter:set:next', passitem=True, reader=False)
+    async def _setCounterNext(self, iden, valu, updated, nexsitem):
+
+        cdef = self.getCounter(iden)
+        if cdef is None:
+            return None
+
+        self._reqCounterValu(valu)
+
+        cdef['next'] = valu
+        cdef['updated'] = updated
+        cdef['nexsoffs'] = nexsitem[0]
+
+        await self.slab.put(s_common.uhex(iden), s_msgpack.en(cdef), db=self.counterdb)
+        return cdef
+
+    async def setCounterPerm(self, iden, useriden, level):
+        '''
+        Set the permission level of a user or role on a counter.
+
+        Args:
+            iden (str): The iden of the counter.
+            useriden (str): The iden of the user or role.
+            level (int|None): The easyperm level, or None to remove the permission.
+
+        Returns:
+            dict: The updated counter definition.
+        '''
+        cdef = self.reqCounter(iden)
+
+        scope = 'users'
+        ident = self.auth.user(useriden)
+        if ident is None:
+            scope = 'roles'
+            ident = self.auth.role(useriden)
+            if ident is None:
+                raise s_exc.NoSuchIden(mesg=f'Iden {useriden} is not a valid user or role.', iden=useriden)
+
+        # validate against the fetched copy; only the change is pushed
+        await self._setEasyPerm(cdef, scope, ident.iden, level)
+        reqValidCounterDef(cdef)
+
+        cdef = await self._push('counter:set:perm', iden, scope, ident.iden, level)
+        if cdef is None:
+            raise s_exc.NoSuchIden(mesg=f'Counter not found: {iden}', iden=iden)
+
+        return cdef
+
+    @s_nexus.Pusher.onPush('counter:set:perm', reader=False)
+    async def _setCounterPerm(self, iden, scope, useriden, level):
+
+        cdef = self.getCounter(iden)
+        if cdef is None:
+            return None
+
+        perms = cdef['permissions'][scope]
+        if level is None:
+            perms.pop(useriden, None)
+        else:
+            perms[useriden] = level
+
+        reqValidCounterDef(cdef)
+
+        await self.slab.put(s_common.uhex(iden), s_msgpack.en(cdef), db=self.counterdb)
+        return cdef
+
+    async def delCounter(self, iden):
+        '''
+        Delete a counter.
+        '''
+        self.reqCounter(iden)
+        return await self._push('counter:del', iden)
+
+    @s_nexus.Pusher.onPush('counter:del', reader=False)
+    async def _delCounter(self, iden):
+
+        byts = self.slab.pop(s_common.uhex(iden), db=self.counterdb)
+        if byts is None:
+            return None
+
+        return s_msgpack.un(byts)
+
+    @s_cell.from_leader
+    async def getCounterNext(self, iden):
+        '''
+        Return the next value of a counter and advance it.
+
+        Notes:
+            A mirror asks the leader, so every caller gets a distinct value.
+        '''
+        cdef = self.reqCounter(iden)
+        if cdef['next'] >= s_const.COUNTER_MAX:
+            raise s_exc.BadState(mesg=f'Counter {iden} has reached its maximum value.', iden=iden)
+
+        valu = await self._push('counter:next', iden)
+        if valu is None:
+            # the counter was deleted or reached its maximum after the check
+            self.reqCounter(iden)
+            raise s_exc.BadState(mesg=f'Counter {iden} has reached its maximum value.', iden=iden)
+
+        return valu
+
+    @s_nexus.Pusher.onPush('counter:next', passitem=True, reader=False)
+    async def _getCounterNext(self, iden, nexsitem):
+
+        cdef = self.getCounter(iden)
+        if cdef is None:
+            return None
+
+        # a replay of an applied entry returns the value it already issued
+        offs = nexsitem[0]
+        if cdef['nexsoffs'] == offs:
+            return cdef['next'] - 1
+
+        valu = cdef['next']
+        if valu >= s_const.COUNTER_MAX:
+            return None
+
+        cdef['next'] = valu + 1
+        cdef['nexsoffs'] = offs
+
+        await self.slab.put(s_common.uhex(iden), s_msgpack.en(cdef), db=self.counterdb)
+        return valu
+
+    @s_cell.from_leader
+    async def getCounterValue(self, iden):
+        '''
+        Return the value the next call to getCounterNext() returns for a counter.
+
+        Notes:
+            A mirror asks the leader, so the value is never behind it.
+        '''
+        return self.reqCounter(iden)['next']
 
     async def getStormIfaces(self, name):
 
@@ -2164,7 +2494,6 @@ class Cortex(s_oauth.OAuthMixin, s_axon.HasAxon, s_jsonstor.HasJsonStor, s_cell.
         self.stormpkgqueue = await slab.getMultiQueue('storm:pkg:queue', nexsroot=self.nexsroot)
 
     async def _initStormGraphs(self):
-        # TODO we should probably just store this in the cell.slab to save a file handle :D
         path = os.path.join(self.dirn, 'slabs', 'graphs.lmdb')
 
         slab = await self._initSlabFile(path, readonly=self.readonly)
@@ -2297,11 +2626,9 @@ class Cortex(s_oauth.OAuthMixin, s_axon.HasAxon, s_jsonstor.HasJsonStor, s_cell.
         def ctor(runt, runtsafe):
             return s_storm.PureCmd(cdef, runt, runtsafe, pkgdef=pkgdef)
 
-        # TODO unify class ctors and func ctors vs briefs...
         def getCmdBrief():
             return cdef.get('desc', 'No description').strip().split('\n')[0]
 
-        # TODO this is super ugly...
         ctor.getCmdBrief = getCmdBrief
 
         ctor.pkgname = None
@@ -3474,7 +3801,8 @@ class Cortex(s_oauth.OAuthMixin, s_axon.HasAxon, s_jsonstor.HasJsonStor, s_cell.
         # side service state as attributes. the storm package registration is
         # driven by _onStormSvcLink when a link is made.
         ssvc = await s_telepath.ClientV2.anit(sdef.get('url'),
-                                              onlink=functools.partial(self._onStormSvcLink, name))
+                                              onlink=functools.partial(self._onStormSvcLink, name),
+                                              reqvalidcert=self.reqValidCert)
         ssvc.sdef = sdef
         ssvc.name = name  # the cell type name of the service
         ssvc.svcvers = ''  # cell version reported by the service
@@ -3991,36 +4319,16 @@ class Cortex(s_oauth.OAuthMixin, s_axon.HasAxon, s_jsonstor.HasJsonStor, s_cell.
     def _applyExtModel(self, model):
         '''Apply persisted extended model elements to the given DataModel instance.'''
 
-        for typename, basetype, typeopts, typeinfo in self.exttypes.values():
-            try:
-                model.addType(typename, basetype, typeopts, typeinfo)
-            except Exception as e:
-                logger.warning(f'Extended type ({typename}) error: {e}')
+        (forms, errs) = model.addExtTypesForms(self.exttypes.values(), self.extforms.values())
 
-        formchildren = collections.defaultdict(list)
+        for (kind, name, e) in errs:
+            logger.warning(f'Extended {kind} ({name}) error: {e}')
 
-        def addForms(infos):
-            for formname, basetype, typeopts, typeinfo in infos:
-                try:
-                    if model.type(basetype) is None:
-                        formchildren[basetype].append((formname, basetype, typeopts, typeinfo))
-                        continue
-
-                    model.addType(formname, basetype, typeopts, typeinfo)
-                    form = model.addForm(formname, {}, ())
-
-                    if (cinfos := formchildren.pop(formname, None)) is not None:
-                        addForms(cinfos)
-
-                except Exception as e:
-                    logger.warning(f'Extended form ({formname}) error: {e}')
-                else:
-                    if form.type.deprecated:
-                        mesg = f'The extended property {formname} is using a deprecated type {form.type.name} which will' \
-                               f' be removed in 4.0.0'
-                        logger.warning(mesg)
-
-        addForms(self.extforms.values())
+        for form in forms:
+            if form.type.deprecated:
+                mesg = f'The extended property {form.name} is using a deprecated type {form.type.name} which will' \
+                       f' be removed in 4.0.0'
+                logger.warning(mesg)
 
         for form, prop, tdef, info in self.extprops.values():
             try:
@@ -4213,6 +4521,14 @@ class Cortex(s_oauth.OAuthMixin, s_axon.HasAxon, s_jsonstor.HasJsonStor, s_cell.
             mesg = 'Forms may not be array types.'
             raise s_exc.BadFormDef(mesg=mesg, form=formname)
 
+        # strategies may not name extended props, since they are added after extended forms on boot
+        propnames = ()
+        if (pform := self.model.form(basetype)) is not None:
+            propnames = [name for name, prop in pform.props.items() if not prop.isext]
+
+        ifaces = s_types.mergeIfaces(formtype.info.get('interfaces', ()), typeinfo.get('interfaces', ()))
+        self.model.reqFormDeconflict(formname, formtype, ifaces, propnames)
+
         return await self._push('model:form:add', formname, basetype, typeopts, typeinfo)
 
     @s_nexus.Pusher.onPush('model:form:add')
@@ -4221,7 +4537,12 @@ class Cortex(s_oauth.OAuthMixin, s_axon.HasAxon, s_jsonstor.HasJsonStor, s_cell.
             return
 
         self.model.addType(formname, basetype, typeopts, typeinfo)
-        self.model.addForm(formname, typeinfo, ())
+
+        try:
+            self.model.addForm(formname, typeinfo, ())
+        except Exception:
+            self.model.delType(formname)
+            raise
 
         if not self.readonly:
             self.extforms.set(formname, (formname, basetype, typeopts, typeinfo))
@@ -4644,13 +4965,6 @@ class Cortex(s_oauth.OAuthMixin, s_axon.HasAxon, s_jsonstor.HasJsonStor, s_cell.
 
         self.deprlocks = self.cortexdata.getSubKeyVal('model:deprlocks:')
         self.modellocks = self.cortexdata.getSubKeyVal('model:locks:')
-
-        # TODO: 3.0.0 conversion will truncate this hive key
-
-        if self.inaugural:
-            locks = ()
-            for k, v in locks:
-                await self._hndlsetDeprLock(k, v)
 
         for name, locked in self.deprlocks.items():
 
@@ -6165,7 +6479,7 @@ class Cortex(s_oauth.OAuthMixin, s_axon.HasAxon, s_jsonstor.HasJsonStor, s_cell.
         async def push():
             taskname = f'layer push: {layr.iden} {iden}'
             async with await self.boss.promote(taskname, self.auth.rootuser, background=True):
-                async with await s_telepath.openurl(url) as proxy:
+                async with await s_telepath.openurl(url, reqvalidcert=self.reqValidCert) as proxy:
                     celliden = await proxy.getCellIden()
                     src = await self.getLayerNodeEditGenr(layr)
                     await self._pushBulkEdits(src, proxy, pdef, compat=(celliden != self.iden))
@@ -6180,7 +6494,7 @@ class Cortex(s_oauth.OAuthMixin, s_axon.HasAxon, s_jsonstor.HasJsonStor, s_cell.
         async def pull():
             taskname = f'layer pull: {layr.iden} {iden}'
             async with await self.boss.promote(taskname, self.auth.rootuser, background=True):
-                async with await s_telepath.openurl(url) as proxy:
+                async with await s_telepath.openurl(url, reqvalidcert=self.reqValidCert) as proxy:
                     celliden = await proxy.getCellIden()
                     src = proxy.syncNodeEdits
                     await self._pushBulkEdits(src, layr, pdef, compat=(celliden != self.iden))
@@ -7259,7 +7573,6 @@ class Cortex(s_oauth.OAuthMixin, s_axon.HasAxon, s_jsonstor.HasJsonStor, s_cell.
             'libraries': s_stormtypes.registry.getLibDocs(),
             'types': s_stormtypes.registry.getTypeDocs(),
             'commands': cmds,
-            # 'packages': ...  # TODO - Support inline information for packages?
         }
         self._stormdocs = ret
         return ret
@@ -8895,7 +9208,8 @@ class HasCore:
         # returns a live proxy via the telepath client; a cell configured
         # without an AHA client fails to resolve the cortex only when it is
         # actually used.
-        self._has_core_client = await s_telepath.ClientV2.anit('aha://cortex...', onlink=self._onLinkCore)
+        self._has_core_client = await s_telepath.ClientV2.anit('aha://cortex...', onlink=self._onLinkCore,
+                                                              reqvalidcert=self.reqValidCert)
         self.onfini(self._has_core_client)
 
         # set up our cortex before delegating so the rest of the storage init

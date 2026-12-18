@@ -71,7 +71,6 @@ modeldefs = (
                         'doc': 'Input value to a smart contract call.'}),
                     ('contract:output', ('file:bytes', {}), {
                         'doc': 'Output value of a smart contract call.'}),
-                    # TODO break out args/retvals and maybe make humon repr?
                 ),
                 'doc': 'An individual crypto currency transaction recorded on the blockchain.'}),
 
@@ -149,7 +148,6 @@ modeldefs = (
                         'doc': 'The ERC-20 token symbol.'}),
                     ('token:totalsupply', ('hugenum', {}), {
                         'doc': 'The ERC-20 totalSupply value.'}),
-                    # TODO methods, ABI conventions, source/disassembly
                 ),
                 'doc': 'A smart contract.'}),
 
@@ -344,8 +342,6 @@ modeldefs = (
                 ),
                 'doc': 'A smart contract effect which swaps one token or currency for another.'}),
 
-            # TODO crypto:smart:effect:call - call another smart contract
-            # TODO crypto:smart:effect:giveproxy - grant your proxy for a token based vote
             ('crypto:payment:input', ('guid', {}), {
                 'props': (
                     ('index', ('int', {}), {
@@ -591,7 +587,6 @@ modeldefs = (
                 ),
                 'doc': 'A generic cryptographic key.'}),
 
-            # TODO DH / ECDH / ECDHE
             ('crypto:key:rsa', ('guid', {}), {
                 'template': {'title': 'RSA key pair'},
                 'interfaces': (
@@ -773,7 +768,8 @@ modeldefs = (
 
                     ('key', (
                             ('crypto:key:rsa', {}),
-                            ('crypto:key:dsa', {})
+                            ('crypto:key:dsa', {}),
+                            ('crypto:key:ecdsa', {}),
                         ), {
                         'doc': 'The public key embedded in the certificate.'}),
 

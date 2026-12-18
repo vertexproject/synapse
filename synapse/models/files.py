@@ -404,8 +404,6 @@ modeldefs = (
 
                     ('creator', ('it:host:account', {}), {
                         'doc': 'The host account which created the file.'}),
-
-                    # TODO: volume=<it:host:volume>?
                 ),
                 'doc': 'A file entry contained by a host filesystem.'}),
 
@@ -1026,9 +1024,6 @@ modeldefs = (
 
             (('file:bytes', 'uses', 'meta:technique'), {
                 'doc': 'The source file uses the target technique.'}),
-
-            # FIXME picturable?
-            # (('file:mime:image', 'imageof', None), {
         ),
     },
 )

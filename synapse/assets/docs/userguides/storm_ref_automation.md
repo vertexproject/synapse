@@ -171,7 +171,7 @@ You want to use a one-time cron job that runs during off hours to perform some d
 
 ```stormdoc
 storm> cron.at --hour 2 { inet:ip:version=4 +:type=unicast -:place:loc | maxmind }
-Created cron job: 1579c1e0e2d09ab950c4151cfcb7764a
+Created cron job: 2ccee5c964269d6cad38852d32ba35ce
 ```
 
 > [!TIP]
@@ -183,8 +183,8 @@ We can view the details of this cron job using the `cron.list` command:
 storm> cron.list
  creator                   user                      iden        view        en?  rpt?  now?  err?  # start  last start        last end          query 
 #######################################################################################################################################################
- root                      root                      a6eb7050..  4e1ce247..  Y    N     N           0        Never             Never             inet:ip:version=4 +:type=unicast -:place:loc | maxmind 
- root                      root                      1579c1e0..  4e1ce247..  Y    N     N           0        Never             Never             inet:ip:version=4 +:type=unicast -:place:loc | maxmind 
+ root                      root                      c77dd349..  f65464b2..  Y    N     N           0        Never             Never             inet:ip:version=4 +:type=unicast -:place:loc | maxmind 
+ root                      root                      2ccee5c9..  f65464b2..  Y    N     N           0        Never             Never             inet:ip:version=4 +:type=unicast -:place:loc | maxmind 
 ```
 
 The output of `cron.list` includes the following columns:
@@ -211,7 +211,7 @@ You want to create a cron job that will run every hour to download the latest MI
 
 ```stormdoc
 storm> cron.add hourly@:00 { misp.sync }
-Created cron job: c81397244e6fa539a1663ef0abf5bf8e
+Created cron job: b88e525d08ee612574e246fc7c25fb62
 ```
 
 > [!TIP]
@@ -223,7 +223,7 @@ You routinely attempt to download samples of newly identified malware from a thi
 
 ```stormdoc
 storm> cron.add weekly/tue,thu,sat@20:00 { file:bytes#cno.mal -$lib.axon.has(:sha256) | malwarebazaar.download }
-Created cron job: 94f39ec7f1dfb9479432dc7f970f12e5
+Created cron job: ca0a95a528d03536c0fa66dc21fe67dd
 ```
 
 > [!TIP]
@@ -365,7 +365,7 @@ You have identified a handful of IP addresses that are used as sinkhole infrastr
 
 ```stormdoc
 storm> trigger.add prop:set --name 'Tag sinkholed FQDNs based on known sinkhole IPs' --prop inet:dns:a:ip { +{ -> inet:ip +#cno.infra.dns.sink.hole } :fqdn -> inet:fqdn [ +#cno.infra.dns.sink.holed ] }
-Added trigger: f7e4a799139c583671e0024943bddc60
+Added trigger: e1a37684f7abd353fe87d1108bed4943
 ```
 
 > [!TIP]
@@ -377,7 +377,7 @@ We can view the newly created trigger using `trigger.list`:
 storm> trigger.list
  creator                   user                      iden                              view         en?  async?  cond       object                            storm query 
 ##########################################################################################################################################################################
- root                      root                      f7e4a799139c583671e0024943bddc60  4e1ce247...  Y    N       prop:set   inet:dns:a:ip                     +{ -> inet:ip +#cno.infra.dns.sink.hole } :fqdn -> inet:fqdn [ +#cno.infra.dns.sink.holed ] 
+ root                      root                      e1a37684f7abd353fe87d1108bed4943  f65464b2...  Y    N       prop:set   inet:dns:a:ip                     +{ -> inet:ip +#cno.infra.dns.sink.hole } :fqdn -> inet:fqdn [ +#cno.infra.dns.sink.holed ] 
 ```
 
 The output of `trigger.list` includes the following columns:
@@ -398,7 +398,7 @@ Whenever an IP node is added to Synapse, you want to immediately retrieve the as
 
 ```stormdoc
 storm> trigger.add node:add --name 'Basic IP enrichment' --form inet:ip { maxmind | nettools.dns }
-Added trigger: afc8cc20be1d7714704b814fb51aa719
+Added trigger: f7d42643e096ddb483b313d810576e3e
 ```
 
 > [!TIP]
@@ -414,7 +414,7 @@ If the object `-(used)>` in the attack has an associated TTP tag (such as `#cno.
 
 ```stormdoc
 storm> trigger.add edge:add --name 'Link technique with attack'--verb used --form risk:attack { $attack=$node { yield $auto.opts.n2nid -> # -> meta:technique:tag [ <(used)+ $attack ] } }
-Added trigger: f5acb8650c9515b6fc086bf7bd7b69c1
+Added trigger: eb9ece09622eaf45ce09a18dfdcfe566
 ```
 
 > [!TIP]
@@ -449,7 +449,7 @@ When you associate a file with a malware family, you record that assessment on t
 
 ```stormdoc
 storm> trigger.add tag:add --name 'Push malware tags from file to hashes' --form file:bytes --tag cno.mal.** { tee { :md5 -> crypto:hash:md5 } { :sha1 -> crypto:hash:sha1 } { :sha256 -> crypto:hash:sha256 } { :sha512 -> crypto:hash:sha512 } | [ +#$auto.opts.tag ] }
-Added trigger: d57a7b684a95206a9fdd92fb63659f80
+Added trigger: 4d7112fcf36a6793aa5d2c36c5d86d3e
 ```
 
 > [!TIP]
@@ -463,7 +463,7 @@ Similar to the example above, when your assessment changes and you want to **rem
 
 ```stormdoc
 storm> trigger.add tag:add --name 'Untag hashes when untagging a file' --form file:bytes --tag cno.mal.** { tee { :md5 -> crypto:hash:md5 } { :sha1 -> crypto:hash:sha1 } { :sha256 -> crypto:hash:sha256 } { :sha512 -> crypto:hash:sha512 } | [ -#$auto.opts.tag ] }
-Added trigger: dec71f8c0d0a3ba9de6a15c7f2054384
+Added trigger: c77be5937749f62df2796b422a483537
 ```
 
 > [!TIP]
@@ -512,7 +512,7 @@ Similarly, if you execute additional Storm inline after the macro runs, that Sto
   - All users can see (read) and execute any macro. If a user attempts to execute a macro that performs actions for which the user does not have permissions, the macro will fail with an `AuthDeny` error.
 
   > [!TIP]
-  > Macro permissions can be modified / managed by using the [`$lib.macro.grant()`](../stormtypes_libs.md#stormlibs-lib-macro-grant) library. (In Optic, individual macro permissions can be managed through the [Storm Editor Tool](/docs/synapse-enterprise-optic/latest/user_interface/userguides/storm_editor_tool.md).) Macros support Synapse's [easy permissions](../adminguide.md#admin_bkd_easyperms) (easy perms) convention for setting simplified permissions on objects. You must be **admin** of a macro to modify its permissions. See the [Examples](storm_ref_automation.md#auto-macro-examples) section below for examples of modifying macro permissions.
+  > Macro permissions can be modified / managed by using the [`macro.grant`](storm_ref_cmd.md#storm-macro-grant) command or the [`$lib.macro.grant()`](../stormtypes_libs.md#stormlibs-lib-macro-grant) library. (In Optic, individual macro permissions can be managed through the [Storm Editor Tool](/docs/synapse-enterprise-optic/latest/user_interface/userguides/storm_editor_tool.md).) Macros support Synapse's [easy permissions](../adminguide.md#admin_bkd_easyperms) (easy perms) convention for setting simplified permissions on objects. You must be **admin** of a macro to modify its permissions. See the [Examples](storm_ref_automation.md#auto-macro-examples) section below for examples of modifying macro permissions.
 
 - **Managing Macros.** Macros can be created, viewed, and managed using the various Storm [macro](storm_ref_cmd.md#storm-macro) commands or the [`$lib.macro`](../stormtypes_libs.md#stormlibs-lib-macro) libraries. In [Optic](../glossary.md#gloss-optic), macros can be created and edited using the [Storm Editor Tool](/docs/synapse-enterprise-optic/latest/user_interface/userguides/storm_editor_tool.md).
 
@@ -531,7 +531,7 @@ Macros are a convenient way to save and run frequently used Storm without having
 
 ### Syntax
 
-In Storm, macros are created, modified, viewed, and deleted using the Storm [macro](storm_ref_cmd.md#storm-macro) commands. Permissions for macros are managed using the [`$lib.macro.grant()`](../stormtypes_libs.md#stormlibs-lib-macro-grant) library.
+In Storm, macros are created, modified, viewed, and deleted using the Storm [macro](storm_ref_cmd.md#storm-macro) commands. Permissions for macros are managed using the [`macro.grant`](storm_ref_cmd.md#storm-macro-grant) command or the [`$lib.macro.grant()`](../stormtypes_libs.md#stormlibs-lib-macro-grant) library.
 
 In [Optic](../glossary.md#gloss-optic), macros and their permissions can also be managed through the [Storm Editor Tool](/docs/synapse-enterprise-optic/latest/user_interface/userguides/storm_editor_tool.md).
 
@@ -668,7 +668,7 @@ Instead of running multiple Storm commands, an analyst can now run a single macr
 
 **Modify macro permissions - examples**
 
-You can modify permissions on a macro using the [`$lib.macro.grant()`](../stormtypes_libs.md#stormlibs-lib-macro-grant) library to grant (or revoke) access. (In [Optic](../glossary.md#gloss-optic), individual macro permissions can be managed through the [Storm Editor Tool](/docs/synapse-enterprise-optic/latest/user_interface/userguides/storm_editor_tool.md).) Use the [`$lib.auth.users.byname()`](../stormtypes_libs.md#stormlibs-lib-auth-users-byname) and [`$lib.auth.roles.byname()`](../stormtypes_libs.md#stormlibs-lib-auth-roles-byname) libraries to obtain a user or role object and retrieve the associated identifier (iden).
+You can modify permissions on a macro using the [`macro.grant`](storm_ref_cmd.md#storm-macro-grant) command or the [`$lib.macro.grant()`](../stormtypes_libs.md#stormlibs-lib-macro-grant) library to grant (or revoke) access. For example, `macro.grant foobar --user ron --level read` gives the user `ron` read access to the macro `foobar`, and `macro.grant foobar --user ron --revoke` removes that access. (In [Optic](../glossary.md#gloss-optic), individual macro permissions can be managed through the [Storm Editor Tool](/docs/synapse-enterprise-optic/latest/user_interface/userguides/storm_editor_tool.md).) Use the [`$lib.auth.users.byname()`](../stormtypes_libs.md#stormlibs-lib-auth-users-byname) and [`$lib.auth.roles.byname()`](../stormtypes_libs.md#stormlibs-lib-auth-roles-byname) libraries to obtain a user or role object and retrieve the associated identifier (iden).
 
 Make user "ron the cat" co-admin of the `sinkhole.check` macro:
 

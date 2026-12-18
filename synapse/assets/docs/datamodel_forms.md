@@ -2630,7 +2630,7 @@ The base type for the form can be found at [`crypto:x509:cert`](datamodel_types.
 
 | name | type | doc | opts |
 |---|---|---|---|
-| `:key` | [`crypto:key:rsa`](datamodel_types.md#dm-type-crypto-key-rsa) or [`crypto:key:dsa`](datamodel_types.md#dm-type-crypto-key-dsa) | The public key embedded in the certificate. |  |
+| `:key` | [`crypto:key:rsa`](datamodel_types.md#dm-type-crypto-key-rsa) or [`crypto:key:dsa`](datamodel_types.md#dm-type-crypto-key-dsa) or [`crypto:key:ecdsa`](datamodel_types.md#dm-type-crypto-key-ecdsa) | The public key embedded in the certificate. |  |
 | `:file` | [`file:bytes`](datamodel_types.md#dm-type-file-bytes) | The file that the certificate metadata was parsed from. |  |
 | `:subject` | [`title`](datamodel_types.md#dm-type-title) | The subject identifier, commonly in X.500/LDAP format, to which the certificate was issued. |  |
 | `:subject:rdns` | array of [`crypto:x509:rdn`](datamodel_types.md#dm-type-crypto-x509-rdn) | The decomposed RDN parts of the certificate subject Distinguished Name (DN). |  |
@@ -3137,6 +3137,16 @@ The base type for the form can be found at [`doc:report`](datamodel_types.md#dm-
 | `:publisher` | [`entity:actor`](datamodel_types.md#dm-type-entity-actor) | The entity which published the report. |  |
 | `:publisher:name` | [`entity:name`](datamodel_types.md#dm-type-entity-name) | The name of the entity which published the report. |  |
 | `:topics` | array of [`meta:topic`](datamodel_types.md#dm-type-meta-topic) | The topics discussed in the report. |  |
+
+**Deconfliction Strategies:**
+
+Guid deconfliction strategies, in precedence order:
+
+| name | props | unsets |
+|---|---|---|
+| by publisher and id | `:publisher:name`, `:id` | |
+| by publisher and url | `:publisher:name`, `:url` | |
+
 
 **Target Edges:**
 
@@ -5284,6 +5294,16 @@ The base type for the form can be found at [`entity:campaign`](datamodel_types.m
 | `:reporter:published` | [`time`](datamodel_types.md#dm-type-time) | The time when the reporter published the campaign. | virts: `(('precision', ('timeprecision', {}), {'doc': 'The precision for display and rounding the time.'}),)` |
 | `:seen` | [`ival`](datamodel_types.md#dm-type-ival) | The campaign was observed during the time interval. | virts: `(('min', ('time', {}), {'doc': 'The starting time of the interval.'}), ('max', ('time', {}), {'doc': 'The ending time of the interval.'}), ('duration', ('duration', {}), {'doc': 'The duration of the interval.'}), ('precision', ('timeprecision', {}), {'doc': 'The precision for display and rounding the times.'}))` |
 
+**Deconfliction Strategies:**
+
+Guid deconfliction strategies, in precedence order:
+
+| name | props | unsets |
+|---|---|---|
+| by reporter and id | `:reporter:name`, `:id` | |
+| by reporter and name | `:reporter:name`, `:name` | |
+
+
 **Source Edges:**
 
 | source | verb | target | doc |
@@ -5498,6 +5518,17 @@ The base type for the form can be found at [`entity:contact`](datamodel_types.md
 | `:place:country` | [`pol:country`](datamodel_types.md#dm-type-pol-country) | The country where the contact was located. |  |
 | `:place:country:code` | [`iso:3166:alpha2`](datamodel_types.md#dm-type-iso-3166-alpha2) | The country code where the contact was located. |  |
 | `:seen` | [`ival`](datamodel_types.md#dm-type-ival) | The contact was observed during the time interval. | virts: `(('min', ('time', {}), {'doc': 'The starting time of the interval.'}), ('max', ('time', {}), {'doc': 'The ending time of the interval.'}), ('duration', ('duration', {}), {'doc': 'The duration of the interval.'}), ('precision', ('timeprecision', {}), {'doc': 'The precision for display and rounding the times.'}))` |
+
+**Deconfliction Strategies:**
+
+Guid deconfliction strategies, in precedence order:
+
+| name | props | unsets |
+|---|---|---|
+| by type and id | `:type`, `:id` | |
+| by type and name | `:type`, `:name` | |
+| by type and email | `:type`, `:email` | |
+
 
 **Source Edges:**
 
@@ -5921,6 +5952,16 @@ The base type for the form can be found at [`entity:goal`](datamodel_types.md#dm
 | `:reporter:updated` | [`time`](datamodel_types.md#dm-type-time) | The time when the goal was last updated. | virts: `(('precision', ('timeprecision', {}), {'doc': 'The precision for display and rounding the time.'}),)` |
 | `:reporter:published` | [`time`](datamodel_types.md#dm-type-time) | The time when the reporter published the goal. | virts: `(('precision', ('timeprecision', {}), {'doc': 'The precision for display and rounding the time.'}),)` |
 
+**Deconfliction Strategies:**
+
+Guid deconfliction strategies, in precedence order:
+
+| name | props | unsets |
+|---|---|---|
+| by reporter and id | `:reporter:name`, `:id` | |
+| by reporter and name | `:reporter:name`, `:name` | |
+
+
 **Target Edges:**
 
 | source | verb | target | doc |
@@ -5976,6 +6017,16 @@ The base type for the form can be found at [`entity:goal:financial`](datamodel_t
 | `:reporter:updated` | [`time`](datamodel_types.md#dm-type-time) | The time when the financial goal was last updated. | virts: `(('precision', ('timeprecision', {}), {'doc': 'The precision for display and rounding the time.'}),)` |
 | `:reporter:published` | [`time`](datamodel_types.md#dm-type-time) | The time when the reporter published the financial goal. | virts: `(('precision', ('timeprecision', {}), {'doc': 'The precision for display and rounding the time.'}),)` |
 
+**Deconfliction Strategies:**
+
+Guid deconfliction strategies, in precedence order:
+
+| name | props | unsets |
+|---|---|---|
+| by reporter and id | `:reporter:name`, `:id` | |
+| by reporter and name | `:reporter:name`, `:name` | |
+
+
 **Target Edges:**
 
 | source | verb | target | doc |
@@ -6030,6 +6081,16 @@ The base type for the form can be found at [`entity:goal:people`](datamodel_type
 | `:reporter:supersedes` | array of [`entity:goal:people`](datamodel_types.md#dm-type-entity-goal-people) | An array of people goal nodes which are superseded by this people goal. |  |
 | `:reporter:updated` | [`time`](datamodel_types.md#dm-type-time) | The time when the people goal was last updated. | virts: `(('precision', ('timeprecision', {}), {'doc': 'The precision for display and rounding the time.'}),)` |
 | `:reporter:published` | [`time`](datamodel_types.md#dm-type-time) | The time when the reporter published the people goal. | virts: `(('precision', ('timeprecision', {}), {'doc': 'The precision for display and rounding the time.'}),)` |
+
+**Deconfliction Strategies:**
+
+Guid deconfliction strategies, in precedence order:
+
+| name | props | unsets |
+|---|---|---|
+| by reporter and id | `:reporter:name`, `:id` | |
+| by reporter and name | `:reporter:name`, `:name` | |
+
 
 **Target Edges:**
 
@@ -6285,6 +6346,15 @@ The base type for the form can be found at [`entity:motive`](datamodel_types.md#
 | `:activity` | [`base:activity`](datamodel_types.md#dm-type-base-activity) | A parent activity which includes this activity. |  |
 | `:actor` | [`entity:actor`](datamodel_types.md#dm-type-entity-actor) | The actor who carried out the action. |  |
 | `:actor:name` | [`entity:name`](datamodel_types.md#dm-type-entity-name) | The name of the actor who carried out the action. |  |
+
+**Deconfliction Strategies:**
+
+Guid deconfliction strategies, in precedence order:
+
+| name | props | unsets |
+|---|---|---|
+| by actor and goal | `:actor`, `:goal` | |
+
 
 **Source Edges:**
 
@@ -6683,6 +6753,16 @@ The base type for the form can be found at [`entity:relationship`](datamodel_typ
 | `:reporter:supersedes` | array of [`entity:relationship`](datamodel_types.md#dm-type-entity-relationship) | An array of relationship nodes which are superseded by this relationship. |  |
 | `:reporter:updated` | [`time`](datamodel_types.md#dm-type-time) | The time when the relationship was last updated. | virts: `(('precision', ('timeprecision', {}), {'doc': 'The precision for display and rounding the time.'}),)` |
 | `:reporter:published` | [`time`](datamodel_types.md#dm-type-time) | The time when the reporter published the relationship. | virts: `(('precision', ('timeprecision', {}), {'doc': 'The precision for display and rounding the time.'}),)` |
+
+**Deconfliction Strategies:**
+
+Guid deconfliction strategies, in precedence order:
+
+| name | props | unsets |
+|---|---|---|
+| by reporter and id | `:reporter:name`, `:id` | |
+| by reporter and name | `:reporter:name`, `:name` | |
+
 
 **Target Edges:**
 
@@ -8988,6 +9068,16 @@ The base type for the form can be found at [`geo:place`](datamodel_types.md#dm-t
 | `:country` | [`pol:country`](datamodel_types.md#dm-type-pol-country) | The country where the place was located. |  |
 | `:country:code` | [`iso:3166:alpha2`](datamodel_types.md#dm-type-iso-3166-alpha2) | The country code where the place was located. |  |
 
+**Deconfliction Strategies:**
+
+Guid deconfliction strategies, in precedence order:
+
+| name | props | unsets |
+|---|---|---|
+| by name and id | `:name`, `:id` | |
+| by name | `:name` | |
+
+
 **Source Edges:**
 
 | source | verb | target | doc |
@@ -9310,6 +9400,16 @@ The base type for the form can be found at [`ind:industry`](datamodel_types.md#d
 | `:reporter:supersedes` | array of [`ind:industry`](datamodel_types.md#dm-type-ind-industry) | An array of industry nodes which are superseded by this industry. |  |
 | `:reporter:updated` | [`time`](datamodel_types.md#dm-type-time) | The time when the industry was last updated. | virts: `(('precision', ('timeprecision', {}), {'doc': 'The precision for display and rounding the time.'}),)` |
 | `:reporter:published` | [`time`](datamodel_types.md#dm-type-time) | The time when the reporter published the industry. | virts: `(('precision', ('timeprecision', {}), {'doc': 'The precision for display and rounding the time.'}),)` |
+
+**Deconfliction Strategies:**
+
+Guid deconfliction strategies, in precedence order:
+
+| name | props | unsets |
+|---|---|---|
+| by reporter and id | `:reporter:name`, `:id` | |
+| by reporter and name | `:reporter:name`, `:name` | |
+
 
 **Target Edges:**
 
@@ -18739,6 +18839,18 @@ The base type for the form can be found at [`it:hardware`](datamodel_types.md#dm
 | `:seen` | [`ival`](datamodel_types.md#dm-type-ival) | The hardware was observed during the time interval. | virts: `(('min', ('time', {}), {'doc': 'The starting time of the interval.'}), ('max', ('time', {}), {'doc': 'The ending time of the interval.'}), ('duration', ('duration', {}), {'doc': 'The duration of the interval.'}), ('precision', ('timeprecision', {}), {'doc': 'The precision for display and rounding the times.'}))` |
 | `:model` | [`biz:model`](datamodel_types.md#dm-type-biz-model) | The model number or name of the hardware. |  |
 
+**Deconfliction Strategies:**
+
+Guid deconfliction strategies, in precedence order:
+
+| name | props | unsets |
+|---|---|---|
+| by reporter, id, and version | `:reporter:name`, `:id`, `:version` | |
+| by reporter, name, and version | `:reporter:name`, `:name`, `:version` | |
+| by reporter and id | `:reporter:name`, `:id` | `:version` |
+| by reporter and name | `:reporter:name`, `:name` | `:version` |
+
+
 **Source Edges:**
 
 | source | verb | target | doc |
@@ -21421,6 +21533,18 @@ The base type for the form can be found at [`it:software`](datamodel_types.md#dm
 | `:creator:name` | [`entity:name`](datamodel_types.md#dm-type-entity-name) | The name of the primary actor which created the software. |  |
 | `:seen` | [`ival`](datamodel_types.md#dm-type-ival) | The software was observed during the time interval. | virts: `(('min', ('time', {}), {'doc': 'The starting time of the interval.'}), ('max', ('time', {}), {'doc': 'The ending time of the interval.'}), ('duration', ('duration', {}), {'doc': 'The duration of the interval.'}), ('precision', ('timeprecision', {}), {'doc': 'The precision for display and rounding the times.'}))` |
 
+**Deconfliction Strategies:**
+
+Guid deconfliction strategies, in precedence order:
+
+| name | props | unsets |
+|---|---|---|
+| by reporter, id, and version | `:reporter:name`, `:id`, `:version` | |
+| by reporter, name, and version | `:reporter:name`, `:name`, `:version` | |
+| by reporter and id | `:reporter:name`, `:id` | `:version` |
+| by reporter and name | `:reporter:name`, `:name` | `:version` |
+
+
 **Source Edges:**
 
 | source | verb | target | doc |
@@ -22723,6 +22847,16 @@ The base type for the form can be found at [`meta:cluster`](datamodel_types.md#d
 | `:reporter:updated` | [`time`](datamodel_types.md#dm-type-time) | The time when the cluster was last updated. | virts: `(('precision', ('timeprecision', {}), {'doc': 'The precision for display and rounding the time.'}),)` |
 | `:reporter:published` | [`time`](datamodel_types.md#dm-type-time) | The time when the reporter published the cluster. | virts: `(('precision', ('timeprecision', {}), {'doc': 'The precision for display and rounding the time.'}),)` |
 
+**Deconfliction Strategies:**
+
+Guid deconfliction strategies, in precedence order:
+
+| name | props | unsets |
+|---|---|---|
+| by reporter and id | `:reporter:name`, `:id` | |
+| by reporter and name | `:reporter:name`, `:name` | |
+
+
 **Target Edges:**
 
 | source | verb | target | doc |
@@ -23484,6 +23618,16 @@ The base type for the form can be found at [`meta:technique`](datamodel_types.md
 | `:reporter:updated` | [`time`](datamodel_types.md#dm-type-time) | The time when the technique was last updated. | virts: `(('precision', ('timeprecision', {}), {'doc': 'The precision for display and rounding the time.'}),)` |
 | `:reporter:published` | [`time`](datamodel_types.md#dm-type-time) | The time when the reporter published the technique. | virts: `(('precision', ('timeprecision', {}), {'doc': 'The precision for display and rounding the time.'}),)` |
 | `:seen` | [`ival`](datamodel_types.md#dm-type-ival) | The technique was observed during the time interval. | virts: `(('min', ('time', {}), {'doc': 'The starting time of the interval.'}), ('max', ('time', {}), {'doc': 'The ending time of the interval.'}), ('duration', ('duration', {}), {'doc': 'The duration of the interval.'}), ('precision', ('timeprecision', {}), {'doc': 'The precision for display and rounding the times.'}))` |
+
+**Deconfliction Strategies:**
+
+Guid deconfliction strategies, in precedence order:
+
+| name | props | unsets |
+|---|---|---|
+| by reporter and id | `:reporter:name`, `:id` | |
+| by reporter and name | `:reporter:name`, `:name` | |
+
 
 **Source Edges:**
 
@@ -24878,6 +25022,15 @@ The base type for the form can be found at [`ou:org`](datamodel_types.md#dm-type
 | `:place:country` | [`pol:country`](datamodel_types.md#dm-type-pol-country) | The country where the organization was located. |  |
 | `:place:country:code` | [`iso:3166:alpha2`](datamodel_types.md#dm-type-iso-3166-alpha2) | The country code where the organization was located. |  |
 
+**Deconfliction Strategies:**
+
+Guid deconfliction strategies, in precedence order:
+
+| name | props | unsets |
+|---|---|---|
+| by name | `:name` | |
+
+
 **Source Edges:**
 
 | source | verb | target | doc |
@@ -25755,6 +25908,16 @@ The base type for the form can be found at [`pol:country`](datamodel_types.md#dm
 | `:period` | [`ival`](datamodel_types.md#dm-type-ival) | The period over which the country existed. | virts: `(('min', ('time', {}), {'doc': 'The starting time of the interval.'}), ('max', ('time', {}), {'doc': 'The ending time of the interval.'}), ('duration', ('duration', {}), {'doc': 'The duration of the interval.'}), ('precision', ('timeprecision', {}), {'doc': 'The precision for display and rounding the times.'}))` |
 | `:vitals` | [`pol:vitals`](datamodel_types.md#dm-type-pol-vitals) | The most recent known vitals for the country. |  |
 | `:currencies` | array of [`econ:currency`](datamodel_types.md#dm-type-econ-currency) | The official currencies used in the country. |  |
+
+**Deconfliction Strategies:**
+
+Guid deconfliction strategies, in precedence order:
+
+| name | props | unsets |
+|---|---|---|
+| by code | `:code` | |
+| by name | `:name` | |
+
 
 **Target Edges:**
 
@@ -26747,6 +26910,16 @@ The base type for the form can be found at [`risk:alert`](datamodel_types.md#dm-
 | `:assignee` | [`entity:actor`](datamodel_types.md#dm-type-entity-actor) | The actor who is assigned to complete the alert. |  |
 | `:activity` | [`base:activity`](datamodel_types.md#dm-type-base-activity) | A parent activity which includes this alert. |  |
 
+**Deconfliction Strategies:**
+
+Guid deconfliction strategies, in precedence order:
+
+| name | props | unsets |
+|---|---|---|
+| by created, id, and platform | `:created`, `:id`, `:platform` | |
+| by created and id | `:created`, `:id` | |
+
+
 **Source Edges:**
 
 | source | verb | target | doc |
@@ -26910,6 +27083,16 @@ The base type for the form can be found at [`risk:attack`](datamodel_types.md#dm
 | `:discoverer` | [`entity:actor`](datamodel_types.md#dm-type-entity-actor) | The earliest known actor which discovered the attack. |  |
 | `:discovered` | [`time`](datamodel_types.md#dm-type-time) | The earliest known time when the attack was discovered. | virts: `(('precision', ('timeprecision', {}), {'doc': 'The precision for display and rounding the time.'}),)` |
 
+**Deconfliction Strategies:**
+
+Guid deconfliction strategies, in precedence order:
+
+| name | props | unsets |
+|---|---|---|
+| by reporter and id | `:reporter:name`, `:id` | |
+| by reporter and name | `:reporter:name`, `:name` | |
+
+
 **Source Edges:**
 
 | source | verb | target | doc |
@@ -27029,6 +27212,16 @@ The base type for the form can be found at [`risk:compromise`](datamodel_types.m
 | `:victim:name` | [`entity:name`](datamodel_types.md#dm-type-entity-name) | The name of the victim of the compromise. |  |
 | `:discoverer` | [`entity:actor`](datamodel_types.md#dm-type-entity-actor) | The earliest known actor which discovered the compromise. |  |
 | `:discovered` | [`time`](datamodel_types.md#dm-type-time) | The earliest known time when the compromise was discovered. | virts: `(('precision', ('timeprecision', {}), {'doc': 'The precision for display and rounding the time.'}),)` |
+
+**Deconfliction Strategies:**
+
+Guid deconfliction strategies, in precedence order:
+
+| name | props | unsets |
+|---|---|---|
+| by reporter and id | `:reporter:name`, `:id` | |
+| by reporter and name | `:reporter:name`, `:name` | |
+
 
 **Source Edges:**
 
@@ -27153,6 +27346,16 @@ The base type for the form can be found at [`risk:extortion`](datamodel_types.md
 | `:victim` | [`entity:actor`](datamodel_types.md#dm-type-entity-actor) | The victim of the extortion. |  |
 | `:victim:name` | [`entity:name`](datamodel_types.md#dm-type-entity-name) | The name of the victim of the extortion. |  |
 
+**Deconfliction Strategies:**
+
+Guid deconfliction strategies, in precedence order:
+
+| name | props | unsets |
+|---|---|---|
+| by reporter and id | `:reporter:name`, `:id` | |
+| by reporter and name | `:reporter:name`, `:name` | |
+
+
 **Source Edges:**
 
 | source | verb | target | doc |
@@ -27273,6 +27476,16 @@ The base type for the form can be found at [`risk:leak`](datamodel_types.md#dm-t
 | `:reporter:published` | [`time`](datamodel_types.md#dm-type-time) | The time when the reporter published the leak. | virts: `(('precision', ('timeprecision', {}), {'doc': 'The precision for display and rounding the time.'}),)` |
 | `:victim` | [`entity:actor`](datamodel_types.md#dm-type-entity-actor) | The victim of the leak. |  |
 | `:victim:name` | [`entity:name`](datamodel_types.md#dm-type-entity-name) | The name of the victim of the leak. |  |
+
+**Deconfliction Strategies:**
+
+Guid deconfliction strategies, in precedence order:
+
+| name | props | unsets |
+|---|---|---|
+| by reporter and id | `:reporter:name`, `:id` | |
+| by reporter and name | `:reporter:name`, `:name` | |
+
 
 **Source Edges:**
 
@@ -27536,6 +27749,16 @@ The base type for the form can be found at [`risk:mitigation`](datamodel_types.m
 | `:reporter:published` | [`time`](datamodel_types.md#dm-type-time) | The time when the reporter published the mitigation. | virts: `(('precision', ('timeprecision', {}), {'doc': 'The precision for display and rounding the time.'}),)` |
 | `:seen` | [`ival`](datamodel_types.md#dm-type-ival) | The mitigation was observed during the time interval. | virts: `(('min', ('time', {}), {'doc': 'The starting time of the interval.'}), ('max', ('time', {}), {'doc': 'The ending time of the interval.'}), ('duration', ('duration', {}), {'doc': 'The duration of the interval.'}), ('precision', ('timeprecision', {}), {'doc': 'The precision for display and rounding the times.'}))` |
 
+**Deconfliction Strategies:**
+
+Guid deconfliction strategies, in precedence order:
+
+| name | props | unsets |
+|---|---|---|
+| by reporter and id | `:reporter:name`, `:id` | |
+| by reporter and name | `:reporter:name`, `:name` | |
+
+
 **Source Edges:**
 
 | source | verb | target | doc |
@@ -27624,6 +27847,16 @@ The base type for the form can be found at [`risk:outage`](datamodel_types.md#dm
 | `:reporter:supersedes` | array of [`risk:outage`](datamodel_types.md#dm-type-risk-outage) | An array of outage nodes which are superseded by this outage. |  |
 | `:reporter:updated` | [`time`](datamodel_types.md#dm-type-time) | The time when the outage was last updated. | virts: `(('precision', ('timeprecision', {}), {'doc': 'The precision for display and rounding the time.'}),)` |
 | `:reporter:published` | [`time`](datamodel_types.md#dm-type-time) | The time when the reporter published the outage. | virts: `(('precision', ('timeprecision', {}), {'doc': 'The precision for display and rounding the time.'}),)` |
+
+**Deconfliction Strategies:**
+
+Guid deconfliction strategies, in precedence order:
+
+| name | props | unsets |
+|---|---|---|
+| by reporter and id | `:reporter:name`, `:id` | |
+| by reporter and name | `:reporter:name`, `:name` | |
+
 
 **Source Edges:**
 
@@ -27779,6 +28012,16 @@ The base type for the form can be found at [`risk:theft`](datamodel_types.md#dm-
 | `:victim` | [`entity:actor`](datamodel_types.md#dm-type-entity-actor) | The victim of the theft. |  |
 | `:victim:name` | [`entity:name`](datamodel_types.md#dm-type-entity-name) | The name of the victim of the theft. |  |
 
+**Deconfliction Strategies:**
+
+Guid deconfliction strategies, in precedence order:
+
+| name | props | unsets |
+|---|---|---|
+| by reporter and id | `:reporter:name`, `:id` | |
+| by reporter and name | `:reporter:name`, `:name` | |
+
+
 **Source Edges:**
 
 | source | verb | target | doc |
@@ -27879,6 +28122,16 @@ The base type for the form can be found at [`risk:threat`](datamodel_types.md#dm
 | `:place:altitude:accuracy` | [`phys:distance`](datamodel_types.md#dm-type-phys-distance) | The accuracy of the altitude where the threat was located. |  |
 | `:place:country` | [`pol:country`](datamodel_types.md#dm-type-pol-country) | The country where the threat was located. |  |
 | `:place:country:code` | [`iso:3166:alpha2`](datamodel_types.md#dm-type-iso-3166-alpha2) | The country code where the threat was located. |  |
+
+**Deconfliction Strategies:**
+
+Guid deconfliction strategies, in precedence order:
+
+| name | props | unsets |
+|---|---|---|
+| by reporter and id | `:reporter:name`, `:id` | |
+| by reporter and name | `:reporter:name`, `:name` | |
+
 
 **Source Edges:**
 
@@ -28009,6 +28262,16 @@ The base type for the form can be found at [`risk:vuln`](datamodel_types.md#dm-t
 | `:discoverer` | [`entity:actor`](datamodel_types.md#dm-type-entity-actor) | The earliest known actor which discovered the vulnerability. |  |
 | `:discovered` | [`time`](datamodel_types.md#dm-type-time) | The earliest known time when the vulnerability was discovered. | virts: `(('precision', ('timeprecision', {}), {'doc': 'The precision for display and rounding the time.'}),)` |
 
+**Deconfliction Strategies:**
+
+Guid deconfliction strategies, in precedence order:
+
+| name | props | unsets |
+|---|---|---|
+| by reporter and id | `:reporter:name`, `:id` | |
+| by reporter and name | `:reporter:name`, `:name` | |
+
+
 **Source Edges:**
 
 | source | verb | target | doc |
@@ -28130,6 +28393,15 @@ The base type for the form can be found at [`risk:vulnerable`](datamodel_types.m
 | `:creator` | [`entity:actor`](datamodel_types.md#dm-type-entity-actor) | The actor who created the mitigation task. |  |
 | `:assignee` | [`entity:actor`](datamodel_types.md#dm-type-entity-actor) | The actor who is assigned to complete the mitigation task. |  |
 | `:activity` | [`base:activity`](datamodel_types.md#dm-type-base-activity) | A parent activity which includes this mitigation task. |  |
+
+**Deconfliction Strategies:**
+
+Guid deconfliction strategies, in precedence order:
+
+| name | props | unsets |
+|---|---|---|
+| by node and to | `:node`, `:to` | |
+
 
 **Source Edges:**
 

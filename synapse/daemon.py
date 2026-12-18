@@ -142,7 +142,7 @@ async def t2call(link, meth, args, kwargs, first=True):
 
 class Daemon(s_base.Base):
 
-    async def __anit__(self, certdir=None, ahainfo=None):
+    async def __anit__(self, certdir=None, ahainfo=None, reqvalidcert=None):
 
         await s_base.Base.__anit__(self)
 
@@ -150,6 +150,9 @@ class Daemon(s_base.Base):
             certdir = s_certdir.getCertDir()
 
         self.ahainfo = ahainfo
+
+        # optional async reqvalidcert(certhash, certinfo, link=None) callback which raises a SynErr to refuse a peer cert
+        self.reqvalidcert = reqvalidcert
 
         self.certdir = certdir
         self.televers = s_telepath.televers
@@ -279,6 +282,13 @@ class Daemon(s_base.Base):
         if not self.dmonready:
             logger.warning(f'onLinkInit is not ready: {repr(link)}')
             return await link.fini()
+
+        if link.peerhash is not None and self.reqvalidcert is not None:
+            try:
+                await self.reqvalidcert(link.peerhash, link.peercert, link=link)
+            except s_exc.SynErr as e:
+                logger.warning(f'Refusing a Telepath link from {link.getTlsPeerCn()}: {e.get("mesg")}')
+                return await link.fini()
 
         self.links.add(link)
 

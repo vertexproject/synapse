@@ -1201,7 +1201,6 @@ class DmonManager(s_base.Base):
     async def addDmon(self, iden, ddef):
         dmon = await StormDmon.anit(self.core, iden, ddef)
         self.dmons[iden] = dmon
-        # TODO Remove default=True when dmon enabled CRUD is implemented
         if self.enabled and ddef.get('enabled', True):
             await dmon.run()
         return dmon
@@ -1422,6 +1421,14 @@ class Runtime(s_base.Base):
 
         self.bus = bus
         self.vars = {}
+
+        # sub-runtimes share the node:opts selector setting of the query they run within
+        if bus is not self:
+            self.doselector = bus.doselector
+        elif (nopts := opts.get('node:opts')) is not None:
+            self.doselector = nopts.get('selector', False)
+        else:
+            self.doselector = False
 
         # the Storm class instances which declare __storm_fini() and which this
         # runtime finalizes when torn down, if it is the bus of a query.
@@ -1672,7 +1679,7 @@ class Runtime(s_base.Base):
         if prox is not None:
             return prox
 
-        prox = await s_telepath.openurl(url, **opts)
+        prox = await s_telepath.openurl(url, reqvalidcert=self.view.core.reqValidCert, **opts)
 
         self.proxies[(url, flat)] = prox
         self.bus.onfini(prox.fini)
@@ -2006,6 +2013,9 @@ class Runtime(s_base.Base):
 
             if dolink:
                 pode[1]['links'] = path.links
+
+            if self.doselector and (selector := path.selector) is not None:
+                pode[1]['selector'] = {'type': selector[0], 'name': selector[1]}
 
             if storage:
                 pode[1]['storage'] = await node.getStorNodes()
@@ -2776,6 +2786,7 @@ class DivertCmd(Cmd):
         divert $cmdopts.yield $fooBarBaz()
     '''
     name = 'divert'
+    readonly = True
 
     def getArgParser(self):
         pars = Cmd.getArgParser(self)
@@ -6089,7 +6100,6 @@ class ScrapeCmd(Cmd):
             elif not isinstance(forms, (tuple, list, set)):
                 forms = (forms,)
 
-            # TODO some kind of repr or as-string option on toprims
             todo = await s_stormtypes.toprim(self.opts.values)
 
             # if a list of props haven't been specified, then default to ALL of them

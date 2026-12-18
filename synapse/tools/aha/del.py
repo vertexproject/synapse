@@ -13,6 +13,10 @@ stop or uninstall the running service; it only removes the entry so the name
 service instance in its place. Use synapse.tools.aha.list to find the service
 name.
 
+Stop the service first. A running service re-registers on its next check-in and,
+if it was the last of its type, runs without its type's leadership term until it
+restarts.
+
 Examples:
 
     # remove a service entry named 000.cortex from within the AHA container

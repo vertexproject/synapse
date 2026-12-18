@@ -168,7 +168,6 @@ modeldefs = (
                 ),
                 'doc': 'A check written out to a recipient.'}),
 
-            # TODO: entity:purchased?
             ('econ:purchase', ('guid', {}), {
                 'template': {'title': 'purchase', 'verb': 'made'},
                 'interfaces': (
@@ -284,8 +283,6 @@ modeldefs = (
 
             ('econ:statement', ('guid', {}), {
                 'props': (
-
-                    # TODO: total volume of changes etc...
 
                     ('account', ('econ:account', {}), {
                         'doc': 'The financial account described by the statement.'}),
@@ -536,7 +533,6 @@ modeldefs = (
                 ),
                 'doc': 'A financial account which contains a balance of funds.'}),
 
-            # TODO: econ:pay:cash (for an individual grip of cash. could reference bills/coins with numbers)
             ('econ:bank:aba:rtn', ('base:id', {'regex': '^[0-9]{9}$'}), {
                 'interfaces': (
                     ('entity:identifier', {}),

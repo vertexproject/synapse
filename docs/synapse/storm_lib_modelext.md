@@ -54,6 +54,8 @@ Add a form named `_foocorp:name` whose values are lowercased, with whitespace st
 $lib.model.ext.addForm(_foocorp:name, str, ({'lower': true, 'strip': true}), ({'doc': 'Foocorp name.'}))
 ```
 
+An extended guid form may set the [`deconflict`](userguides/storm_ref_type_specific.md#guid-deconflict-option) type option, inherit it from an interface such as `meta:reported`, or set it to an empty list to opt out of the strategies of its interfaces. Its strategies may only name the model properties of its parent form and interfaces, and may not name extended properties, including those of its parent form. A form whose strategies name any other property is not added.
+
 <a id="modelext-props"></a>
 
 

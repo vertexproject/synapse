@@ -13,6 +13,14 @@ class AhaLib(s_stormtypes.Lib):
     _storm_locals = (
         {'name': 'del', 'desc': '''Delete a service from AHA.
 
+        Notes:
+            Stop the service first. A running service re-registers on its next check-in and, if it
+            was the last of its type, runs without its type's leadership term until it restarts.
+
+            A service which failed during boot before registering may still hold its type's
+            leadership term. Deleting its name clears the term when no other service of its type is
+            registered. Otherwise `$lib.aha.del` raises `NoSuchName` and the term stays.
+
         Examples:
             Deleting a service with its relative name::
 
@@ -128,6 +136,7 @@ class AhaLib(s_stormtypes.Lib):
 
     )
     _storm_lib_path = ('aha',)
+
     def getObjLocals(self):
         return {
             'del': self._methAhaDel,
@@ -150,9 +159,13 @@ class AhaLib(s_stormtypes.Lib):
         proxy = await self.runt.view.core.reqAhaProxy()
         svc = await proxy.getAhaSvc(svcname)
         if svc is None:
-            raise s_exc.NoSuchName(mesg=f'No AHA service for {svcname=}')
+            # a service which never registered may still hold its type's leadership term
+            if not await proxy.delAhaSvc(svcname):
+                raise s_exc.NoSuchName(mesg=f'No AHA service for {svcname=}')
 
-        return await proxy.delAhaSvc(svc.get('name'))
+            return
+
+        await proxy.delAhaSvc(svc.get('name'))
 
     @s_stormtypes.stormfunc(readonly=True)
     async def _methAhaGet(self, svcname, filters=None):

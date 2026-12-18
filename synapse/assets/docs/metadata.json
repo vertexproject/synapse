@@ -243,6 +243,10 @@
             {
               "href": "userguides/storm_adv_vaults.md",
               "title": "Storm Reference - Advanced - Vaults"
+            },
+            {
+              "href": "userguides/storm_adv_counters.md",
+              "title": "Storm Reference - Advanced - Counters"
             }
           ],
           "href": "userguides/index_storm_adv.md",
@@ -277,6 +281,10 @@
             {
               "href": "userguides/syn_tools_aha_provision_user.md",
               "title": "aha.provision.user"
+            },
+            {
+              "href": "userguides/syn_tools_aha_revoke.md",
+              "title": "aha.revoke"
             },
             {
               "href": "userguides/syn_tools_axon_copy.md",
@@ -619,6 +627,10 @@
             {
               "href": "devopsguide.md#managing-users-and-roles",
               "title": "Managing Users and Roles"
+            },
+            {
+              "href": "devopsguide.md#aha-certificate-revocation",
+              "title": "AHA Certificate Revocation"
             },
             {
               "href": "devopsguide.md#deployment-options",
@@ -1967,6 +1979,14 @@
             {
               "href": "httpapi.md#apiv3ahaservices",
               "title": "/api/v3/aha/services"
+            },
+            {
+              "href": "httpapi.md#apiv3ahacertsrevoke",
+              "title": "/api/v3/aha/certs/revoke"
+            },
+            {
+              "href": "httpapi.md#apiv3ahacertsrevoked",
+              "title": "/api/v3/aha/certs/revoked"
             }
           ],
           "href": "httpapi.md#aha",
@@ -2117,6 +2137,10 @@
             {
               "href": "stormtypes_libs.md#libcortexhttpapi",
               "title": "$lib.cortex.httpapi"
+            },
+            {
+              "href": "stormtypes_libs.md#libcounter",
+              "title": "$lib.counter"
             },
             {
               "href": "stormtypes_libs.md#libcron",
@@ -2467,6 +2491,10 @@
             {
               "href": "stormtypes_prims.md#cmdopts",
               "title": "cmdopts"
+            },
+            {
+              "href": "stormtypes_prims.md#counter",
+              "title": "counter"
             },
             {
               "href": "stormtypes_prims.md#cronjob",
@@ -2858,6 +2886,28 @@
     },
     {
       "children": [
+        {
+          "children": [
+            {
+              "href": "changelog.md#v3-10-0-model-changes",
+              "title": "Model Changes"
+            },
+            {
+              "href": "changelog.md#v3-10-0-features-and-enhancements",
+              "title": "Features and Enhancements"
+            },
+            {
+              "href": "changelog.md#v3-10-0-bugfixes",
+              "title": "Bugfixes"
+            },
+            {
+              "href": "changelog.md#v3-10-0-deprecations",
+              "title": "Deprecations"
+            }
+          ],
+          "href": "changelog.md#v3100---2026-12-18",
+          "title": "v3.10.0 - 2026-12-18"
+        },
         {
           "children": [
             {

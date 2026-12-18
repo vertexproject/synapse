@@ -1860,6 +1860,156 @@ class ViewTest(s_t_utils.SynTest):
             self.true(await forkview.waitfini(timeout=5))
             self.none(core.getView(forkiden))
 
+    async def test_lib_view_merge_perms_tombstones(self):
+        # Merging a fork's deletions requires the matching delete perms
+        # on the parent, even when the user holds the broad add/set perms.
+        async with self.getTestCore() as core:
+
+            await core.addTagProp('_score', ('int', {}), {})
+
+            await core.nodes('''
+                [
+                    (test:int=10)
+                    (test:int=20)
+                    (test:str=prop :hehe=haha)
+                    (test:str=edge <(refs)+ { test:int=10 })
+                    (test:str=tag +#foo.bar)
+                    (test:str=tagprop +#foo.bar:_score=5)
+                ]
+            ''')
+            await core.nodes('[ test:str=data ] $node.data.set(foo, bar)')
+
+            user = await core.auth.addUser('lurker')
+            parent = core.view.layers[0].iden
+
+            await user.addRule((True, ('view', 'read')), gateiden=core.view.iden)
+            await user.addRule((True, ('view', 'fork')), gateiden=core.view.iden)
+            for perm in (('node', 'add'), ('node', 'prop', 'set'), ('node', 'tag', 'add'),
+                         ('node', 'data', 'set'), ('node', 'edge', 'add')):
+                await user.addRule((True, perm), gateiden=parent)
+
+            tests = (
+                ('test:int=20 | delnode', 'node.del.test:int', ('node', 'del'),
+                 'test:int=20'),
+                ('test:str=prop [ -:hehe ]', 'node.prop.del.test:str.hehe', ('node', 'prop', 'del'),
+                 'test:str:hehe=haha'),
+                ('test:str=edge [ <(refs)- { test:int=10 } ]', 'node.edge.del.refs', ('node', 'edge', 'del'),
+                 'test:str=edge <(refs)- *'),
+                ('test:str=data $node.data.pop(foo)', 'node.data.del.foo', ('node', 'data', 'del'),
+                 'test:str=data +$node.data.get(foo)'),
+                ('test:str=tag [ -#foo.bar ]', 'node.tag.del.foo.bar', ('node', 'tag', 'del'),
+                 'test:str=tag +#foo.bar'),
+                ('test:str=tagprop [ -#foo.bar:_score ]', 'node.tag.del.foo.bar', ('node', 'tag', 'del'),
+                 'test:str=tagprop +#foo.bar:_score'),
+            )
+
+            for (edit, perm, rule, check) in tests:
+
+                forkiden = await core.callStorm('return($lib.view.get().fork().iden)', opts={'user': user.iden})
+                forkview = core.getView(forkiden)
+                useropts = {'user': user.iden, 'view': forkiden}
+
+                await core.nodes(edit, opts=useropts)
+                self.len(0, await core.nodes(check, opts=useropts))
+
+                with self.raises(s_exc.AuthDeny) as cm:
+                    await core.nodes('$lib.view.get().merge()', opts=useropts)
+                self.eq(perm, cm.exception.errinfo['perm'])
+                self.len(1, await core.nodes(check))
+
+                await user.addRule((True, rule), gateiden=parent)
+
+                await core.nodes('$lib.view.get().merge()', opts=useropts)
+                self.true(await forkview.waitfini(timeout=5))
+                self.none(core.getView(forkiden))
+                self.len(0, await core.nodes(check))
+
+                await user.delRule((True, rule), gateiden=parent)
+
+            # Tagprop tombstones honor deny rules on the tag like direct deletes.
+            await core.nodes('test:str=tagprop [ +#foo.bar:_score=5 ]')
+
+            forkiden = await core.callStorm('return($lib.view.get().fork().iden)', opts={'user': user.iden})
+            useropts = {'user': user.iden, 'view': forkiden}
+
+            await core.nodes('test:str=tagprop [ -#foo.bar:_score ]', opts=useropts)
+            self.len(0, await core.nodes('test:str=tagprop +#foo.bar:_score', opts=useropts))
+
+            await user.addRule((False, ('node', 'tag', 'del', 'foo', 'bar')), gateiden=parent)
+            await user.addRule((True, ('node', 'tag', 'del')), gateiden=parent)
+
+            with self.raises(s_exc.AuthDeny) as cm:
+                await core.nodes('$lib.view.get().merge()', opts=useropts)
+            self.eq('node.tag.del.foo.bar', cm.exception.errinfo['perm'])
+
+            nodes = await core.nodes('test:str=tagprop')
+            self.len(1, nodes)
+            self.eq(5, nodes[0].getTagProp('foo.bar', '_score'))
+            self.nn(core.getView(forkiden))
+
+    async def test_lib_view_wipe_perms_tombstones(self):
+        # Wiping a layer's deletions requires the matching add perms on that
+        # layer, even when the user holds the broad delete perms.
+        async with self.getTestCore() as core:
+
+            await core.addTagProp('_score', ('int', {}), {})
+
+            await core.nodes('''
+                [
+                    (test:int=10)
+                    (test:int=20)
+                    (test:str=prop :hehe=haha)
+                    (test:str=edge <(refs)+ { test:int=10 })
+                    (test:str=tag +#foo.bar)
+                    (test:str=tagprop +#foo.bar:_score=5)
+                ]
+            ''')
+            await core.nodes('[ test:str=data ] $node.data.set(foo, bar)')
+
+            user = await core.auth.addUser('lurker')
+
+            tests = (
+                ('test:int=20 | delnode', 'node.add.test:int', ('node', 'add'),
+                 'test:int=20'),
+                ('test:str=prop [ -:hehe ]', 'node.prop.set.test:str.hehe', ('node', 'prop', 'set'),
+                 'test:str:hehe=haha'),
+                ('test:str=edge [ <(refs)- { test:int=10 } ]', 'node.edge.add.refs', ('node', 'edge', 'add'),
+                 'test:str=edge <(refs)- *'),
+                ('test:str=data $node.data.pop(foo)', 'node.data.set.foo', ('node', 'data', 'set'),
+                 'test:str=data +$node.data.get(foo)'),
+                ('test:str=tag [ -#foo.bar ]', 'node.tag.add.foo.bar', ('node', 'tag', 'add'),
+                 'test:str=tag +#foo.bar'),
+                ('test:str=tagprop [ -#foo.bar:_score ]', 'node.tag.add.foo.bar', ('node', 'tag', 'add'),
+                 'test:str=tagprop +#foo.bar:_score'),
+            )
+
+            for (edit, perm, rule, check) in tests:
+
+                forkiden = await core.callStorm('return($lib.view.get().fork().iden)')
+                layriden = core.getView(forkiden).layers[0].iden
+
+                await user.addRule((True, ('view', 'read')), gateiden=forkiden)
+                for delperm in (('node', 'del'), ('node', 'prop', 'del'), ('node', 'tag', 'del'),
+                                ('node', 'data', 'del'), ('node', 'edge', 'del')):
+                    await user.addRule((True, delperm), gateiden=layriden)
+
+                forkopts = {'view': forkiden}
+                useropts = {'user': user.iden, 'view': forkiden}
+
+                await core.nodes(edit, opts=forkopts)
+                self.len(0, await core.nodes(check, opts=forkopts))
+
+                with self.raises(s_exc.AuthDeny) as cm:
+                    await core.nodes('$lib.view.get().wipeLayer()', opts=useropts)
+
+                self.eq(perm, cm.exception.errinfo['perm'])
+                self.len(0, await core.nodes(check, opts=forkopts))
+
+                await user.addRule((True, rule), gateiden=layriden)
+
+                await core.nodes('$lib.view.get().wipeLayer()', opts=useropts)
+                self.len(1, await core.nodes(check, opts=forkopts))
+
     async def test_view_protected_merge_gaps(self):
         # mergeAllowed honors view.info['protected'] for the default merge
         # path, but quorum-driven merges and the setViewInfo flag-flip

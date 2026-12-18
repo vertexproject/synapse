@@ -4,8 +4,11 @@ import importlib
 
 from unittest import mock
 
+import cryptography.hazmat.primitives.serialization as c_serialization
+
 import synapse.exc as s_exc
 import synapse.common as s_common
+import synapse.lib.certdir as s_certdir
 import synapse.lib.version as s_version
 
 import synapse.tests.utils as s_t_utils
@@ -14,8 +17,12 @@ import synapse.tools.aha.list as s_a_list
 import synapse.tools.aha.clone as s_a_clone
 import synapse.tools.aha.enroll as s_a_enroll
 import synapse.tools.aha.mirror as s_a_mirror
+import synapse.tools.aha.revoke as s_a_revoke
 import synapse.tools.aha.easycert as s_a_easycert
 import synapse.tools.aha.provision.user as s_a_provision_user
+
+# 'del' is a keyword, so the module cannot be imported by name
+s_a_del = importlib.import_module('synapse.tools.aha.del')
 
 class AhaToolsTest(s_t_utils.SynTest):
 
@@ -67,9 +74,6 @@ class AhaToolsTest(s_t_utils.SynTest):
 
     async def test_aha_del(self):
 
-        # 'del' is a keyword, so the module cannot be imported by name
-        s_a_del = importlib.import_module('synapse.tools.aha.del')
-
         async with self.getTestAha() as aha:
 
             ahaurl = aha.getLocalUrl()
@@ -97,6 +101,144 @@ class AhaToolsTest(s_t_utils.SynTest):
             retn, outp = await self.execToolMain(s_a_del.main, ['--url', curl, '000.del.synapse'])
             self.eq(1, retn)
             outp.expect('ERROR:')
+
+    async def test_aha_del_unregistered_leader(self):
+
+        # fails in boot phase 4, after taking the leadership term in phase 3 and
+        # before registering its service entry in phase 5
+        class BootFailCell(s_t_utils.TestCell00):
+
+            async def initServiceRuntime(self):
+                raise s_exc.FatalErr(mesg='Service runtime failed to start.')
+
+        async with self.getTestAha() as aha:
+
+            conf = {'aha:provision': await aha.addAhaSvcProv('00.cell')}
+            with self.raises(s_exc.FatalErr) as cm:
+                async with self.getTestCell(BootFailCell, conf=conf):
+                    pass
+
+            self.eq('Service runtime failed to start.', cm.exception.get('mesg'))
+
+            # the term names a service which never registered
+            term = aha._getLeadTerm('testcell00')
+            self.eq('00.cell.synapse', term['name'])
+            self.none(await aha.getAhaSvc('00.cell...'))
+
+            argv = ['--url', aha.getLocalUrl(), '00.cell...']
+            retn, outp = await self.execToolMain(s_a_del.main, argv)
+            self.eq(retn, 0)
+            outp.expect('Removed AHA service entry: 00.cell...')
+
+            self.none(aha._getLeadTerm('testcell00'))
+
+            # the next service of the type boots as the leader
+            conf = {'aha:provision': await aha.addAhaSvcProv('01.cell')}
+            async with self.getTestCell(s_t_utils.TestCell00, conf=conf) as cell01:
+                self.true(cell01.isactive)
+
+                term = aha._getLeadTerm('testcell00')
+                self.eq('01.cell.synapse', term['name'])
+
+    async def test_aha_revoke(self):
+
+        async with self.getTestAha() as aha:
+
+            ahaurl = aha.getLocalUrl()
+
+            retn, outp = await self.execToolMain(s_a_revoke.main, ['--url', ahaurl, '--list'])
+            self.eq(retn, 0)
+            outp.expect('No revoked certificates.')
+
+            # by hash, normalized to lowercase
+            certhash = 'a' * 64
+            argv = ['--url', ahaurl, '--reason', 'key leaked', 'A' * 64]
+            retn, outp = await self.execToolMain(s_a_revoke.main, argv)
+            self.eq(retn, 0)
+            outp.expect(f'Revoked certificate: {certhash}')
+
+            info = aha.getRevokedCert(certhash)
+            self.eq(info['reason'], 'key leaked')
+            self.eq(info['user'], aha.auth.rootuser.iden)
+
+            retn, outp = await self.execToolMain(s_a_revoke.main, ['--url', ahaurl, certhash])
+            self.eq(retn, 0)
+            outp.expect(f'Certificate already revoked: {certhash}')
+
+            with self.getTestDir() as dirn:
+
+                cdir = s_certdir.CertDir(path=dirn)
+                cdir.genCaCert('testca')
+                cdir.genHostCert('pem.vertex.link', signas='testca')
+                cdir.genHostCert('der.vertex.link', signas='testca')
+
+                pemhash = cdir.getHostCertHash('pem.vertex.link')
+                pempath = cdir.getHostCertPath('pem.vertex.link')
+
+                argv = ['--url', ahaurl, '--cert', pempath]
+                retn, outp = await self.execToolMain(s_a_revoke.main, argv)
+                self.eq(retn, 0)
+                outp.expect(f'Revoked certificate: {pemhash}')
+                self.none(aha.getRevokedCert(pemhash)['reason'])
+
+                derhash = cdir.getHostCertHash('der.vertex.link')
+                derpath = s_common.genpath(dirn, 'der.vertex.link.der')
+                with s_common.genfile(derpath) as fd:
+                    fd.write(cdir.getHostCert('der.vertex.link').public_bytes(c_serialization.Encoding.DER))
+
+                retn, outp = await self.execToolMain(s_a_revoke.main, ['--url', ahaurl, '--cert', derpath])
+                self.eq(retn, 0)
+                outp.expect(f'Revoked certificate: {derhash}')
+
+                badpath = s_common.genpath(dirn, 'bad.crt')
+                with s_common.genfile(badpath) as fd:
+                    fd.write(b'newp')
+
+                with self.raises(s_exc.BadArg) as cm:
+                    await self.execToolMain(s_a_revoke.main, ['--url', ahaurl, '--cert', badpath])
+                self.eq(cm.exception.get('mesg'), f'Invalid certificate file {badpath}.')
+
+                newppath = s_common.genpath(dirn, 'newp.crt')
+                with self.raises(s_exc.BadArg) as cm:
+                    await self.execToolMain(s_a_revoke.main, ['--url', ahaurl, '--cert', newppath])
+                self.true(cm.exception.get('mesg').startswith(f'Unable to read certificate file {newppath}'))
+
+            with self.raises(s_exc.BadArg) as cm:
+                await self.execToolMain(s_a_revoke.main, ['--url', ahaurl, 'newp'])
+            self.eq(cm.exception.get('mesg'), 'The certificate hash must be a 64 character lowercase hex SHA256.')
+
+            with self.raises(s_exc.BadArg) as cm:
+                await self.execToolMain(s_a_revoke.main, ['--url', ahaurl, '--reason', 'a' * 1025, 'b' * 64])
+            self.eq(cm.exception.get('mesg'), 'The revocation reason must be at most 1024 characters.')
+            self.false(aha.isCertRevoked('b' * 64))
+
+            retn, outp = await self.execToolMain(s_a_revoke.main, ['--url', ahaurl, '--list'])
+            self.eq(retn, 0)
+            outp.expect(f'{certhash} ')
+            outp.expect('reason=key leaked')
+            outp.expect(f'user={aha.auth.rootuser.iden}')
+            outp.expect(f'{pemhash} ')
+            outp.expect(f'{derhash} ')
+            self.len(3, str(outp).strip().splitlines())
+
+            # exactly one of certhash / --cert / --list is required
+            with self.raises(s_exc.ParserExit):
+                await self.execToolMain(s_a_revoke.main, ['--url', ahaurl])
+
+            with self.raises(s_exc.ParserExit):
+                await self.execToolMain(s_a_revoke.main, ['--url', ahaurl, '--list', certhash])
+
+            # non-admin users are denied
+            await aha.addUser('lowuser', passwd='secret')
+            host, port = await aha.dmon.listen('tcp://127.0.0.1:0')
+            lowurl = f'tcp://lowuser:secret@127.0.0.1:{port}/'
+
+            with self.raises(s_exc.AuthDeny):
+                await self.execToolMain(s_a_revoke.main, ['--url', lowurl, 'b' * 64])
+            self.false(aha.isCertRevoked('b' * 64))
+
+            with self.raises(s_exc.AuthDeny):
+                await self.execToolMain(s_a_revoke.main, ['--url', lowurl, '--list'])
 
     async def test_aha_easycert(self):
 

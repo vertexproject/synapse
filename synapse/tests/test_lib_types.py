@@ -7,6 +7,7 @@ import synapse.datamodel as s_datamodel
 
 import synapse.lib.time as s_time
 import synapse.lib.const as s_const
+import synapse.lib.types as s_types
 import synapse.lib.stormtypes as s_stormtypes
 
 import synapse.tests.utils as s_t_utils
@@ -618,7 +619,61 @@ class TypesTest(s_t_utils.SynTest):
         self.eq(exc.exception.get('valu'), ())
         self.eq(exc.exception.get('mesg'), 'Guid list values cannot be empty.')
 
+        self.none(model.type('guid').opts['deconflict'])
+
+        self.eq((), model.type('guid').clone({'deconflict': []}).opts['deconflict'])
+
+        # interfaces redeclared by an extending type merge their info and templates
+        oldifaces = (('test:a', {'template': {'a': '1', 'b': '2'}}), ('test:b', {}))
+        newifaces = (('test:a', {'prefix': 'pref', 'template': {'b': '3'}}), ('test:b', {'prefix': 'bpref'}), ('test:c', {}))
+        self.eq(s_types.mergeIfaces(oldifaces, newifaces), (
+            ('test:a', {'prefix': 'pref', 'template': {'a': '1', 'b': '3'}}),
+            ('test:b', {'prefix': 'bpref'}),
+            ('test:c', {}),
+        ))
+
+        gtyp = model.type('guid').clone({'deconflict': [{'name': 'by name', 'props': ['name']}, {'name': 'by id', 'props': ['id'], 'unsets': ['name']}]})
+        self.eq(gtyp.opts['deconflict'], (
+            {'name': 'by name', 'props': ('name',), 'unsets': ()},
+            {'name': 'by id', 'props': ('id',), 'unsets': ('name',)},
+        ))
+
+        bads = (
+            ('name', 'must be a list of strategy dictionaries'),
+            (('name',), 'must be a dictionary'),
+            (({'name': 'by name', 'props': ('name',), 'newp': 1, 'hehe': 2},), 'Invalid deconflict strategy keys for guid: hehe, newp.'),
+            (({},), 'non-empty display name string in name'),
+            (({'props': ('name',)},), 'non-empty display name string in name'),
+            (({'name': '', 'props': ('name',)},), 'non-empty display name string in name'),
+            (({'name': 1, 'props': ('name',)},), 'non-empty display name string in name'),
+            (({'name': 'by name'},), 'non-empty list of property names'),
+            (({'name': 'by nothing', 'props': ()},), 'non-empty list of property names'),
+            (({'name': 'by name', 'props': 'name'},), 'non-empty list of property names'),
+            (({'name': 'by name', 'props': ('name', 1)},), 'non-empty list of property names'),
+            (({'name': 'by name', 'props': ('name',), 'unsets': 'id'},), 'unsets for guid must be a list of property names'),
+            (({'name': 'by name', 'props': ('name',), 'unsets': (1,)},), 'unsets for guid must be a list of property names'),
+            (({'name': 'by name', 'props': ('name', 'id'), 'unsets': ('id', 'name')},), 'Deconflict strategy by name for guid lists properties in both props and unsets: id, name.'),
+            (({'name': 'by name', 'props': ('name',)}, {'name': 'by name', 'props': ('id',)}), 'Duplicate deconflict strategy name for guid: by name.'),
+        )
+        for deconf, mesg in bads:
+            with self.raises(s_exc.BadTypeDef) as exc:
+                model.type('guid').clone({'deconflict': deconf})
+            self.isin(mesg, exc.exception.get('mesg'))
+
         async with self.getTestCore() as core:
+
+            self.eq(core.model.form('ou:org').deconflict, ({'name': 'by name', 'props': ('name',), 'unsets': ()},))
+            self.eq(core.model.form('ou:org').type.opts['deconflict'], ({'name': 'by name', 'props': ('name',), 'unsets': ()},))
+
+            reported = (
+                {'name': 'by reporter and id', 'props': ('reporter:name', 'id'), 'unsets': ()},
+                {'name': 'by reporter and name', 'props': ('reporter:name', 'name'), 'unsets': ()},
+            )
+            self.eq(core.model.ifaces['meta:reported']['deconflict'], reported)
+            self.eq(core.model.form('risk:vuln').deconflict, reported)
+            self.none(core.model.form('risk:vuln').type.opts['deconflict'])
+            self.eq(core.model.form('ps:person').deconflict, ())
+            self.eq(core.model.form('inet:fqdn').deconflict, ())
 
             nodes00 = await core.nodes('[ ou:org=({"name": "vertex"}) ]')
             self.len(1, nodes00)
@@ -4355,6 +4410,35 @@ class TypesTest(s_t_utils.SynTest):
             self.len(1, await core.nodes('test:witharray +:fqdns~=vertex'))
             self.len(1, await core.nodes('test:witharray +:fqdns^=vertex.link'))
             self.len(0, await core.nodes('test:witharray +:fqdns~=newp'))
+
+            # bare lift by the :size virt yields only nodes with the prop, ordered by size
+            await core.nodes('''[
+                (test:witharray=* :ips=(1.1.1.1, 2.2.2.2, 3.3.3.3))
+                (test:witharray=* :ips=(4.4.4.4,))
+                (test:witharray=* :fqdns=(newp.com,))
+            ]''')
+            self.len(4, await core.nodes('test:witharray'))
+
+            nodes = await core.nodes('test:witharray:ips.size')
+            self.eq([1, 2, 3], [n.get('ips.size') for n in nodes])
+
+            nodes = await core.nodes('reverse(test:witharray:ips.size)')
+            self.eq([3, 2, 1], [n.get('ips.size') for n in nodes])
+
+            nodes = await core.nodes('test:witharray:fqdns.size')
+            self.eq([1, 2], [n.get('fqdns.size') for n in nodes])
+
+            await core.nodes('''[
+                (inet:email:message=* :cc=(a@vertex.link, b@vertex.link))
+                (inet:email:message=* :cc=(c@vertex.link,))
+                (inet:email:message=* :subject=nocc)
+            ]''')
+
+            nodes = await core.nodes('inet:email:message:cc.size')
+            self.eq([1, 2], [n.get('cc.size') for n in nodes])
+
+            nodes = await core.nodes('reverse(inet:email:message:cc.size)')
+            self.eq([2, 1], [n.get('cc.size') for n in nodes])
 
     async def test_types_typehash(self):
         async with self.getTestCore() as core:

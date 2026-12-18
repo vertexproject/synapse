@@ -1064,6 +1064,53 @@ A Synapse AHA service implements an HTTP API for assisting with devops.
         ]
         ```
 
+### /api/v3/aha/certs/revoke
+
+*Method*
+
+:   POST
+
+:   This API allows an admin user to permanently revoke a TLS certificate. Services registered with AHA refuse Telepath links which use a revoked certificate.
+
+    *Input*
+
+    :   The API expects the following JSON body:
+
+        ```text
+        {
+            "certhash": "< lowercase hex SHA256 hash of the certificate DER bytes >",
+            "reason": "< optional reason the certificate is being revoked >"
+        }
+        ```
+
+        The `reason` may be at most 1024 characters.
+
+    *Returns*
+
+    :   The API returns the revoked certificate record, or `null` if the certificate was already revoked. The data is returned using the REST API convention described earlier:
+
+        ```text
+        {
+            "certhash": "< lowercase hex SHA256 hash of the certificate DER bytes >",
+            "time": < epoch time the certificate was revoked >,
+            "user": "< iden of the user who revoked the certificate >",
+            "reason": "< reason the certificate was revoked or null >",
+            "offs": < AHA Nexus offset of the revocation >
+        }
+        ```
+
+### /api/v3/aha/certs/revoked
+
+*Method*
+
+:   GET
+
+:   This API allows an admin user to list the revoked TLS certificates.
+
+    *Returns*
+
+    :   The API returns a list of revoked certificate records, as described for `/api/v3/aha/certs/revoke`. The data is returned using the REST API convention described earlier.
+
 ## Axon
 
 A Synapse Axon implements an HTTP API for uploading and downloading files. The HTTP APIs use HTTP chunked encoding for handling large files.

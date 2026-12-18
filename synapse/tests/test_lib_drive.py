@@ -100,8 +100,6 @@ class DriveTest(s_t_utils.SynTest):
                 self.eq(1, infos[0].get('kids'))
                 self.eq('users', infos[0].get('name'))
 
-                # TODO how to handle iden match with additional property mismatch
-
                 self.true(await cell.drive.setTypeSchema('woot', testDataSchema_v0, vers=0))
                 self.true(await cell.drive.setTypeSchema('woot', testDataSchema_v0, vers=1))
                 self.false(await cell.drive.setTypeSchema('woot', testDataSchema_v0, vers=1))
@@ -109,9 +107,12 @@ class DriveTest(s_t_utils.SynTest):
                 with self.raises(s_exc.BadVersion):
                     await cell.drive.setTypeSchema('woot', testDataSchema_v0, vers=0)
 
-                info = {'name': 'win32k.sys', 'type': 'woot', 'perm': {'users': {}}}
+                with self.raises(s_exc.SchemaViolation):
+                    info = {'name': 'win32k.sys', 'type': 'woot', 'perm': {'users': {}}}
+                    await cell.addDriveItem(info, reldir=rootdir)
+
+                info = {'name': 'win32k.sys', 'type': 'woot'}
                 info = await cell.addDriveItem(info, reldir=rootdir)
-                self.notin('perm', info)
                 self.eq(info[0]['permissions'], {
                     'users': {},
                     'roles': {}

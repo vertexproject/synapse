@@ -1157,6 +1157,37 @@ class CellTest(s_t_utils.SynTest):
                 with self.raises(s_exc.AuthDeny):
                     await prox.setCellUser(visiiden)
 
+    async def test_cell_deluser_held(self):
+
+        # an open link that resolved the user before the delete must fail
+        # closed afterwards, at least as it would when locked
+        async with self.getTestCell(s_cell.Cell) as cell:
+
+            adm = await cell.auth.addUser('adm')
+            await adm.setAdmin(True)
+
+            visi = await cell.auth.addUser('visi')
+            await visi.addRule((True, ('health',)))
+
+            async with cell.getLocalProxy(user='adm') as asadm, cell.getLocalProxy(user='visi') as asvisi:
+
+                self.nn(await asadm.getCellUser())
+                self.nn(await asvisi.getHealthCheck())
+
+                await cell.auth.delUser(adm.iden)
+                await cell.auth.delUser(visi.iden)
+
+                with self.raises(s_exc.AuthDeny):
+                    await asadm.addUser('newp')
+
+                with self.raises(s_exc.AuthDeny):
+                    await asadm.setCellUser(cell.auth.rootuser.iden)
+
+                with self.raises(s_exc.AuthDeny):
+                    await asvisi.getHealthCheck()
+
+            self.none(await cell.auth.getUserByName('newp'))
+
     async def test_cell_getinfo(self):
         async with self.getTestCore() as cell:
             cell.COMMIT = 'mycommit'
@@ -3695,6 +3726,117 @@ class CellTest(s_t_utils.SynTest):
             # the value persists across a restart
             async with self.getTestCell(dirn=dirn) as cell:
                 self.eq({'a': (1, 2)}, cell.getMeta('foo'))
+
+    async def test_cell_revoked_certs(self):
+
+        hash00 = 'a' * 64
+        hash01 = 'b' * 64
+        info00 = {'certhash': hash00, 'offs': 10, 'time': 1, 'user': 'u' * 32, 'reason': 'compromised'}
+        info01 = {'certhash': hash01, 'offs': 20, 'time': 2, 'user': 'u' * 32, 'reason': None}
+
+        with self.getTestDir() as dirn:
+
+            async with self.getTestCell(dirn=dirn) as cell:
+
+                self.false(cell.isCertRevoked(hash00))
+                self.none(cell.getRevokedCert(hash00))
+                self.none(cell._getAhaDuraHash())
+                self.none(await cell._popAhaDurable())
+                self.eq([], await s_t_utils.alist(cell.getRevokedCerts()))
+
+                self.true(await cell._addRevokedCert(info01))
+                self.true(await cell._addRevokedCert(info00))
+
+                self.true(cell.isCertRevoked(hash00))
+                self.true(cell.isCertRevoked(hash01))
+                self.false(cell.isCertRevoked('c' * 64))
+
+                # the cell validates the certs on the links it makes and accepts
+                self.eq(cell.reqValidCert, cell.dmon.reqvalidcert)
+                self.none(await cell.reqValidCert('c' * 64))
+                self.none(await cell.reqValidCert('c' * 64, certinfo={}))
+
+                with self.raises(s_exc.LinkBadCert) as cm:
+                    await cell.reqValidCert(hash00)
+
+                self.eq(hash00, cm.exception.get('certhash'))
+                self.eq(f'Certificate has been revoked certhash={hash00}.', cm.exception.get('mesg'))
+
+                # accepted links are tracked by peer cert until they are fini'd or the cert is revoked
+                hash02 = 'c' * 64
+                link00 = await s_base.Base.anit()
+                link01 = await s_base.Base.anit()
+                link02 = await s_base.Base.anit()
+
+                await cell.reqValidCert(hash02, link=link00)
+                await cell.reqValidCert(hash02, link=link01)
+                self.eq({link00, link01}, cell.certlinks.get(hash02))
+
+                await link00.fini()
+                self.eq({link01}, cell.certlinks.get(hash02))
+
+                await link01.fini()
+                self.notin(hash02, cell.certlinks)
+
+                with self.raises(s_exc.LinkBadCert):
+                    await cell.reqValidCert(hash00, link=link02)
+
+                self.notin(hash00, cell.certlinks)
+
+                await cell.reqValidCert(hash02, link=link02)
+                await cell._finiRevokedLinks(hash02)
+                self.true(link02.isfini)
+                self.notin(hash02, cell.certlinks)
+
+                self.eq(info00, cell.getRevokedCert(hash00))
+                self.eq([info00, info01], await s_t_utils.alist(cell.getRevokedCerts()))
+
+                mesg00 = ('cert:revoke', {'prevhash': None, 'info': info00, 'durahash': 'd0' * 32})
+                mesg01 = ('cert:revoke', {'prevhash': 'd0' * 32, 'info': info01, 'durahash': 'd1' * 32})
+                await cell._onAhaTopoDurable(mesg00)
+                await cell._onAhaTopoDurable(mesg01)
+                self.eq('d1' * 32, cell._getAhaDuraHash())
+
+                # adding a known certhash is a no-op
+                self.false(await cell._addRevokedCert(dict(info00, offs=30, reason='newp')))
+                self.eq(info00, cell.getRevokedCert(hash00))
+
+                await cell.addUser('lowuser')
+
+                async with cell.getLocalProxy() as proxy:
+                    self.eq(info01, await proxy.getRevokedCert(hash01))
+                    self.none(await proxy.getRevokedCert('c' * 64))
+                    self.eq([info00, info01], await s_t_utils.alist(proxy.getRevokedCerts()))
+
+                async with cell.getLocalProxy(user='lowuser') as proxy:
+                    with self.raises(s_exc.AuthDeny):
+                        await proxy.getRevokedCert(hash01)
+
+                    with self.raises(s_exc.AuthDeny):
+                        await s_t_utils.alist(proxy.getRevokedCerts())
+
+            # the revocations are checked from storage after a restart
+            async with self.getTestCell(dirn=dirn) as cell:
+                self.true(cell.isCertRevoked(hash00))
+                self.true(cell.isCertRevoked(hash01))
+
+                with self.raises(s_exc.LinkBadCert):
+                    await cell.reqValidCert(hash01)
+                self.eq(info01, cell.getRevokedCert(hash01))
+                self.eq('d1' * 32, cell._getAhaDuraHash())
+
+                # popping a durable message steps back to the one before it
+                with self.getLoggerStream('synapse.lib.cell') as stream:
+                    self.eq('d0' * 32, await cell._popAhaDurable())
+                    await stream.expect(f'Dropped durable AHA topology message cert:revoke [{"d1" * 32}]')
+
+                self.none(await cell._popAhaDurable())
+                self.none(cell._getAhaDuraHash())
+
+                # the revocations stay applied
+                self.true(cell.isCertRevoked(hash00))
+                self.true(cell.isCertRevoked(hash01))
+                self.eq([info00, info01], await s_t_utils.alist(cell.getRevokedCerts()))
 
     async def test_cell_version_regression(self):
         oldverstr = '0.1.0'

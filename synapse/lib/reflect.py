@@ -89,6 +89,9 @@ def getShareInfo(item):
 
         meths[name] = meth = {}
 
+        if getattr(attr, '_storm_readonly', False):
+            meth['storm:readonly'] = True
+
         # We know we can cleanly unwrap these functions
         # for asyncgenerator inspection.
         wrapped = getattr(attr, '__syn_wrapped__', None)

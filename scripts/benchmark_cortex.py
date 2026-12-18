@@ -61,9 +61,6 @@ Configs: Dict[str, Dict] = {
 
 '''
 Benchmark cortex operations
-
-TODO:  separate client process, multiple clients
-TODO:  tagprops, regex, control flow, node data, multiple layers, spawn option
 '''
 
 logger = logging.getLogger(__name__)

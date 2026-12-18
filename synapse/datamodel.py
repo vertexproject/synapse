@@ -98,6 +98,9 @@ class TagProp:
 
         return (('syn:tagprop', self.name), {'props': props})
 
+# what a display column steps through of a prop a form will have, before it is added
+DisplayStep = collections.namedtuple('DisplayStep', ('full', 'type'))
+
 def reqValidPropDepr(full, depr):
     '''
     Validate a prop's deprecation info, which is a bool or a dict scheduling the removal.
@@ -151,7 +154,7 @@ class Prop:
     '''
     The Prop class represents a property defined within the data model.
     '''
-    def __init__(self, modl, form, name, typedef, info):
+    def __init__(self, modl, form, name, typedef, info, ptype=None):
 
         self.onsets = []
         self.ondels = []
@@ -184,7 +187,10 @@ class Prop:
         # a Poly for a non-array prop and an Array whose arraytype is a Poly for an array
         # one. self.type.ispoly is False for an array prop - the poly is on the element type,
         # not on the Array. See processPropdefs().
-        self.type = self.modl.getPropTypeClone(typedef, self.info)
+        if ptype is None:
+            ptype = self.modl.getPropTypeClone(typedef, self.info)
+
+        self.type = ptype
         self.typehash = self.type.typehash
 
         form.setProp(name, self)
@@ -403,6 +409,9 @@ class Form:
 
         self.props = {}     # name: Prop()
         self.ifaces = {}    # name: <ifacedef>
+
+        # effective guid deconfliction strategies, set by Model.addForm()
+        self.deconflict = ()
 
         self.refsout = None
 
@@ -636,6 +645,10 @@ class Form:
             'stortype': self.type.stortype,
         }
         info.update(self.info)
+
+        if self.deconflict:
+            info['deconflict'] = self.deconflict
+
         return info
 
     def getFormDef(self):
@@ -731,7 +744,6 @@ class Model:
         self.edgesbyn1 = collections.defaultdict(set)
         self.edgesbyn2 = collections.defaultdict(set)
 
-        self.formsetcache = s_cache.LruDict(TYPESET_CACHE_SIZE)
         self.typesetcache = s_cache.LruDict(TYPESET_CACHE_SIZE)
 
         self.childforms = collections.defaultdict(list)
@@ -758,8 +770,18 @@ class Model:
         if (props := self.propsbytype.get(name)) is None:
             return ()
 
-        # TODO order props based on score...
         return tuple(props.values())
+
+    def _clearCaches(self):
+        # everything derived from the model, which any change to it clears
+        self.typesetcache.clear()
+        self.childformcache.clear()
+        self.childpropcache.clear()
+        self.pivchaincache.clear()
+        self.formprefixcache.clear()
+        self._lookup_hints = None
+        self._virts_by_type = None
+        self._modeldict = None
 
     def getLookupHints(self):
         '''
@@ -1542,7 +1564,13 @@ class Model:
                     (ifacename, {
                         'props': ((propname, (typename, typeopts), {info}),),
                         'doc': docstr,
-                        'interfaces': (ifacename,)
+                        'interfaces': (ifacename,),
+
+                        # Optional guid deconfliction strategies, in precedence order, each with a
+                        # display name, used by guid forms which do not declare the deconflict type option.
+                        # The first interface which declares them wins, checking each interface's own
+                        # interfaces before the next one. Not supported on interfaces added with a prefix.
+                        'deconflict': ({'name': 'by propname', 'props': (propname,), 'unsets': (otherprop,)},),
                     }),
                 )
             }
@@ -1664,11 +1692,8 @@ class Model:
             self.metatypes['created'] = self.getTypeClone(('time', {'ismin': True}))
             self.metatypes['updated'] = self.getTypeClone(('time', {}))
 
-        # addType()/addForm()/addEdge()/addTagProp()/addIface() above each
-        # already clear the cache, but the ctor-based type pass above (which
-        # writes self.types / self.ifacepolys directly) does not, so clear
-        # once more to be certain.
-        self._modeldict = None
+        # the ctor-based type pass above writes self.types / self.ifacepolys directly
+        self._clearCaches()
 
     def _getFormsMaybeIface(self, name):
 
@@ -1717,7 +1742,7 @@ class Model:
             for n2form in n2forms:
                 self._valid_edges[(n1form, verb, n2form)] = edge
 
-        self._modeldict = None
+        self._clearCaches()
 
     def delEdge(self, edgetype):
 
@@ -1745,7 +1770,7 @@ class Model:
             for n2form in n2forms:
                 self._valid_edges.pop((n1form, verb, n2form), None)
 
-        self._modeldict = None
+        self._clearCaches()
 
     def _reqFormName(self, name):
         form = self.forms.get(name)
@@ -1779,7 +1804,7 @@ class Model:
         if not skipinit:
             self._modeldef['types'].append(newtype.getTypeDef())
 
-        self._modeldict = None
+        self._clearCaches()
 
     def reqVirtTypes(self, virts):
 
@@ -1815,8 +1840,6 @@ class Model:
 
     def addForm(self, formname, forminfo, propdefs, checks=True):
 
-        self.forminfos[formname] = forminfo
-
         if not s_grammar.isFormName(formname):
             mesg = f'Invalid form name {formname}'
             raise s_exc.BadFormDef(name=formname, mesg=mesg)
@@ -1839,8 +1862,63 @@ class Model:
                 mesg = f'Invalid propdef tuple length: {len(propdef)}, expected 3'
                 raise s_exc.BadPropDef(mesg=mesg, valu=propdef)
 
-        if (pform := self.form(_type.subof)) is not None:
+        # all of the form is checked before any of it is added, so one which fails leaves nothing behind
+        pform = self.form(_type.subof)
+        (form, props, ifaces) = self._reqFormDef(formname, _type, pform, forminfo, propdefs)
+
+        if checks:
+            self._checkFormDisplay(form, props=props)
+
+        self.forminfos[formname] = forminfo
+
+        if pform is not None:
             self.childforms[pform.name].append(formname)
+
+        self.forms[formname] = form
+        self.props[formname] = form
+
+        for (propname, (typedef, propinfo, ptype, iprops)) in props.items():
+
+            prop = Prop(self, form, propname, typedef, propinfo, ptype=ptype)
+            self.props[prop.full] = prop
+
+            for iprop in iprops:
+                prop.ifaces.append(iprop)
+                if prop.full not in (fulls := self.ifaceprops[iprop]):
+                    fulls.append(prop.full)
+
+        for (ifname, iface) in ifaces:
+
+            if iface.get('deprecated'):
+                mesg = f'Form {form.name} depends on deprecated interface {ifname} which will be removed in 4.0.0'
+                logger.warning(mesg)
+
+            form.ifaces[ifname] = iface
+            if form.name not in (forms := self.formsbyiface[ifname]):
+                forms.append(form.name)
+
+                if (iprops := self.polypropsbyiface.get(ifname)):
+                    self.propsbytype[form.name] |= iprops
+
+                if (iprops := self.polyarraysbyiface.get(ifname)):
+                    self.arraysbytype[form.name] |= iprops
+
+        if hasattr(_type, 'postFormInit'):
+            _type.postFormInit(form)
+
+        self._clearCaches()
+
+        return form
+
+    def _reqFormDef(self, formname, _type, pform, forminfo, propdefs):
+        '''
+        Resolve and check a form, its props, and its interfaces, without adding any of them.
+
+        Returns:
+            tuple: The Form, the (typedef, info, type, ifaceprops) of each of its props by
+                   name, and the (name, iface) of each of its interfaces.
+        '''
+        if pform is not None:
             forminfo = pform.info | forminfo
 
             child_propnames = {pdef[0] for pdef in propdefs}
@@ -1867,9 +1945,6 @@ class Model:
 
         form = Form(self, formname, forminfo)
 
-        self.forms[formname] = form
-        self.props[formname] = form
-
         template = {}
         for ifname, ifinfo in form.type.info.get('interfaces', ()):
             iface = self._reqIface(ifname)
@@ -1880,38 +1955,96 @@ class Model:
 
         propdefs = self._resolveInheritedTypedefs(form, propdefs)
 
+        props = {}
         for propname, typedef, propinfo in self.processPropdefs(propdefs, formname=formname):
 
             rawinfo = propinfo.get('raw', propinfo)
             propinfo = self._convertTemplate(rawinfo, form.name, template)
             propinfo['raw'] = rawinfo
 
-            self._addFormProp(form, propname, typedef, propinfo)
+            props[propname] = (typedef, propinfo, self._reqPropDef(form, propname, typedef, propinfo), [])
 
         # interfaces are listed in typeinfo for the form to
         # maintain backward compatibility for populated models
+        ifaces = []
         for ifname, ifinfo in form.type.info.get('interfaces', ()):
-            self._addFormIface(form, ifname, ifinfo)
+            self._reqFormIface(form, ifname, ifinfo, props, ifaces)
 
-        if checks:
-            self._checkFormDisplay(form)
+        form.deconflict = self.reqFormDeconflict(form.name, form.type, form.type.info.get('interfaces', ()), props)
 
-        if hasattr(_type, 'postFormInit'):
-            _type.postFormInit(form)
+        return (form, props, ifaces)
 
-        self.formsetcache.clear()
-        self.typesetcache.clear()
-        self.childformcache.clear()
-        self.formprefixcache.clear()
-        self.pivchaincache.clear()
-        self._lookup_hints = None
-        self._virts_by_type = None
-        self._modeldict = None
+    def _iterFormIfaces(self, ifaces):
+        # yield (name, iface, prefix) in the order _reqFormIface() adds them to a form
+        for ifname, ifinfo in ifaces:
+            iface = self._reqIface(ifname)
+            yield ifname, iface, ifinfo.get('prefix', iface.get('prefix'))
+            yield from self._iterFormIfaces(iface.get('interfaces', ()))
 
-        return form
+    def reqFormDeconflict(self, formname, formtype, ifaces, propnames):
+        '''
+        Get the effective guid deconfliction strategies for a form.
 
-    def _checkFormDisplay(self, form):
+        Args:
+            formname (str): The name of the form.
+            formtype (synapse.lib.types.Type): The type of the form.
+            ifaces (list): The (name, info) interfaces of the form.
+            propnames (list): Names of the form's properties, besides those of its interfaces.
 
+        Returns:
+            tuple: The strategy dictionaries, which are empty if the form has none.
+
+        Raises:
+            s_exc.BadFormDef: If the strategies are from a prefixed interface or use a property the form does not have.
+        '''
+        if not isinstance(formtype, s_types.Guid):
+            return ()
+
+        propnames = set(propnames)
+
+        # an interface reached by more than one path keeps its first position and last info
+        ifdefs = {}
+        for ifname, iface, prefix in self._iterFormIfaces(ifaces):
+
+            ifdefs[ifname] = (iface, prefix)
+
+            for propname, _, _ in iface.get('props', ()):
+
+                if prefix:
+                    propname = f'{prefix}:{propname}' if propname else prefix
+
+                if propname:
+                    propnames.add(propname)
+
+        # a form level value, including an empty one, wins over the first interface which declares one
+        deconf = formtype.opts.get('deconflict')
+        if deconf is None:
+            for ifname, (iface, prefix) in ifdefs.items():
+                if (deconf := iface.get('deconflict')):
+
+                    if prefix:
+                        mesg = f'Form {formname} uses deconflict strategies from interface {ifname} ' \
+                               f'which is added with a prefix. Deconflict strategies are not supported on prefixed interfaces.'
+                        raise s_exc.BadFormDef(mesg=mesg, name=formname, interface=ifname)
+
+                    break
+
+        if not deconf:
+            return ()
+
+        for strat in deconf:
+            for name in strat['props'] + strat['unsets']:
+                if name not in propnames:
+                    mesg = f'Deconflict strategy for form {formname} uses property {name} which is not on the form.'
+                    raise s_exc.BadFormDef(mesg=mesg, name=formname, prop=name)
+
+        return deconf
+
+    def _checkFormDisplay(self, form, props=None):
+        '''
+        Check the display columns of a form, from its props, or from the props it
+        will have, see _reqFormDef(), before it is added.
+        '''
         formtype = self.types.get(form.full)
 
         display = formtype.info.get('display')
@@ -1923,50 +2056,84 @@ class Model:
             colopts = column.get('opts')
 
             if coltype == 'prop':
-                self._checkDisplayColumn(form, colopts.get('name'))
+                self._checkDisplayColumn(form, colopts.get('name'), props=props)
 
             else:
                 mesg = f'Form {form.name} defines column with invalid type ({coltype}).'
                 raise s_exc.BadFormDef(mesg=mesg)
 
-    def _checkDisplayColumn(self, form, propname):
+    def _checkDisplayColumn(self, form, propname, props=None):
         '''
         Confirm that a display column property path resolves within the model.
 
         A step through a poly property may land on any of the forms which the poly
         accepts, so the remainder of the path must resolve for at least one of them.
         This is the same rule the UI uses when it resolves an embed path.
+
+        The last step may end in a virtual property, such as period.min, which the
+        property's type, or one of the types a poly property accepts, must offer.
+
+        A path which starts with "." and has no "::" steps names a virtual property
+        of the form's own type, such as .port, which that type must offer.
         '''
+        if propname.startswith('.') and '::' not in propname:
+            virt = propname[1:]
+            if virt not in form.type.virts:
+                mesg = (f'Form {form.name} defines prop column {propname}'
+                        f' but {form.name} has no virtual property named {virt}.')
+                raise s_exc.BadFormDef(mesg=mesg)
+
+            return
+
+        def getProp(curform, name):
+            if props is None or curform is not form:
+                return curform.prop(name)
+
+            if (pdef := props.get(name)) is not None:
+                return DisplayStep(f'{form.name}:{name}', pdef[2])
+
         curforms = (form,)
         parts = propname.split('::')
 
+        # a leading "." is a primary virt, which a "::" step never reaches
+        virt = None
+        if parts[-1].find('.') > 0:
+            parts[-1], virt = parts[-1].split('.', 1)
+
         for i, partname in enumerate(parts):
 
-            props = [prop for prop in [curform.prop(partname) for curform in curforms]
-                     if prop is not None]
+            steps = [step for step in [getProp(curform, partname) for curform in curforms]
+                     if step is not None]
 
-            if not props:
+            if not steps:
                 formnames = ', '.join(sorted(curform.full for curform in curforms))
                 mesg = (f'Form {form.name} defines prop column {propname}'
                         f' but {formnames} has no property named {partname}.')
                 raise s_exc.BadFormDef(mesg=mesg)
 
             if i == len(parts) - 1:
+                if virt is not None and not self._getPivVirtTypes([step.type for step in steps], virt):
+                    propnames = ', '.join(sorted(step.full for step in steps))
+                    mesg = (f'Form {form.name} defines prop column {propname}'
+                            f' but property {propnames} has no virtual property named {virt}.')
+                    raise s_exc.BadFormDef(mesg=mesg)
+
                 return
 
             curforms = []
-            for prop in props:
-                curforms.extend(self._getDisplayStepForms(prop))
+            for step in steps:
+                curforms.extend(self._getDisplayStepForms(step, form))
 
             if not curforms:
-                propnames = ', '.join(sorted(prop.full for prop in props))
+                propnames = ', '.join(sorted(step.full for step in steps))
                 mesg = (f'Form {form.name} defines prop column {propname}'
                         f' but property {propnames} does not reference a form.')
                 raise s_exc.NoSuchForm(mesg=mesg)
 
-    def _getDisplayStepForms(self, prop):
+    def _getDisplayStepForms(self, prop, form):
         '''
-        Return the forms which a display column property path may step through.
+        Return the forms which a display column property path may step through,
+        including the form whose columns are checked, which may not be added yet.
 
         Only the forms named by a poly type are traversable, so a property which is
         not poly typed (an array) steps to no forms.
@@ -1974,8 +2141,8 @@ class Model:
         if not prop.type.ispoly:
             return ()
 
-        return [stepform for stepform in [self.form(ptyp.name) for ptyp in prop.type.getTypeSet()]
-                if stepform is not None]
+        stepforms = [form if ptyp.name == form.name else self.form(ptyp.name) for ptyp in prop.type.getTypeSet()]
+        return [stepform for stepform in stepforms if stepform is not None]
 
     def delForm(self, formname):
 
@@ -2013,28 +2180,23 @@ class Model:
         self.props.pop(formname, None)
         self.forminfos.pop(formname, None)
 
-        self.formsetcache.clear()
-        self.typesetcache.clear()
-        self.childformcache.clear()
-        self.formprefixcache.clear()
-        self.pivchaincache.clear()
-        self._lookup_hints = None
-        self._virts_by_type = None
-        self._modeldict = None
-
         if parentform:
             self.childforms[parentform.name].remove(formname)
 
+        self._clearCaches()
+
     def addIface(self, name, info):
-        # TODO should we add some meta-props here for queries?
         if name in self.forminfos is not None:
             raise s_exc.DupName(mesg=f'Interface name conflicts with existing form: {name}')
 
         if self.ifaces.get(name) is not None:
             raise s_exc.DupName(mesg=f'Interface name conflicts with existing interface: {name}')
 
+        if (deconf := info.get('deconflict')) is not None:
+            info = info | {'deconflict': s_types._reqValidDeconflict(name, deconf)}
+
         self.ifaces[name] = info
-        self._modeldict = None
+        self._clearCaches()
 
     def _isTypeDeclared(self, ptyp, typename):
         if ptyp.name == typename:
@@ -2063,6 +2225,50 @@ class Model:
                 mesg = f'Cannot delete type {typename} as it is still in use by other types.'
                 raise s_exc.CantDelType(mesg=mesg, name=typename)
 
+    def addExtTypesForms(self, types, forms):
+        '''
+        Add extended types and forms in the order they depend on each other, since
+        one may be based on, or name in its type options, one which sorts after it.
+
+        Args:
+            types (list): The (name, base, opts, info) of each extended type.
+            forms (list): The (name, base, opts, info) of each extended form.
+
+        Returns:
+            tuple: The forms which were added, and the (kind, name, exc) of each type
+                   or form which could not be, with the error it last raised.
+        '''
+        added = []
+        todo = [('type', tdef) for tdef in types] + [('form', fdef) for fdef in forms]
+
+        while todo:
+
+            retry = []
+            for (kind, (name, base, opts, info)) in todo:
+
+                try:
+                    self.addType(name, base, opts, info)
+                except Exception as e:
+                    retry.append((kind, (name, base, opts, info), e))
+                    continue
+
+                if kind == 'type':
+                    continue
+
+                try:
+                    added.append(self.addForm(name, {}, ()))
+                except Exception as e:
+                    self.delType(name)
+                    retry.append((kind, (name, base, opts, info), e))
+
+            # once a pass adds nothing, what is left cannot be added
+            if len(retry) == len(todo):
+                return (added, [(kind, edef[0], e) for (kind, edef, e) in retry])
+
+            todo = [(kind, edef) for (kind, edef, _) in retry]
+
+        return (added, [])
+
     def delType(self, typename):
 
         _type = self.types.get(typename)
@@ -2075,7 +2281,7 @@ class Model:
         self.propsbytype.pop(typename, None)
         self.arraysbytype.pop(typename, None)
         self.tagpropsbytype.pop(typename, None)
-        self._modeldict = None
+        self._clearCaches()
 
     def addFormProp(self, formname, propname, tdef, info):
         form = self.forms.get(formname)
@@ -2102,7 +2308,7 @@ class Model:
         # type from a parent form or an implemented interface which declares a
         # prop of the same name. This lets a form override the info (e.g. doc)
         # of an inherited prop without restating its type. Form props are added
-        # before interfaces are processed (and _addFormIface defers to existing
+        # before interfaces are processed (and _reqFormIface defers to existing
         # form props), so the form's override is preserved.
         if not any(typedef is None for (_, typedef, _) in propdefs):
             return propdefs
@@ -2151,6 +2357,26 @@ class Model:
 
     def _addFormProp(self, form, name, tdef, info):
 
+        ptype = self._reqPropDef(form, name, tdef, info)
+
+        for formname in self.getChildForms(form.name):
+            form = self.form(formname)
+            prop = Prop(self, form, name, tdef, info, ptype=ptype)
+            ptype = None
+
+            self.props[prop.full] = prop
+
+        self._clearCaches()
+
+        return prop
+
+    def _reqPropDef(self, form, name, tdef, info):
+        '''
+        Check what adding a prop to a form would reject, without adding it.
+
+        Returns:
+            synapse.lib.types.Type: The type of the prop.
+        '''
         virts = []
 
         # An array prop declares its element type in the typedef slot and its container
@@ -2179,18 +2405,9 @@ class Model:
             self.reqVirtTypes(virts)
             info['virts'] = virts
 
-        for formname in self.getChildForms(form.name):
-            form = self.form(formname)
-            prop = Prop(self, form, name, tdef, info)
+        reqValidPropDepr(f'{form.name}:{name}', info.get('deprecated', False))
 
-            self.props[prop.full] = prop
-
-        self.childpropcache.clear()
-        self.pivchaincache.clear()
-        self._lookup_hints = None
-        self._modeldict = None
-
-        return prop
+        return self.getPropTypeClone(tdef, info)
 
     def _reqIface(self, name):
         iface = self.ifaces.get(name)
@@ -2242,7 +2459,6 @@ class Model:
         prefix = iface.get('prefix')
         prefix = ifinfo.get('prefix', prefix)
 
-        # TODO decide if/how to handle subinterface prefixes
         template = self._prepIfaceTemplate(iface, ifinfo)
         template.update(form.type.info.get('template', {}))
         template['$self'] = form.full
@@ -2268,48 +2484,25 @@ class Model:
 
         return iface
 
-    def _addFormIface(self, form, name, ifinfo, ifaceparents=None):
-
-        iface = self._reqIface(name)
-
-        if iface.get('deprecated'):
-            mesg = f'Form {form.name} depends on deprecated interface {name} which will be removed in 4.0.0'
-            logger.warning(mesg)
-
-        iface = self._prepFormIface(form, iface, ifinfo)
+    def _reqFormIface(self, form, name, ifinfo, props, ifaces, ifaceparents=None):
+        '''
+        Resolve and check an interface of a form, and those it has, adding to the props
+        and interfaces of _reqFormDef() without adding any of them.
+        '''
+        iface = self._prepFormIface(form, self._reqIface(name), ifinfo)
 
         for propname, typedef, propinfo in self.processPropdefs(iface.get('props', ()), formname=form.name):
 
             # allow form props to take precedence
-            if (prop := form.prop(propname)) is None:
-                prop = self._addFormProp(form, propname, typedef, propinfo)
+            if (pdef := props.get(propname)) is None:
+                pdef = props[propname] = (typedef, propinfo, self._reqPropDef(form, propname, typedef, propinfo), [])
 
             # an interface may be reached by more than one path
-            iprop = f'{name}:{propname}'
-            if iprop not in prop.ifaces:
-                prop.ifaces.append(iprop)
+            for iname in (name, *(ifaceparents or ())):
+                if (iprop := f'{iname}:{propname}') not in pdef[3]:
+                    pdef[3].append(iprop)
 
-            if prop.full not in (fulls := self.ifaceprops[iprop]):
-                fulls.append(prop.full)
-
-            if ifaceparents is not None:
-                for iname in ifaceparents:
-                    subiprop = f'{iname}:{propname}'
-                    if subiprop not in prop.ifaces:
-                        prop.ifaces.append(subiprop)
-
-                    if prop.full not in (fulls := self.ifaceprops[subiprop]):
-                        fulls.append(prop.full)
-
-        form.ifaces[name] = iface
-        if form.name not in (forms := self.formsbyiface[name]):
-            forms.append(form.name)
-
-            if (props := self.polypropsbyiface.get(name)):
-                self.propsbytype[form.name] |= props
-
-            if (props := self.polyarraysbyiface.get(name)):
-                self.arraysbytype[form.name] |= props
+        ifaces.append((name, iface))
 
         for subname, subinfo in iface.get('interfaces', ()):
 
@@ -2318,7 +2511,7 @@ class Model:
             else:
                 subparents = ifaceparents + [name]
 
-            self._addFormIface(form, subname, subinfo, ifaceparents=subparents)
+            self._reqFormIface(form, subname, subinfo, props, ifaces, ifaceparents=subparents)
 
     def _delFormIface(self, form, name, ifinfo, ifaceparents=None):
 
@@ -2357,7 +2550,7 @@ class Model:
     def delTagProp(self, name):
         if (prop := self.tagprops.pop(name, None)) is not None:
             self.tagpropsbytype[prop.type.name].pop(name, None)
-            self._modeldict = None
+            self._clearCaches()
         return prop
 
     def addTagProp(self, name, tdef, info):
@@ -2372,7 +2565,7 @@ class Model:
                    f' be removed in 4.0.0'
             logger.warning(mesg)
 
-        self._modeldict = None
+        self._clearCaches()
 
         return prop
 
@@ -2425,10 +2618,7 @@ class Model:
             for kid in kids:
                 self.delFormProp(kid, propname)
 
-        self.childpropcache.clear()
-        self.pivchaincache.clear()
-        self._lookup_hints = None
-        self._modeldict = None
+        self._clearCaches()
 
     def type(self, name):
         '''

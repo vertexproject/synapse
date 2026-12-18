@@ -912,7 +912,6 @@ class AuthUserV3(Handler):
 
     async def post(self, iden):
 
-        # TODO allow user to change their own name / email via this API
         if not await self.reqAuthAdmin():
             return
 

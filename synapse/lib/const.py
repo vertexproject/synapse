@@ -78,6 +78,13 @@ STORM_INPUT_TIMEOUT_MAX = 86400
 # The maximum nesting depth of view hooks.
 VIEW_HOOK_MAX_DEPTH = 256
 
+# The maximum number of characters in an AHA certificate revocation reason.
+AHA_REVOKE_REASON_MAX = 1024
+
+# The range of values a Cortex counter may hold.
+COUNTER_MIN = -2 ** 63
+COUNTER_MAX = 2 ** 63 - 1
+
 # Cell boot phases, in order.
 BOOT_PHASE_EARLY = 1
 BOOT_PHASE_STORAGE = 2

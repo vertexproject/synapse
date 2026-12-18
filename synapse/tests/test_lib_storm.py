@@ -1296,6 +1296,25 @@ class StormTest(s_t_utils.SynTest):
             self.nn(nodes[0][1]['storage'][1]['meta']['created'])
             self.eq((None, None, None), nodes[0][1]['storage'][0]['tags']['foo'])
 
+            await core.nodes('[ it:host=(h0,) it:physical:host=(h1,) ]')
+
+            opts = {'node:opts': {'selector': True}}
+            msgs = await core.stormlist('it:host', opts=opts)
+            nodes = {mesg[1][0][0]: mesg[1][1] for mesg in msgs if mesg[0] == 'node'}
+            self.len(2, nodes)
+            self.eq({'type': 'form', 'name': 'it:host'}, nodes['it:physical:host']['selector'])
+            self.eq({'type': 'form', 'name': 'it:host'}, nodes['it:host']['selector'])
+
+            msgs = await core.stormlist('it:host')
+            nodes = [mesg[1] for mesg in msgs if mesg[0] == 'node']
+            self.len(2, nodes)
+            self.false(any('selector' in n[1] for n in nodes))
+
+            msgs = await core.stormlist('it:host', opts={'node:opts': {'selector': False}})
+            nodes = [mesg[1] for mesg in msgs if mesg[0] == 'node']
+            self.len(2, nodes)
+            self.false(any('selector' in n[1] for n in nodes))
+
             opts = {'node:opts': {'virts': True}}
             q = '''[
                 (it:exec:query=* :time=2025-04?)
@@ -2799,6 +2818,27 @@ class StormTest(s_t_utils.SynTest):
             q = '$x = (1) $y = { $lib.vars.x = $lib.undef } return($lib.dict.has($lib.vars, x))'
             self.false(await core.callStorm(q))
 
+    async def test_storm_dmon_user_deleted(self):
+        async with self.getTestCore() as core:
+            visi = await core.auth.addUser('visi')
+            await visi.addRule((True, ('dmon', 'add')))
+            async with core.getLocalProxy(user='visi') as asvisi:
+                q = '''return($lib.dmon.add(${{ $lib.queue.gen(hehedmon).put(lolz) $lib.time.sleep(10) }},
+                                            name=hehedmon))'''
+                ddef0 = await asvisi.callStorm(q)
+
+            # the dmon holds the User it resolved at load, which must fail closed after the delete
+            dmon = core.stormdmons.getDmon(ddef0['iden'])
+            self.true(dmon.user is visi)
+
+            with self.getLoggerStream('synapse.lib.storm') as stream:
+                await core.auth.delUser(visi.iden)
+                q = 'return($lib.dmon.bump($iden))'
+                self.true(await core.callStorm(q, opts={'vars': {'iden': ddef0['iden']}}))
+                await stream.expect('user is locked', timeout=2)
+
+            self.eq('fatal error: user locked', dmon.status)
+
     async def test_storm_dmon_user_locked(self):
         async with self.getTestCore() as core:
             visi = await core.auth.addUser('visi')
@@ -3231,8 +3271,8 @@ class StormTest(s_t_utils.SynTest):
                 'version': '0.1.0',
             }
 
-            # TODO: this sync isn't ideal but without it we can potentially add the package before the _runMigrations
-            # task in initServiceActive has gotten to running onloads and end up running the onloads twice
+            # Sync first; otherwise the package may be added before the _runMigrations task in initServiceActive
+            # runs onloads, and the onloads run twice.
 
             await core.sync()
             ind = core.nexsroot.nexslog.index()

@@ -420,6 +420,17 @@ _provRespSchema = {
 }
 reqValidProvResponse = s_config.getJsValidator(_provRespSchema)
 
+_ahaRevokeCertSchema = {
+    'type': 'object',
+    'properties': {
+        'certhash': {'type': 'string', 'pattern': '^[0-9a-f]{64}$'},
+        'reason': {'type': 'string', 'maxLength': s_const.AHA_REVOKE_REASON_MAX},
+    },
+    'additionalProperties': False,
+    'required': ['certhash'],
+}
+reqValidAhaRevokeCert = s_config.getJsValidator(_ahaRevokeCertSchema)
+
 _cellUserApiKeySchema = {
     'type': 'object',
     'properties': {
@@ -888,6 +899,7 @@ stormOptsSchema = {
                 'links': {'type': 'boolean'},
                 'virts': {'type': 'boolean'},
                 'storage': {'type': 'boolean'},
+                'selector': {'type': 'boolean'},
                 # { <form>: { <nodepath>: ( <relprop>, ... ) } } where nodepath is a
                 # "::" delimited chain of form typed props to walk from the node.
                 'embeds': {

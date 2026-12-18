@@ -911,6 +911,17 @@ class CryptoModelTest(s_t_utils.SynTest):
             self.len(1, nodes)
             self.propeq(nodes[0], 'serial', 'fffffffffffffffffffffffffffffffffffffb2e')
 
+            for form in ('crypto:key:rsa', 'crypto:key:dsa', 'crypto:key:ecdsa'):
+                kiden = s_common.guid()
+                opts = {'vars': {'cert': tcert, 'kiden': kiden, 'form': form}}
+                nodes = await core.nodes('crypto:x509:cert=$cert [ :key={[ *$form=$kiden ]} ]', opts=opts)
+                self.len(1, nodes)
+                self.propeq(nodes[0], 'key', kiden, type=form)
+                self.len(1, await core.nodes('crypto:x509:cert=$cert :key -> $form', opts=opts))
+
+            with self.raises(s_exc.BadTypeValu):
+                await core.nodes('crypto:x509:cert=$cert [ :key={[ crypto:key:secret=* ]} ]', opts={'vars': {'cert': tcert}})
+
             nodes = await core.nodes('''
                 [
                     crypto:x509:crl=$crl

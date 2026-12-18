@@ -715,6 +715,10 @@ modeldefs = (
 
             ('meta:reported', {
                 'doc': 'Properties common to forms which are created on a per-source basis.',
+                'deconflict': (
+                    {'name': 'by reporter and id', 'props': ('reporter:name', 'id')},
+                    {'name': 'by reporter and name', 'props': ('reporter:name', 'name')},
+                ),
                 'template': {
                     'title': 'item',
                 },
@@ -769,7 +773,6 @@ modeldefs = (
                 ),
             }),
 
-            # TODO: should all the actor <verb>able interfaces move to entity: ?
             ('meta:believable', {
                 'template': {'title': 'item'},
                 'props': (

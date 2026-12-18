@@ -11,6 +11,7 @@ syn_tools_aha_list.md
 syn_tools_aha_mirror.md
 syn_tools_aha_provision_service.md
 syn_tools_aha_provision_user.md
+syn_tools_aha_revoke.md
 syn_tools_axon_copy.md
 syn_tools_axon_put.md
 syn_tools_axon_get.md

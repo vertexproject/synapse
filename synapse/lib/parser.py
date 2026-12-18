@@ -1152,7 +1152,7 @@ def unescape(valu):
     assert isinstance(ret, str)
     return ret
 
-# TODO: use existing storm parser and remove this
+# Small grammar used by synapse.lib.cli to parse quoted command arguments.
 CmdStringGrammar = r'''
 %import common.WS -> _WS
 %import common.ESCAPED_STRING

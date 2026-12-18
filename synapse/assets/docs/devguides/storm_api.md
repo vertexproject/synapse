@@ -121,6 +121,7 @@ This represents a packed node. Each serialized node will have the following stru
         "nodedata": {}      # Node data carried along the path, when present.
         "valuinfo": {}      # (node:opts repr / virts) The info for the node's own value.
         "links": [...]      # (node:opts links) Pivot/edge link trail used to reach the node.
+        "selector": {}      # (node:opts selector) The interface or form name that selected the node.
         "storage": [...]    # (node:opts storage) Per-layer storage breakdown.
         "embeds": {}        # (node:opts embeds) Embedded props from related nodes.
     }
@@ -680,6 +681,14 @@ A nested dictionary that controls how each node is packed in the output message 
 `links` (bool, default `False`)
 
 :   Include a `links` key on each packed node: an ordered list of `(nid, info)` tuples describing the pivot or edge-walk steps used to reach the node. Note the first element of each entry is now an integer NID (it was a hex iden in 2.x).
+
+`selector` (bool, default `False`)
+
+:   Include a `selector` key on each packed node naming the interface or form it was lifted, pivoted, or walked to by. The value is a dictionary with a `type` of `interface` or `form` and the `name` used in the query, such as `{'type': 'interface', 'name': 'crypto:hash'}` for a `crypto:hash:md5` node lifted by `crypto:hash`, `{'type': 'form', 'name': 'it:host'}` for an `it:virtual:host` node lifted by `it:host:name=foo`, or `{'type': 'form', 'name': 'inet:fqdn'}` for an `inet:fqdn` node lifted by its own form. A node without the key has no known selector. Consumers must ignore a `type` they do not recognize.
+
+    The key is set by form, property, virtual property, array, and form tag lifts, by pivots with an explicit destination (`-> crypto:hash`, `:parent -> it:host`), and by edge walks with a destination filter (`-(refs)> it:host`). Filters and commands which pass a node through keep it, and any other pivot, walk, or new node clears it, as does yielding a node from a value (`yield $f()`). It is never set by prefix (`it:*`), tag, and wildcard (`-> *`, `<- *`) operations.
+
+    An edge walk to a list of destinations considers only the names which matched the node: the node's own form wins, then the nearest parent form, then the first matching interface in the order given. A walk whose destinations include `*` never sets it.
 
 `embeds` (dict, default `None`)
 

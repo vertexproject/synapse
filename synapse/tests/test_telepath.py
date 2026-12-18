@@ -26,6 +26,19 @@ import synapse.tests.utils as s_t_utils
 
 logger = logging.getLogger(__name__)
 
+def getReqValidCert(revoked, seen=None):
+
+    async def reqvalidcert(certhash, certinfo, link=None):
+
+        if seen is not None:
+            seen.append((certhash, certinfo))
+
+        if certhash in revoked:
+            mesg = f'Certificate has been revoked certhash={certhash}.'
+            raise s_exc.LinkBadCert(mesg=mesg, certhash=certhash)
+
+    return reqvalidcert
+
 class Boom:
     pass
 
@@ -382,8 +395,15 @@ class TeleTest(s_t_utils.SynTest):
 
                 self.isin(f'(ssl://{hostname}:{port})', cm.exception.get('mesg'))
 
+                revoked = set()
+                reqvalidcert = getReqValidCert(revoked)
+
                 # still not, but we specify a certhash for the exact server certificate
-                async with await s_telepath.openurl(f'ssl://{hostname}/foo', port=port, certhash=certhash) as foo:
+                async with await s_telepath.openurl(f'ssl://{hostname}/foo', port=port, certhash=certhash,
+                                                    reqvalidcert=reqvalidcert) as foo:
+
+                    # the link records the hash of the peer certificate
+                    self.eq(certhash, foo.link.peerhash)
 
                     foo.link.set('certhash', 'deadb33f')
                     # Ensure that the certhash for the pool link creation matches ( and fails here! )
@@ -393,6 +413,24 @@ class TeleTest(s_t_utils.SynTest):
                     # With the correct certhash on link.info it works as expected.
                     foo.link.set('certhash', certhash)
                     self.eq('woot', await foo.echo('woot'))
+
+                    # new pool links use the reqvalidcert callback of the proxy
+                    revoked.add(certhash)
+                    for link in list(foo.links):
+                        await link.fini()
+
+                    with self.raises(s_exc.LinkBadCert) as cm:
+                        await foo.echo('woot')
+
+                    self.eq(certhash, cm.exception.get('certhash'))
+
+                # a pinned certhash which has been revoked is refused
+                with self.raises(s_exc.LinkBadCert) as cm:
+                    await s_telepath.openurl(f'ssl://{hostname}/foo', port=port, certhash=certhash,
+                                             reqvalidcert=reqvalidcert)
+
+                self.eq(certhash, cm.exception.get('certhash'))
+                self.eq(f'Certificate has been revoked certhash={certhash}.', cm.exception.get('mesg'))
 
     async def test_telepath_tls_certhash_shared_ctx(self):
         # One SSLContext is shared across a proxy pool's links ( see
@@ -471,6 +509,8 @@ class TeleTest(s_t_utils.SynTest):
             dmon.certdir.genCaCert('userca')
             dmon.certdir.genUserCert('visi', signas='userca')
             dmon.certdir.genUserCert('visi@localhost', signas='userca')
+            _, cert = dmon.certdir.genUserCert('mary@localhost', signas='userca')
+            maryhash = s_common.ehex(cert.fingerprint(c_hashes.SHA256()))
 
             addr, port = await dmon.listen('ssl://127.0.0.1:0/?ca=userca&hostname=localhost')
             dmon.share('foo', foo)
@@ -482,6 +522,52 @@ class TeleTest(s_t_utils.SynTest):
                 self.eq(20, await proxy.bar(15, 5))
 
             async with await s_telepath.openurl('ssl://visi@localhost/foo', port=port, certdir=dmon.certdir) as proxy:
+                self.eq(20, await proxy.bar(15, 5))
+
+            # the daemon refuses a link using a user cert its reqvalidcert callback rejects
+            seen = []
+            dmon.reqvalidcert = getReqValidCert({maryhash}, seen=seen)
+
+            with self.getLoggerStream('synapse.daemon') as stream:
+                with self.raises(s_exc.LinkShutDown):
+                    await s_telepath.openurl('ssl://mary@localhost/foo', port=port, certdir=dmon.certdir)
+
+                await stream.expect(f'Refusing a Telepath link from mary@localhost: '
+                                    f'Certificate has been revoked certhash={maryhash}.')
+
+            # the reqvalidcert callback receives the verified peer certificate info
+            self.eq(maryhash, seen[0][0])
+            self.isin((('commonName', 'mary@localhost'),), seen[0][1]['subject'])
+
+            self.len(0, dmon.links)
+
+            async with await s_telepath.openurl('ssl://visi@localhost/foo', port=port, certdir=dmon.certdir) as proxy:
+                self.eq(20, await proxy.bar(15, 5))
+
+            # the client refuses a CA verified server cert which its reqvalidcert callback rejects
+            hosthash = dmon.certdir.getHostCertHash('localhost')
+            reqvalidcert = getReqValidCert({hosthash})
+
+            url = f'ssl://visi@localhost:{port}/foo'
+            with self.raises(s_exc.LinkBadCert) as cm:
+                await s_telepath.openurl(url, certdir=dmon.certdir, reqvalidcert=reqvalidcert)
+
+            self.eq(hosthash, cm.exception.get('certhash'))
+            self.eq(f'Certificate has been revoked certhash={hosthash}.', cm.exception.get('mesg'))
+
+            novalid = getReqValidCert(set())
+            async with await s_telepath.openurl(url, certdir=dmon.certdir, reqvalidcert=novalid) as proxy:
+                self.eq(20, await proxy.bar(15, 5))
+
+            # a ClientV2 passes its reqvalidcert callback to each link it makes
+            urlinfo = s_telepath.chopurl(url, certdir=dmon.certdir, retrysleep=0.1)
+            with self.getLoggerStream('synapse.telepath') as stream:
+                async with await s_telepath.ClientV2.anit(urlinfo, reqvalidcert=reqvalidcert) as client:
+                    await stream.expect(f'Certificate has been revoked certhash={hosthash}.')
+                    self.eq(0, client.size())
+
+            async with await s_telepath.ClientV2.anit(urlinfo, reqvalidcert=novalid) as client:
+                proxy = await client.proxy(timeout=10)
                 self.eq(20, await proxy.bar(15, 5))
 
     async def test_telepath_ssl_certhost(self):

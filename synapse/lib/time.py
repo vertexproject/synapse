@@ -661,7 +661,6 @@ def dayofweek(tick):
 def dayofyear(tick):
     return (EPOCH + datetime.timedelta(microseconds=tick)).timetuple().tm_yday - 1
 
-# TODO: use synapse.lib.syntax once it gets cleaned up
 def _noms(text, offs, cset):
     begin = offs
     while len(text) > offs and text[offs] in cset:

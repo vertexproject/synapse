@@ -652,7 +652,8 @@ class NexsRoot(s_base.Base):
         await self.setNexsReady(mirurl is None)
 
         if mirurl is not None:
-            self.client = await s_telepath.ClientV2.anit(mirurl, onlink=self._onTeleLink)
+            self.client = await s_telepath.ClientV2.anit(mirurl, onlink=self._onTeleLink,
+                                                         reqvalidcert=self.cell.reqValidCert)
             self.onfini(self.client)
             self.timeouttask = self.client.schedCoro(self.connectTimeout())
 
@@ -668,8 +669,6 @@ class NexsRoot(s_base.Base):
         else:
             self.ready.clear()
 
-        # TODO maybe bump clients if status True -> False?
-        # (or fire a timer that if we're not back to ready soon bump them?)
         await self._tellAhaReady(status)
 
     async def promote(self):

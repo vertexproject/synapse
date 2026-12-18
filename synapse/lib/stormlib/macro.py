@@ -29,6 +29,24 @@ macro_list_descr = '''
 List the macros set on the cortex.
 '''
 
+macro_grant_descr = '''
+Set or revoke the permissions granted to a user or role on a macro.
+
+Examples:
+
+    // Give blackout read access to the foobar macro
+    macro.grant foobar --user blackout --level read
+
+    // Give the contributor role edit access to the foobar macro
+    macro.grant foobar --role contributor --level edit
+
+    // Revoke blackout's access to the foobar macro
+    macro.grant foobar --user blackout --revoke
+
+    // Explicitly deny blackout access to the foobar macro
+    macro.grant foobar --user blackout --level deny
+'''
+
 stormcmds = [
     {
         'name': 'macro.del',
@@ -85,6 +103,66 @@ stormcmds = [
                 $count = $($count + 1)
             }
             $lib.print(`{$count} macros found`)
+        ''',
+    },
+    {
+        'name': 'macro.grant',
+        'desc': macro_grant_descr,
+        'cmdargs': (
+            ('name', {'type': 'str', 'help': 'The name of the macro to set permissions on.'}),
+            ('--user', {'type': 'str', 'help': 'The name of the user to update.'}),
+            ('--role', {'type': 'str', 'help': 'The name of the role to update.'}),
+            ('--level', {'type': 'str', 'help': 'The permission level to set (deny, read, edit, or admin).'}),
+            ('--revoke', {'type': 'bool', 'action': 'store_true', 'default': False,
+                          'help': 'Specify this flag when revoking an existing permission.'}),
+        ),
+        'storm': '''
+            if ((not $cmdopts.level and not $cmdopts.revoke) or ($cmdopts.level and $cmdopts.revoke)) {
+                $lib.exit('One of `--level <level>` or `--revoke` is required.')
+            }
+
+            if ((not $cmdopts.user and not $cmdopts.role) or ($cmdopts.user and $cmdopts.role)) {
+                $lib.exit('One of `--user <username>` or `--role <rolename>` is required.')
+            }
+
+            $level = (null)
+            if $cmdopts.level {
+                $level = $lib.auth.easyperm.level.($cmdopts.level)
+                if ($level = null) {
+                    $levels = ([])
+                    for ($key, $val) in $lib.auth.easyperm.level {
+                        $levels.append($key)
+                    }
+
+                    $levels = (', ').join($levels)
+
+                    $lib.exit(`Invalid level specified: {$cmdopts.level}. Level must be one of: {$levels}.`)
+                }
+            }
+
+            if $cmdopts.role {
+                $scope = "roles"
+                $type = "Role"
+                $who = $cmdopts.role
+                $auth = $lib.auth.roles.byname($who)
+            } else {
+                $scope = "users"
+                $type = "User"
+                $who = $cmdopts.user
+                $auth = $lib.auth.users.byname($who)
+            }
+
+            if (not $auth) {
+                $lib.exit(`{$type} with value {$who} not found.`)
+            }
+
+            $lib.macro.grant($cmdopts.name, $scope, $auth.iden, $level)
+
+            if $cmdopts.revoke {
+                $lib.print(`Revoked permissions on macro {$cmdopts.name} from {$type.lower()} {$who}.`)
+            } else {
+                $lib.print(`Set {$cmdopts.level} permissions on macro {$cmdopts.name} for {$type.lower()} {$who}.`)
+            }
         ''',
     },
 ]

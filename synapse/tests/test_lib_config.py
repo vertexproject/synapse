@@ -27,6 +27,7 @@ class SchemaCell(s_cell.Cell):
             'default': 'https://httpbin.org/'
         },
     }
+
     async def __anit__(self, dirn, conf=None, readonly=False, *args, **kwargs):
         await s_cell.Cell.__anit__(self, dirn, conf, readonly, *args, **kwargs)
         # This captures a design pattern that reduces boilerplate

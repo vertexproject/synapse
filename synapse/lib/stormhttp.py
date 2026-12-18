@@ -567,6 +567,7 @@ class HttpResp(s_stormtypes.Prim):
         },
     )
     _storm_typename = 'inet:http:resp'
+
     def __init__(self, valu, path=None):
         super().__init__(valu, path=path)
         self.locls.update(self.getObjLocals())

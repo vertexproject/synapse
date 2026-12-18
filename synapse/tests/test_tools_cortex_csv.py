@@ -199,7 +199,6 @@ class CsvToolTest(s_t_utils.SynTest):
             cmdg = s_t_utils.CmdGenerator(['storm --hide-props inet:fqdn',
                                            EOFError(),
                                            ])
-            # TODO - This test appears to need to be updated to account for the usage of the Storm CLI.
 
     async def test_csvtool_export(self):
 
