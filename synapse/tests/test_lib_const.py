@@ -44,3 +44,20 @@ class ConstTest(s_t_utils.SynTest):
 
         # a retired Power-Up never has a 3.x ready version
         self.len(0, s_const.V3_RETIRED_PKGS & s_const.V3_READY_PKG_VERSIONS.keys())
+
+    def test_const_v3_renamed_pkgs(self):
+        self.isinstance(s_const.V3_RENAMED_PKGS, dict)
+        self.eq({
+            'optic': 'synapse-enterprise-optic',
+            'synapse-backup': 'synapse-enterprise-backup',
+            'synapse-fileparser': 'synapse-enterprise-fileparser',
+            'synapse-maxmind': 'synapse-enterprise-maxmind',
+            'synapse-metrics': 'synapse-enterprise-metrics',
+            'synapse-playwright': 'synapse-enterprise-playwright',
+            'synapse-search': 'synapse-enterprise-search',
+            'synapse-yara': 'synapse-enterprise-fileparser',
+        }, s_const.V3_RENAMED_PKGS)
+
+        # a renamed Power-Up is neither retired nor held to a 3.x ready version
+        self.len(0, s_const.V3_RENAMED_PKGS.keys() & s_const.V3_RETIRED_PKGS)
+        self.len(0, s_const.V3_RENAMED_PKGS.keys() & s_const.V3_READY_PKG_VERSIONS.keys())

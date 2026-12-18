@@ -498,8 +498,41 @@ class StormlibModelTest(s_test.SynTest):
                         await core.delStormPkg('oldvtxpkg')
                         await core.delStormPkg('oldthirdpkg')
 
+                        # a renamed Power-Up is a warning rather than not yet available for 3.x
+                        await core.addStormPkg({'name': 'renamedpkg', 'version': '1.0.0', 'author': vtxauthor})
+
+                        msgs = await core.stormlist('v3.prepare --dry-run')
+                        self.stormIsInPrint('ERROR: Power-Up renamedpkg is not yet available for Synapse 3.x.', msgs)
+
+                        renamed = {'renamedpkg': 'synapse-enterprise-renamed', 'notinstalledpkg': 'newp'}
+                        with mock.patch.dict(s_const.V3_RENAMED_PKGS, renamed):
+                            msgs = await core.stormlist('v3.prepare --dry-run')
+                            self.stormNotInPrint('ERROR: ', msgs)
+                            self.stormNotInPrint('notinstalledpkg', msgs)
+                            warns = [m[1]['mesg'] for m in msgs if m[0] == 'print' and m[1]['mesg'].startswith('WARNING: ')]
+                            self.eq(warns, [
+                                'WARNING: Power-Up renamedpkg is renamed to synapse-enterprise-renamed in Synapse 3.x. '
+                                'The 3.x migration moves its vaults, queues and package state to the new name.',
+                            ])
+                            self.stormIsInPrint('Your Cortex has no errors blocking Synapse 3.x.', msgs)
+
+                        await core.delStormPkg('renamedpkg')
+
+                        # the package the 2.x Optic service installs
+                        await core.addStormPkg({'name': 'optic', 'version': '2.144.0', 'author': vtxauthor})
+
+                        msgs = await core.stormlist('v3.prepare --dry-run')
+                        self.stormNotInPrint('ERROR: ', msgs)
+                        self.stormIsInPrint('WARNING: Power-Up optic is renamed to synapse-enterprise-optic in Synapse '
+                                            '3.x. The 3.x migration moves its vaults, queues and package state to the '
+                                            'new name.', msgs)
+                        self.stormIsInPrint('Your Cortex has no errors blocking Synapse 3.x.', msgs)
+
+                        await core.delStormPkg('optic')
+
                         msgs = await core.stormlist('v3.prepare --help')
                         self.stormIsInPrint('retired and has no Synapse 3.x release, which the Synapse 3.x migration', msgs)
+                        self.stormIsInPrint('whose Storm package is renamed in Synapse 3.x, which', msgs)
 
                         # each Storm service is checked and prepared in a section of its own
                         async with self.getTestCell(V3ReadyCell) as ready, self.getTestCell(NoV3ReadyCell) as noready:

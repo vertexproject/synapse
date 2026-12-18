@@ -1528,9 +1528,10 @@ To prepare your Cortex to upgrade to Synapse 3.x, use the :ref:`storm-v3-prepare
    for Synapse 3.x, layer model migration or Power-Up init which has not completed yet, and embedded Axon or JSONStor,
    along with the errors of each service. It prints a warning for an Axon or JSONStor directory left behind in the
    Cortex storage, for each installed Power-Up which is retired and has no Synapse 3.x release, which the Synapse 3.x
-   migration removes along with its vaults, variables, and package data, for each enabled layer push or pull
-   configuration, which the Synapse 3.x migration disables, for each interface property of an extended form which
-   Synapse 3.x has no property for, and each extended property of a Power-Up which no Synapse 3.x Power-Up
+   migration removes along with its vaults, variables, and package data, for each installed Power-Up whose Storm
+   package is renamed in Synapse 3.x, which the Synapse 3.x migration moves to the new name, for each enabled layer
+   push or pull configuration, which the Synapse 3.x migration disables, for each interface property of an extended
+   form which Synapse 3.x has no property for, and each extended property of a Power-Up which no Synapse 3.x Power-Up
    ingests, whose values the Synapse 3.x migration keeps in its deleted database, for each model migration queue
    which still holds nodes that
    a model migration could not migrate, which the Synapse 3.x migration drops along with its nodes, and for each lint

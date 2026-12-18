@@ -109,13 +109,15 @@ Synapse Yara
     ``fileparser.yara.validate`` commands. See the
     `Fileparser User Guide <https://hub.vertex.link/docs/synapse-enterprise-fileparser/latest/userguide.md>`_. The
     Synapse 3.x migration moves the Synapse Yara vaults, queues and package state to Synapse Enterprise Fileparser, and
-    changes each ``power-ups.yara.user`` permission rule to ``power-ups.fileparser.user``.
+    changes each ``power-ups.yara.user`` permission rule to ``power-ups.fileparser.user``. ``v3.prepare`` warns that
+    its Storm package is renamed to ``synapse-enterprise-fileparser``.
 
 Renamed
 ~~~~~~~
 
-These Advanced Power-Ups are renamed in Synapse 3.x. The Synapse 3.x migration moves their vaults, queues and package
-state to the new name. Add the Synapse 3.x service of each one after migrating, which installs its renamed package.
+These Advanced Power-Ups are renamed in Synapse 3.x. ``v3.prepare`` warns that each installed one is renamed. The
+Synapse 3.x migration moves their vaults, queues and package state to the new name. Add the Synapse 3.x service of each
+one after migrating, which installs its renamed package.
 
 - Synapse Backup is Synapse Enterprise Backup.
 - Synapse Fileparser is Synapse Enterprise Fileparser.
@@ -123,6 +125,7 @@ state to the new name. Add the Synapse 3.x service of each one after migrating, 
 - Synapse Metrics is Synapse Enterprise Metrics.
 - Synapse Playwright is Synapse Enterprise Playwright.
 - Synapse Search is Synapse Enterprise Search.
+- Optic keeps its name, but its Storm package ``optic`` is ``synapse-enterprise-optic``.
 
 .. _video: https://vimeo.com/595344430
 .. _Slack: https://v.vtx.lk/join-slack

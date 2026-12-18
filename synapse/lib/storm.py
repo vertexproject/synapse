@@ -6064,6 +6064,8 @@ class V3PrepareCmd(Cmd):
     behind in the Cortex storage, for each installed Power-Up which is
     retired and has no Synapse 3.x release, which the Synapse 3.x migration
     removes along with its vaults, variables, and package data, for each
+    installed Power-Up whose Storm package is renamed in Synapse 3.x, which
+    the Synapse 3.x migration moves to the new name, for each
     enabled layer push or pull configuration, which the Synapse 3.x
     migration disables, for each model migration queue which still holds
     nodes that a model migration could not migrate, which the Synapse 3.x
