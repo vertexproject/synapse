@@ -79,6 +79,7 @@ V3_READY_PKG_VERSIONS = {
 # held to the 3.x readiness checks, and the 3.x migration removes them along
 # with their state. Keep in step with CORTEX_PKG_RETIRED in the 3.x migrator.
 V3_RETIRED_PKGS = frozenset((
+    'synapse-databricks',
     'synapse-google-ct',
     'synapse-mandiant',
     'synapse-mitre-cve',
