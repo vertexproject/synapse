@@ -6,6 +6,47 @@
 Synapse Changelog
 *****************
 
+v2.260.0 - 2026-12-18
+=====================
+
+Model Changes
+-------------
+- Added the ``it:log:event:host:name`` property to record the name of the host
+  which generated the log event.
+  (`#5143 <https://github.com/vertexproject/synapse/pull/5143>`_)
+- See :ref:`userguide_model_v2_260_0` for more detailed model changes.
+
+Features and Enhancements
+-------------------------
+- Added the `R009` `storm.lint` rule, which is added by `--v3-ready` and
+  reports the 2.x TLS arguments of the `$lib.inet.http`, `$lib.axon`,
+  `$lib.inet.imap.connect()` and `$lib.crypto.jwt.verify()` calls which change
+  in 3.x, with the 3.x form of each.
+  (`#5139 <https://github.com/vertexproject/synapse/pull/5139>`_)
+- Updated the default STIX export configuration to map ``inet:service:account``
+  nodes to ``user-account`` objects and to prefer them for the
+  ``belongs_to_ref`` of ``email-addr`` objects.
+  (`#5154 <https://github.com/vertexproject/synapse/pull/5154>`_)
+
+Bugfixes
+--------
+- Fixed cloning a layer copying its push and pull configurations. Cloned layers
+  no longer inherit the source layer's push or pull configurations.
+  (`#5144 <https://github.com/vertexproject/synapse/pull/5144>`_)
+- Fixed the default STIX export configuration setting the ``account_type`` of
+  every ``inet:web:acct`` node to ``twitter``, rather than to ``twitter`` or
+  ``facebook`` for accounts on ``twitter.com`` or ``facebook.com`` only.
+  (`#5154 <https://github.com/vertexproject/synapse/pull/5154>`_)
+- Fixed the default STIX export configuration for ``inet:web:acct`` nodes
+  swapping the ``account_first_login`` and ``account_last_login`` values.
+  (`#5155 <https://github.com/vertexproject/synapse/pull/5155>`_)
+
+Deprecations
+------------
+- Deprecated the `it:prod:softver:cves` property. Please use `risk:vulnerable`
+  nodes instead.
+  (`#5140 <https://github.com/vertexproject/synapse/pull/5140>`_)
+
 v2.259.0 - 2026-12-08
 =====================
 

@@ -1,7 +1,0 @@
----
-desc: Fixed the default STIX export configuration for ``inet:web:acct`` nodes swapping
-  the ``account_first_login`` and ``account_last_login`` values.
-desc:literal: false
-prs: []
-type: bug
-...
