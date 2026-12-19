@@ -1,0 +1,8 @@
+---
+desc: Added the ``v3.prepare`` Storm command and the ``synapse.tools.service.v3prepare`` tool, which check a
+  Cortex, its Storm services, and the Axon and JSONStor it is configured to use for the upgrade to Synapse 3.x,
+  and prepare each one which has no errors. See :ref:`storm-v3-prepare` for the errors and warnings it reports.
+desc:literal: false
+prs: []
+type: feat
+...
