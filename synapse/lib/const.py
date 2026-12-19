@@ -79,6 +79,7 @@ V3_READY_PKG_VERSIONS = {
 # held to the 3.x readiness checks, and the 3.x migration removes them along
 # with their state. Keep in step with CORTEX_PKG_RETIRED in the 3.x migrator.
 V3_RETIRED_PKGS = frozenset((
+    'synapse-databricks',
     'synapse-google-ct',
     'synapse-mandiant',
     'synapse-mitre-cve',
@@ -91,6 +92,24 @@ V3_RETIRED_PKGS = frozenset((
     'vertex-threat-intel',
     'vertex-triage',
 ))
+
+# Advanced Power-Ups whose Storm package is renamed in Synapse 3.x, as the 2.x
+# package name -> the 3.x one. They are not held to the 3.x readiness checks,
+# and the 3.x migration moves their vaults, queues and package state to the
+# 3.x name, which the 3.x service of each one installs when it is added.
+# Optic keeps its name, but its Storm package is synapse-enterprise-optic.
+# synapse-yara is merged into synapse-enterprise-fileparser. Keep in step with
+# CORTEX_PKG_RENAMES in the 3.x migrator.
+V3_RENAMED_PKGS = {
+    'optic': 'synapse-enterprise-optic',
+    'synapse-backup': 'synapse-enterprise-backup',
+    'synapse-fileparser': 'synapse-enterprise-fileparser',
+    'synapse-maxmind': 'synapse-enterprise-maxmind',
+    'synapse-metrics': 'synapse-enterprise-metrics',
+    'synapse-playwright': 'synapse-enterprise-playwright',
+    'synapse-search': 'synapse-enterprise-search',
+    'synapse-yara': 'synapse-enterprise-fileparser',
+}
 
 # The 2.x model migration queues of nodes which could not be migrated automatically. The Synapse 3.x migration drops
 # every Cortex queue, so v3.prepare warns about each of these which still holds nodes. Keep in step with the

@@ -4306,6 +4306,12 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
                 yield ('warning', mesg)
                 continue
 
+            if (newname := s_const.V3_RENAMED_PKGS.get(name)) is not None:
+                mesg = (f'Power-Up {name} is renamed to {newname} in Synapse 3.x. The 3.x migration moves its '
+                        'vaults, queues and package state to the new name.')
+                yield ('warning', mesg)
+                continue
+
             minv = s_const.V3_READY_PKG_VERSIONS.get(name)
             if minv is None:
 
