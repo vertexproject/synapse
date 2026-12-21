@@ -1,7 +1,0 @@
----
-desc: Added the ``it:log:event:host:name`` property to record the name of the host
-  which generated the log event.
-desc:literal: false
-prs: []
-type: model
-...
