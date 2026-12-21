@@ -1,18 +1,61 @@
+import asyncio
 import collections
 
 import synapse.exc as s_exc
+import synapse.data as s_data
 import synapse.common as s_common
 
+import synapse.lib.cell as s_cell
 import synapse.lib.time as s_time
+import synapse.lib.const as s_const
 import synapse.lib.layer as s_layer
 import synapse.lib.spooled as s_spooled
+import synapse.lib.modelrev as s_modelrev
 import synapse.lib.nodefuse as s_nodefuse
+import synapse.lib.stormsvc as s_stormsvc
 
 import synapse.tools.backup as s_tools_backup
 
 import synapse.tests.utils as s_test
 
 from unittest import mock
+
+class V3ReadyApi(s_stormsvc.StormSvc, s_cell.CellApi):
+    _storm_svc_name = 'v3ready'
+
+class V3ReadyCell(s_cell.Cell):
+    cellapi = V3ReadyApi
+
+    async def initServiceStorage(self):
+        self.mesgs = []
+        self.prepmesgs = []
+        self.delay = 0
+
+    async def _checkV3Ready(self):
+        async for mesg in self._yieldMesgs(self.mesgs):
+            yield mesg
+
+        await asyncio.sleep(self.delay)
+
+    async def _prepareV3(self):
+        async for mesg in self._yieldMesgs(self.prepmesgs):
+            yield mesg
+
+    async def _yieldMesgs(self, mesgs):
+        for mesg in mesgs:
+            if isinstance(mesg, Exception):
+                raise mesg
+
+            yield mesg
+
+class NoV3ReadyApi(s_stormsvc.StormSvc, s_cell.CellApi):
+    _storm_svc_name = 'nov3ready'
+
+class NoV3ReadyCell(s_cell.Cell):
+    cellapi = NoV3ReadyApi
+
+class OldV3ReadyService(s_stormsvc.StormSvc):
+    _storm_svc_name = 'oldv3ready'
 
 class StormlibModelTest(s_test.SynTest):
 
@@ -220,85 +263,487 @@ class StormlibModelTest(s_test.SynTest):
 
         with self.getTestDir() as dirn:
 
-            async with self.getTestCore(dirn=dirn) as core:
+            async with self.getTestAxon() as axon, self.getTestJsonStor() as jsonstor:
 
-                # create both a deprecated form and a node with a deprecated prop
-                await core.nodes('[ ou:org=* :sic=1234 ou:hasalias=($node.repr(), foobar) ]')
-                await core.nodes('[ biz:deal=* :buyer:org=* ]')
+                conf = {'axon': axon.getLocalUrl(), 'jsonstor': jsonstor.getLocalUrl()}
 
-                with self.raises(s_exc.NoSuchProp):
-                    await core.nodes('model.deprecated.lock newp:newp')
+                async with self.getTestCore(dirn=dirn, conf=conf) as core:
 
-                # lock a prop and a form/type
-                await core.nodes('model.deprecated.lock ou:org:sic')
-                await core.nodes('model.deprecated.lock ou:hasalias')
+                    # create both a deprecated form and a node with a deprecated prop
+                    await core.nodes('[ ou:org=* :sic=1234 ou:hasalias=($node.repr(), foobar) ]')
+                    await core.nodes('[ biz:deal=* :buyer:org=* ]')
 
-                with self.raises(s_exc.IsDeprLocked):
-                    await core.nodes('ou:org [ :sic=5678 ]')
+                    with self.raises(s_exc.NoSuchProp):
+                        await core.nodes('model.deprecated.lock newp:newp')
 
-                with self.raises(s_exc.IsDeprLocked):
-                    await core.nodes('[ou:hasalias=(*, hehe)]')
+                    # lock a prop and a form/type
+                    await core.nodes('model.deprecated.lock ou:org:sic')
+                    await core.nodes('model.deprecated.lock ou:hasalias')
 
-                with self.getLoggerStream('synapse.lib.snap') as stream:
-                    data = (
-                        (('ou:org', ('t0',)), {'props': {'sic': '5678'}}),
-                    )
-                    await core.addFeedData('syn.nodes', data)
-                    await stream.expect('Prop ou:org:sic is locked due to deprecation', timeout=1)
-                    nodes = await core.nodes('ou:org=(t0,)')
-                    self.none(nodes[0].get('sic'))
-
-                # Coverage test for node.set()
-                async with await core.snap() as snap:
-                    snap.strict = False
-                    _msgs = []
-                    def append(evnt):
-                        _msgs.append(evnt)
-                    snap.link(append)
-                    nodes = await snap.nodes('ou:org=(t0,) [ :sic=5678 ]')
-                    snap.unlink(append)
-                    self.stormIsInWarn('Prop ou:org:sic is locked due to deprecation', _msgs)
-                    self.none(nodes[0].get('sic'))
-
-                    snap.strict = True
                     with self.raises(s_exc.IsDeprLocked):
-                        await snap.nodes('ou:org=(t0,) [ :sic=5678 ]')
+                        await core.nodes('ou:org [ :sic=5678 ]')
 
-                # End coverage test
+                    with self.raises(s_exc.IsDeprLocked):
+                        await core.nodes('[ou:hasalias=(*, hehe)]')
 
-                mesgs = await core.stormlist('model.deprecated.locks')
-                self.stormIsInPrint('ou:org:sic: true', mesgs)
-                self.stormIsInPrint('ou:hasalias: true', mesgs)
-                self.stormIsInPrint('it:reveng:funcstr: false', mesgs)
+                    with self.getLoggerStream('synapse.lib.snap') as stream:
+                        data = (
+                            (('ou:org', ('t0',)), {'props': {'sic': '5678'}}),
+                        )
+                        await core.addFeedData('syn.nodes', data)
+                        await stream.expect('Prop ou:org:sic is locked due to deprecation', timeout=1)
+                        nodes = await core.nodes('ou:org=(t0,)')
+                        self.none(nodes[0].get('sic'))
 
-                await core.nodes('model.deprecated.lock --unlock ou:org:sic')
-                await core.nodes('ou:org [ :sic=5678 ]')
-                await core.nodes('model.deprecated.lock ou:org:sic')
+                    # Coverage test for node.set()
+                    async with await core.snap() as snap:
+                        snap.strict = False
+                        _msgs = []
+                        def append(evnt):
+                            _msgs.append(evnt)
+                        snap.link(append)
+                        nodes = await snap.nodes('ou:org=(t0,) [ :sic=5678 ]')
+                        snap.unlink(append)
+                        self.stormIsInWarn('Prop ou:org:sic is locked due to deprecation', _msgs)
+                        self.none(nodes[0].get('sic'))
 
-            # ensure that the locks persisted and got loaded correctly
-            async with self.getTestCore(dirn=dirn) as core:
+                        snap.strict = True
+                        with self.raises(s_exc.IsDeprLocked):
+                            await snap.nodes('ou:org=(t0,) [ :sic=5678 ]')
 
-                mesgs = await core.stormlist('model.deprecated.check')
-                # warn due to unlocked
-                self.stormIsInWarn('it:reveng:funcstr', mesgs)
-                # warn due to existing
-                self.stormIsInWarn('ou:org:sic', mesgs)
-                self.stormIsInWarn('ou:hasalias', mesgs)
-                layr = core.getLayer().iden
-                self.stormIsInWarn(f'Layer {layr} still contains biz:deal:buyer:org', mesgs)
-                self.stormIsInPrint('Your cortex contains deprecated model elements', mesgs)
+                    # End coverage test
 
-                await core.nodes('model.deprecated.lock *')
+                    mesgs = await core.stormlist('model.deprecated.locks')
+                    self.stormIsInPrint('ou:org:sic: true', mesgs)
+                    self.stormIsInPrint('ou:hasalias: true', mesgs)
+                    self.stormIsInPrint('it:reveng:funcstr: false', mesgs)
 
-                mesgs = await core.stormlist('model.deprecated.locks')
-                self.stormIsInPrint('it:reveng:funcstr: true', mesgs)
+                    await core.nodes('model.deprecated.lock --unlock ou:org:sic')
+                    await core.nodes('ou:org [ :sic=5678 ]')
+                    await core.nodes('model.deprecated.lock ou:org:sic')
 
-                await core.nodes('ou:org [ -:sic ]')
-                await core.nodes('biz:deal [ -:buyer:org ]')
-                await core.nodes('ou:hasalias | delnode')
+                # ensure that the locks persisted and got loaded correctly
+                async with self.getTestCore(dirn=dirn, conf=conf) as core:
 
-                mesgs = await core.stormlist('model.deprecated.check')
-                self.stormIsInPrint('Congrats!', mesgs)
+                    mesgs = await core.stormlist('model.deprecated.check')
+                    # warn due to unlocked
+                    self.stormIsInWarn('it:reveng:funcstr', mesgs)
+                    # warn due to existing
+                    self.stormIsInWarn('ou:org:sic', mesgs)
+                    self.stormIsInWarn('ou:hasalias', mesgs)
+                    layr = core.getLayer().iden
+                    self.stormIsInWarn(f'Layer {layr} still contains biz:deal:buyer:org', mesgs)
+                    self.stormIsInPrint('Your cortex contains deprecated model elements', mesgs)
+
+                    layr00 = core.getLayer()
+                    layr = layr00.iden
+                    maxvers = '.'.join(str(v) for v in s_modelrev.maxvers)
+
+                    msgs = await core.stormlist('v3.prepare --dry-run')
+                    self.stormIsInPrint(f'ERROR: Layer {layr} contains deprecated model element ou:org:sic', msgs)
+                    self.stormIsInPrint(f'ERROR: Layer {layr} contains deprecated model element ou:hasalias', msgs)
+                    self.stormNotInPrint('it:reveng:funcstr', msgs)
+                    self.stormIsInPrint('Your Cortex has errors blocking Synapse 3.x.', msgs)
+
+                    # inbound nodes pass through
+                    nodes = await core.nodes('ou:org=(t0,) | v3.prepare --dry-run')
+                    self.len(1, nodes)
+                    self.eq('ou:org', nodes[0].ndef[0])
+
+                    nodes = await core.nodes('ou:org=(t0,) | v3.prepare')
+                    self.len(1, nodes)
+                    self.eq('ou:org', nodes[0].ndef[0])
+
+                    # a run with errors records them, and the Cortex has no preparation to skip
+                    msgs = await core.stormlist('v3.prepare')
+                    self.stormIsInPrint(f'ERROR: Layer {layr} contains deprecated model element ou:org:sic', msgs)
+                    self.stormNotInPrint('was not prepared', msgs)
+                    self.stormIsInPrint('Your Cortex is not ready for Synapse 3.x.', msgs)
+                    self.false((await core.getV3Value('preflight', 'result'))['ok'])
+
+                    # even a dry run clears the recorded result
+                    with self.raises(s_exc.IsReadOnly):
+                        await core.nodes('v3.prepare --dry-run', opts={'readonly': True})
+
+                    lowuser = await core.auth.addUser('lowuser')
+                    with self.raises(s_exc.AuthDeny):
+                        await core.nodes('v3.prepare --dry-run', opts={'user': lowuser.iden})
+
+                    await core.nodes('model.deprecated.lock *')
+
+                    mesgs = await core.stormlist('model.deprecated.locks')
+                    self.stormIsInPrint('it:reveng:funcstr: true', mesgs)
+
+                    await core.nodes('ou:org [ -:sic ]')
+                    await core.nodes('biz:deal [ -:buyer:org ]')
+                    await core.nodes('ou:hasalias | delnode')
+
+                    mesgs = await core.stormlist('model.deprecated.check')
+                    self.stormIsInPrint('Congrats!', mesgs)
+
+                    msgs = await core.stormlist('v3.prepare --dry-run')
+                    self.stormHasNoWarnErr(msgs)
+                    self.stormNotInPrint('ERROR: ', msgs)
+                    self.stormIsInPrint('Your Cortex has no errors blocking Synapse 3.x.', msgs)
+
+                    await core.addStormPkg({'name': 'foopkg', 'version': '1.2.3'})
+
+                    vers = {'foopkg': '1.3.0', 'newppkg': '1.0.0'}
+                    with mock.patch.dict(s_const.V3_READY_PKG_VERSIONS, vers):
+                        msgs = await core.stormlist('v3.prepare --dry-run')
+                        self.stormIsInPrint('ERROR: Power-Up foopkg version 1.2.3 is not 3.x ready; upgrade to 1.3.0 or later.', msgs)
+                        self.stormNotInPrint('newppkg', msgs)
+                        self.stormIsInPrint('Your Cortex has errors blocking Synapse 3.x.', msgs)
+
+                    with mock.patch.dict(s_const.V3_READY_PKG_VERSIONS, {'foopkg': '1.2.3'}):
+                        msgs = await core.stormlist('v3.prepare --dry-run')
+                        self.stormHasNoWarnErr(msgs)
+                        self.stormNotInPrint('ERROR: ', msgs)
+                        self.stormIsInPrint('Your Cortex has no errors blocking Synapse 3.x.', msgs)
+
+                    vtxauthor = {'url': 'https://vertex.link', 'name': 'The Vertex Project, LLC.'}
+                    await core.addStormPkg({'name': 'vtxpkg', 'version': '2.0.0', 'author': vtxauthor})
+                    await core.addStormPkg({'name': 'thirdpkg', 'version': '1.0.0',
+                                            'author': {'url': 'https://example.com', 'name': 'Example'}})
+                    await core.addStormPkg({'name': 'noauthpkg', 'version': '1.0.0'})
+
+                    with mock.patch.dict(s_const.V3_READY_PKG_VERSIONS, {'foopkg': '1.2.3'}):
+                        msgs = await core.stormlist('v3.prepare --dry-run')
+                        self.stormIsInPrint('ERROR: Power-Up vtxpkg is not yet available for Synapse 3.x.', msgs)
+                        self.len(1, [m for m in msgs if m[0] == 'print' and m[1]['mesg'].startswith('ERROR: ')])
+                        self.stormIsInPrint('Your Cortex has errors blocking Synapse 3.x.', msgs)
+
+                    vers = {'foopkg': '1.2.3', 'vtxpkg': '2.0.0'}
+                    with mock.patch.dict(s_const.V3_READY_PKG_VERSIONS, vers):
+                        msgs = await core.stormlist('v3.prepare --dry-run')
+                        self.stormHasNoWarnErr(msgs)
+                        self.stormNotInPrint('ERROR: ', msgs)
+                        self.stormIsInPrint('Your Cortex has no errors blocking Synapse 3.x.', msgs)
+                        self.stormIsInPrint('Checking for incomplete migrations...', msgs)
+
+                        await layr00.setModelVers((0, 2, 0))
+                        msgs = await core.stormlist('v3.prepare --dry-run')
+                        mesg = f'Layer {layr} has not completed model migrations yet (version 0.2.0, expected {maxvers}).'
+                        self.stormIsInPrint(f'ERROR: {mesg}', msgs)
+                        self.len(1, [m for m in msgs if m[0] == 'print' and m[1]['mesg'].startswith('ERROR: ')])
+                        self.stormIsInPrint('Your Cortex has errors blocking Synapse 3.x.', msgs)
+                        await layr00.setModelVers(s_modelrev.maxvers)
+
+                        core.migration = True
+                        msgs = await core.stormlist('v3.prepare --dry-run')
+                        self.stormIsInPrint('ERROR: The layer model migration is still running.', msgs)
+                        self.len(1, [m for m in msgs if m[0] == 'print' and m[1]['mesg'].startswith('ERROR: ')])
+                        self.stormIsInPrint('Your Cortex has errors blocking Synapse 3.x.', msgs)
+                        core.migration = False
+
+                        pkgdef = {
+                            'name': 'initpkg',
+                            'version': '1.0.0',
+                            'inits': {'versions': [
+                                {'version': 1, 'name': 'one', 'inaugural': True, 'query': '$x = (1)'},
+                                {'version': 2, 'name': 'two', 'inaugural': True, 'query': '$lib.raise(Fail, nope)'},
+                            ]},
+                        }
+                        waiter = core.waiter(1, 'core:pkg:onload:complete')
+                        await core.addStormPkg(pkgdef)
+                        self.nn(await waiter.wait(timeout=10))
+
+                        msgs = await core.stormlist('v3.prepare --dry-run')
+                        self.stormIsInPrint('ERROR: Power-Up initpkg has not completed its inits yet (version 1, expected 2).', msgs)
+                        self.len(1, [m for m in msgs if m[0] == 'print' and m[1]['mesg'].startswith('ERROR: ')])
+                        self.stormIsInPrint('Your Cortex has errors blocking Synapse 3.x.', msgs)
+
+                        await core.setStormPkgVar('initpkg', 'storage:version', 2)
+                        msgs = await core.stormlist('v3.prepare --dry-run')
+                        self.stormHasNoWarnErr(msgs)
+                        self.stormNotInPrint('ERROR: ', msgs)
+                        self.stormIsInPrint('Your Cortex has no errors blocking Synapse 3.x.', msgs)
+
+                        self.stormNotInPrint('These services have errors', msgs)
+
+                        # a retired Power-Up is a warning, even with its inits incomplete, never an error
+                        pkgdef = {
+                            'name': 'oldvtxpkg',
+                            'version': '1.0.0',
+                            'author': vtxauthor,
+                            'inits': {'versions': [
+                                {'version': 1, 'name': 'one', 'inaugural': True, 'query': '$lib.raise(Fail, nope)'},
+                            ]},
+                        }
+                        waiter = core.waiter(1, 'core:pkg:onload:complete')
+                        await core.addStormPkg(pkgdef)
+                        self.nn(await waiter.wait(timeout=10))
+
+                        msgs = await core.stormlist('v3.prepare --dry-run')
+                        self.stormIsInPrint('ERROR: Power-Up oldvtxpkg is not yet available for Synapse 3.x.', msgs)
+                        self.stormIsInPrint('ERROR: Power-Up oldvtxpkg has not completed its inits yet', msgs)
+
+                        await core.addStormPkg({'name': 'oldthirdpkg', 'version': '1.0.0',
+                                                'author': {'url': 'https://example.com', 'name': 'Example'}})
+
+                        retired = frozenset(('oldvtxpkg', 'oldthirdpkg', 'notinstalledpkg'))
+                        with mock.patch.object(s_const, 'V3_RETIRED_PKGS', retired):
+                            msgs = await core.stormlist('v3.prepare --dry-run')
+                            self.stormNotInPrint('ERROR: ', msgs)
+                            self.stormNotInPrint('notinstalledpkg', msgs)
+                            warns = [m[1]['mesg'] for m in msgs if m[0] == 'print' and m[1]['mesg'].startswith('WARNING: ')]
+                            self.sorteq(warns, [
+                                'WARNING: Power-Up oldthirdpkg is retired and has no Synapse 3.x release. The 3.x migration '
+                                'removes it, along with its vaults, variables and package data.',
+                                'WARNING: Power-Up oldvtxpkg is retired and has no Synapse 3.x release. The 3.x migration '
+                                'removes it, along with its vaults, variables and package data.',
+                            ])
+                            self.stormIsInPrint('Your Cortex has no errors blocking Synapse 3.x.', msgs)
+
+                        await core.delStormPkg('oldvtxpkg')
+                        await core.delStormPkg('oldthirdpkg')
+
+                        # a renamed Power-Up is a warning rather than not yet available for 3.x
+                        await core.addStormPkg({'name': 'renamedpkg', 'version': '1.0.0', 'author': vtxauthor})
+
+                        msgs = await core.stormlist('v3.prepare --dry-run')
+                        self.stormIsInPrint('ERROR: Power-Up renamedpkg is not yet available for Synapse 3.x.', msgs)
+
+                        renamed = {'renamedpkg': 'synapse-enterprise-renamed', 'notinstalledpkg': 'newp'}
+                        with mock.patch.dict(s_const.V3_RENAMED_PKGS, renamed):
+                            msgs = await core.stormlist('v3.prepare --dry-run')
+                            self.stormNotInPrint('ERROR: ', msgs)
+                            self.stormNotInPrint('notinstalledpkg', msgs)
+                            warns = [m[1]['mesg'] for m in msgs if m[0] == 'print' and m[1]['mesg'].startswith('WARNING: ')]
+                            self.eq(warns, [
+                                'WARNING: Power-Up renamedpkg is renamed to synapse-enterprise-renamed in Synapse 3.x. '
+                                'The 3.x migration moves its vaults, queues and package state to the new name.',
+                            ])
+                            self.stormIsInPrint('Your Cortex has no errors blocking Synapse 3.x.', msgs)
+
+                        await core.delStormPkg('renamedpkg')
+
+                        # the package the 2.x Optic service installs
+                        await core.addStormPkg({'name': 'optic', 'version': '2.144.0', 'author': vtxauthor})
+
+                        msgs = await core.stormlist('v3.prepare --dry-run')
+                        self.stormNotInPrint('ERROR: ', msgs)
+                        self.stormIsInPrint('WARNING: Power-Up optic is renamed to synapse-enterprise-optic in Synapse '
+                                            '3.x. The 3.x migration moves its vaults, queues and package state to the '
+                                            'new name.', msgs)
+                        self.stormIsInPrint('Your Cortex has no errors blocking Synapse 3.x.', msgs)
+
+                        await core.delStormPkg('optic')
+
+                        msgs = await core.stormlist('v3.prepare --help')
+                        self.stormIsInPrint('retired and has no Synapse 3.x release, which the Synapse 3.x migration', msgs)
+                        self.stormIsInPrint('whose Storm package is renamed in Synapse 3.x, which', msgs)
+
+                        # each Storm service is checked and prepared in a section of its own
+                        async with self.getTestCell(V3ReadyCell) as ready, self.getTestCell(NoV3ReadyCell) as noready:
+
+                            await self.addSvcToCore(ready, core, svcname='v3ready')
+                            await self.addSvcToCore(noready, core, svcname='nov3ready')
+
+                            ready.mesgs = [('print', 'Checking the widgets...'), ('warning', 'Something to know.')]
+                            ready.prepmesgs = [('print', 'Preparing the widgets...'), ('warning', 'Widget 2 failed.')]
+
+                            # a dry run only checks each one, and records nothing
+                            msgs = await core.stormlist('v3.prepare --dry-run')
+                            self.stormHasNoWarnErr(msgs)
+                            self.stormIsInPrint('Checking service v3ready...', msgs)
+                            self.stormIsInPrint('Checking the widgets...', msgs)
+                            self.stormIsInPrint('WARNING: Something to know.', msgs)
+                            self.stormNotInPrint('Preparing the widgets...', msgs)
+                            self.stormIsInPrint('Checking service nov3ready...', msgs)
+                            self.stormIsInPrint('This nov3readycell has no other Synapse 3.x readiness checks.', msgs)
+                            self.stormNotInPrint('ERROR: ', msgs)
+                            self.stormIsInPrint('Your Cortex has no errors blocking Synapse 3.x.', msgs)
+                            self.stormNotInPrint('These services have errors', msgs)
+                            self.stormIsInPrint('This was a dry run, so nothing was prepared.', msgs)
+                            self.none(await ready.getV3Value('preflight', 'result', defval=None))
+                            self.none(await noready.getV3Value('preflight', 'result', defval=None))
+
+                            # a run checks, then prepares, each one, which records the result
+                            msgs = await core.stormlist('v3.prepare')
+                            self.stormHasNoWarnErr(msgs)
+                            self.stormIsInPrint('This cortex has nothing to prepare for Synapse 3.x.', msgs)
+                            self.stormIsInPrint('Checking and preparing service v3ready...', msgs)
+                            self.stormIsInPrint('Checking the widgets...', msgs)
+                            self.stormIsInPrint('Preparing the widgets...', msgs)
+                            self.stormIsInPrint('WARNING: Widget 2 failed.', msgs)
+                            self.stormIsInPrint('This nov3readycell has nothing to prepare for Synapse 3.x.', msgs)
+                            self.stormIsInPrint('Your Cortex is ready for Synapse 3.x.', msgs)
+                            self.stormNotInPrint('These services are not ready', msgs)
+                            self.stormNotInPrint('dry run', msgs)
+
+                            info = await ready.getV3Value('preflight', 'result')
+                            self.true(info['ok'])
+                            self.eq(['Something to know.', 'Widget 2 failed.'], info['warnings'])
+
+                            self.true((await noready.getV3Value('preflight', 'result'))['ok'])
+                            self.true((await core.getV3Value('preflight', 'result'))['ok'])
+
+                            await core.delStormSvc(core.svcsbyname['nov3ready'].iden)
+
+                            # errors in a service skip its preparation, and never fail the Cortex
+                            ready.mesgs = [('error', 'Not ready at all.')]
+                            msgs = await core.stormlist('v3.prepare --dry-run')
+                            self.stormIsInPrint('ERROR: Not ready at all.', msgs)
+                            self.len(1, [m for m in msgs if m[0] == 'print' and m[1]['mesg'].startswith('ERROR: ')])
+                            self.stormIsInPrint('Your Cortex has no errors blocking Synapse 3.x.', msgs)
+                            self.stormIsInPrint('These services have errors blocking Synapse 3.x: v3ready.', msgs)
+
+                            # the pass recorded before the errors is cleared
+                            self.none(await ready.getV3Value('preflight', 'result', defval=None))
+
+                            msgs = await core.stormlist('v3.prepare')
+                            self.stormIsInPrint('ERROR: Not ready at all.', msgs)
+                            self.stormIsInPrint('This v3readycell was not prepared for Synapse 3.x, as its check has errors.',
+                                                msgs)
+                            self.stormNotInPrint('Preparing the widgets...', msgs)
+                            self.stormIsInPrint('Your Cortex is ready for Synapse 3.x.', msgs)
+                            self.stormIsInPrint('These services are not ready for Synapse 3.x: v3ready.', msgs)
+                            self.false((await ready.getV3Value('preflight', 'result'))['ok'])
+
+                            ready.mesgs = []
+                            ready.prepmesgs = [('error', 'The widgets are broken.')]
+                            msgs = await core.stormlist('v3.prepare')
+                            self.stormIsInPrint('ERROR: The widgets are broken.', msgs)
+                            self.stormIsInPrint('These services are not ready for Synapse 3.x: v3ready.', msgs)
+                            self.false((await ready.getV3Value('preflight', 'result'))['ok'])
+
+                            # a run which raises, or sends something other than a message, fails
+                            ready.prepmesgs = [s_exc.AuthDeny(mesg='Nope.')]
+                            msgs = await core.stormlist('v3.prepare')
+                            self.stormIsInPrint('ERROR: Service v3ready could not be prepared: Nope.', msgs)
+                            self.stormIsInPrint('These services are not ready for Synapse 3.x: v3ready.', msgs)
+                            self.none(await ready.getV3Value('preflight', 'result', defval=None))
+
+                            ready.prepmesgs = [None]
+                            msgs = await core.stormlist('v3.prepare')
+                            self.stormIsInPrint('ERROR: Service v3ready could not be prepared: ', msgs)
+
+                            ready.prepmesgs = []
+
+                            ready.mesgs = [s_exc.AuthDeny(mesg='Nope.')]
+                            msgs = await core.stormlist('v3.prepare --dry-run')
+                            self.stormIsInPrint('ERROR: Service v3ready could not be checked: Nope.', msgs)
+
+                            ready.mesgs = []
+
+                            # a dry run waits for a slow check, which is not an error
+                            ready.mesgs = [('print', 'Checking the widgets...')]
+                            ready.delay = 0.2
+                            msgs = await core.stormlist('v3.prepare --dry-run')
+                            self.stormIsInPrint('Checking the widgets...', msgs)
+                            self.stormNotInPrint('could not be checked', msgs)
+                            self.stormNotInPrint('These services have errors', msgs)
+                            self.stormIsInPrint('Your Cortex has no errors blocking Synapse 3.x.', msgs)
+
+                            async def busy():
+                                while not ready.v3running:
+                                    await asyncio.sleep(0.01)
+
+                            async def idle():
+                                while ready.v3running:
+                                    await asyncio.sleep(0.01)
+
+                            # cancelling a dry run stops the check of the service, however long it takes
+                            ready.delay = 60
+                            task = core.schedCoro(core.stormlist('v3.prepare --dry-run'))
+                            await s_common.wait_for(busy(), timeout=10)
+
+                            task.cancel()
+                            await asyncio.gather(task, return_exceptions=True)
+                            await s_common.wait_for(idle(), timeout=10)
+
+                            # killing the Storm task of a dry run also stops the check of the service
+                            taskiden = s_common.guid()
+                            task = core.schedCoro(core.stormlist('v3.prepare --dry-run', opts={'task': taskiden}))
+                            await s_common.wait_for(busy(), timeout=10)
+
+                            await core.stormlist('ps.kill $iden', opts={'vars': {'iden': taskiden}})
+                            await s_common.wait_for(idle(), timeout=10)
+                            await s_common.wait_for(asyncio.gather(task, return_exceptions=True), timeout=10)
+
+                            ready.mesgs = []
+                            ready.delay = 0
+
+                            # a dry run after the cancelled ones finds the service idle, not busy
+                            msgs = await core.stormlist('v3.prepare --dry-run')
+                            self.stormNotInPrint('already being prepared', msgs)
+                            self.stormNotInPrint('These services', msgs)
+
+                            # a service which is already being prepared is busy, not blocked
+                            ready.v3running = True
+                            try:
+                                msgs = await core.stormlist('v3.prepare --dry-run')
+                            finally:
+                                ready.v3running = False
+
+                            self.stormIsInPrint('Service v3ready could not be checked: This v3readycell is already being '
+                                                'prepared for Synapse 3.x.', msgs)
+                            self.stormNotInPrint('ERROR: ', msgs)
+                            self.stormNotInPrint('These services have errors', msgs)
+                            self.stormIsInPrint('These services are already being prepared, so run it again once they '
+                                                'finish: v3ready.', msgs)
+
+                            # a service connected to a mirror is not run
+                            ready.isactive = False
+                            msgs = await core.stormlist('v3.prepare --dry-run')
+                            ready.isactive = True
+                            self.stormIsInPrint("ERROR: Service v3ready is connected to a mirror (tcp://root:****@", msgs)
+                            self.stormIsInPrint("add it by its leader's name.", msgs)
+                            self.stormNotInPrint('Checking service v3ready...', msgs)
+                            self.stormIsInPrint('These services have errors blocking Synapse 3.x: v3ready.', msgs)
+
+                            msgs = await core.stormlist('v3.prepare --dry-run')
+                            self.stormNotInPrint('ERROR: ', msgs)
+
+                            lowuser = await core.auth.getUserByName('lowuser')
+                            with self.raises(s_exc.AuthDeny):
+                                await core.nodes('v3.prepare', opts={'user': lowuser.iden})
+
+                            # a Cortex mirror refuses, as each service is prepared through the leader
+                            core.isactive = False
+                            try:
+                                with self.raises(s_exc.BadState) as cm:
+                                    await core.nodes('v3.prepare')
+                                self.eq('This cortex is a mirror. Prepare it for Synapse 3.x on its leader.',
+                                        cm.exception.get('mesg'))
+
+                                with self.raises(s_exc.BadState):
+                                    await core.nodes('v3.prepare --dry-run')
+
+                            finally:
+                                core.isactive = True
+
+                            # a service on a Synapse version without the 3.x API, or not connected, is not ready
+                            async with self.getTestDmon() as dmon:
+                                dmon.share('oldv3ready', OldV3ReadyService())
+                                port = dmon.addr[1]
+
+                                await core.nodes(f'service.add oldv3ready tcp://127.0.0.1:{port}/oldv3ready')
+                                await core.nodes('$lib.service.wait(oldv3ready)')
+
+                                msgs = await core.stormlist('v3.prepare')
+                                self.stormIsInPrint('ERROR: Service oldv3ready must be upgraded to a Synapse 2.x release '
+                                                    'which can prepare it for Synapse 3.x.', msgs)
+                                self.stormIsInPrint('These services are not ready for Synapse 3.x: oldv3ready.', msgs)
+
+                                with mock.patch.object(core.svcsbyname['v3ready'].proxy, 'proxy', side_effect=TimeoutError()):
+                                    msgs = await core.stormlist('v3.prepare --dry-run')
+                                self.stormIsInPrint('ERROR: Service v3ready is not connected.', msgs)
+
+                                waiter = core.waiter(1, 'stormsvc:client:unready')
+
+                            self.nn(await waiter.wait(timeout=10))
+
+                            await core.delStormSvc(core.svcsbyname['v3ready'].iden)
+
+                        await core.nodes('service.add v3gone tcp://127.0.0.1:1/newp')
+                        msgs = await core.stormlist('v3.prepare --dry-run')
+                        self.stormIsInPrint('ERROR: Service v3gone is not connected.', msgs)
+                        self.stormIsInPrint('ERROR: Service oldv3ready is not connected.', msgs)
+                        self.stormNotInPrint('Checking service', msgs)
+                        self.stormIsInPrint('Your Cortex has no errors blocking Synapse 3.x.', msgs)
+                        self.stormIsInPrint('These services have errors blocking Synapse 3.x: oldv3ready, v3gone.', msgs)
 
     async def test_stormlib_model_depr_check(self):
 
@@ -314,6 +759,211 @@ class StormlibModelTest(s_test.SynTest):
 
                 self.stormIsInWarn('.pdep is not yet locked', mesgs)
                 self.stormNotInWarn('test:dep:easy.pdep is not yet locked', mesgs)
+
+                await core.nodes('[ test:dep:easy=foo test:str=bar .pdep=baz ]')
+                await core.nodes('[ test:dep:str=a :beep=b ]')
+
+                layr = core.getLayer().iden
+
+                msgs = await core.stormlist('v3.prepare --dry-run')
+                errs = [m[1]['mesg'] for m in msgs if m[0] == 'print' and m[1]['mesg'].startswith('ERROR: ')]
+                self.isin(f'ERROR: Layer {layr} contains deprecated model element test:dep:easy', errs)
+                self.isin(f'ERROR: Layer {layr} contains deprecated model element .pdep', errs)
+                self.isin(f'ERROR: Layer {layr} contains deprecated model element test:dep:str', errs)
+                self.isin(f'ERROR: Layer {layr} contains deprecated model element test:dep:str:beep', errs)
+                self.stormNotInPrint('test:dep:easy.pdep', msgs)
+                self.stormIsInPrint('Your Cortex has errors blocking Synapse 3.x.', msgs)
+
+                # the extended model elements the Synapse 3.x migration cannot migrate are errors
+                await core.addType('_t:good', 'int', {'minval': 0}, {})
+                await core.addType('_t:nameopt', 'inet:dns:name', {'lower': True}, {})
+                await core.addType('_t:keys', 'crypto:key', {}, {})
+                await core.addType('_t:sub', '_t:keys', {}, {})
+
+                # and those of the types named in their options, which 3.x converts where it renamed them
+                await core.addType('_t:comp', 'comp', {'fields': (('a', 'ou:alias'), ('b', 'int'))}, {})
+                await core.addType('_t:ipcomp', 'comp', {'fields': (('ip', 'inet:ipv4'), ('b', 'int'))}, {})
+                await core.addType('_t:keycomp', 'comp', {'fields': (('k', 'crypto:key'),)}, {})
+                await core.addType('_t:optcomp', 'comp', {'fields': (('s', ('str', {'lower': True})),)}, {})
+                await core.addType('_t:nestcomp', 'comp', {'fields': (('a', '_t:comp'),)}, {})
+                await core.addType('_t:range', 'range', {'type': ('ou:alias', {})}, {})
+                await core.addType('_t:array', 'array', {'type': 'int'}, {})
+                await core.addType('_t:subarray', '_t:array', {'uniq': True}, {})
+                await core.addType('_t:gonearray', 'array', {'type': 'ou:alias'}, {})
+                await core.addType('_t:arraycomp', 'comp', {'fields': (('a', '_t:array'),)}, {})
+
+                await core.addForm('_f:good', 'str', {}, {})
+                await core.addForm('_f:keys', '_t:keys', {}, {})
+
+                # a form of a type 3.x renamed, or with options 2.x ignored, migrates
+                await core.addForm('_f:prio', 'meta:priority', {}, {})
+                await core.addForm('_f:minval', 'int', {'minval': 0}, {})
+                await core.addForm('_f:dns', 'inet:dns:name', {}, {})
+                await core.addForm('_f:array', '_t:array', {}, {})
+
+                # one with interfaces 3.x has, renamed, does not have all of the properties of, or cannot add
+                await core.addForm('_f:tax', 'guid', {}, {'interfaces': ('meta:taxonomy',)})
+                await core.addForm('_f:act', 'guid', {}, {'interfaces': ('it:host:activity', 'phys:object')})
+                await core.addForm('_f:task', 'guid', {}, {'interfaces': ('proj:task',)})
+                await core.addForm('_f:svc', 'guid', {}, {'interfaces': ('inet:service:action',)})
+                await core.addForm('_f:doc', 'guid', {}, {'interfaces': ('doc:document',), 'template': {'type': 'str'}})
+                await core.addType('_f:doc2:type:taxonomy', 'taxonomy', {}, {})
+                await core.addForm('_f:doc2', 'guid', {}, {'interfaces': ('doc:document',),
+                                                           'template': {'type': '_f:doc2:type:taxonomy'}})
+
+                # based on a 2.x form whose 3.x form names a type after the form, which one has, and on an
+                # extended form 3.x cannot migrate
+                await core.addForm('_f:news', 'media:news', {}, {})
+                await core.addType('_f:news2:type:taxonomy', 'taxonomy', {}, {})
+                await core.addForm('_f:news2', 'media:news', {}, {})
+                await core.addForm('_f:keychild', '_f:keys', {}, {})
+                await core.addForm('_f:fqdn', 'inet:fqdn', {}, {})
+                await core.addForm('_f:req', 'guid', {}, {'interfaces': ('inet:proto:request',)})
+
+                # types which name each other, and options 3.x does not allow together
+                await core.addType('_t:cyca', 'comp', {'fields': (('b', '_t:cycb'),)}, {})
+                await core.addType('_t:cycb', 'comp', {'fields': (('a', '_t:cyca'),)}, {})
+                await core.addType('_t:minmax', 'int', {'ismin': True, 'ismax': True}, {})
+
+                await core.addFormProp('_f:good', '_name', ('str', {}), {})
+                await core.addFormProp('econ:acquired', '_gone', ('str', {}), {})
+                await core.addFormProp('inet:ipv4', '_clash', ('int', {}), {})
+                await core.addFormProp('inet:ipv6', '_clash', ('str', {}), {})
+                await core.addFormProp('inet:ipv4', '_same', ('str', {}), {})
+                await core.addFormProp('inet:ipv6', '_same', ('str', {}), {})
+                await core.addFormProp('inet:fqdn', '_alias', ('ou:alias', {}), {})
+                await core.addFormProp('inet:fqdn', '_aliases', ('array', {'type': 'ou:alias'}), {})
+                await core.addFormProp('inet:fqdn', '_lower', ('str', {'lower': True}), {})
+                await core.addFormProp('inet:fqdn', '_prio', ('meta:priority', {'minval': 0}), {})
+                await core.addFormProp('inet:fqdn', '_keys', ('crypto:key', {}), {})
+                await core.addFormProp('inet:fqdn', '_hostopts', ('it:host', {'newp': True}), {})
+                await core.addFormProp('inet:fqdn', '_named', ('str', {'lower': True}), {})
+                await core.addFormProp('inet:fqdn', '_namedext', ('_t:good', {'min': 1}), {})
+                await core.addFormProp('inet:fqdn', '_retyped', ('ou:alias', {}), {})
+                await core.addFormProp('inet:fqdn', '_dropped', ('ou:alias', {}), {})
+                await core.addFormProp('inet:fqdn', '_old', ('ou:alias', {}), {'deprecated': True})
+                await core.addFormProp('it:host', '_kind', ('str', {}), {})
+                await core.addFormProp('inet:fqdn', '_minmax', ('int', {'ismin': True, 'ismax': True}), {})
+                # of child forms, which 3.x migrates after those of their parent forms, and of merged forms which
+                # have the same type
+                await core.addFormProp('it:app:yara:rule', '_kid', ('str', {}), {})
+                await core.addFormProp('meta:rule', '_kid', ('int', {}), {})
+                await core.addForm('_f:ip', 'inet:ipv4', {}, {})
+                await core.addFormProp('inet:ipv4', '_extkid', ('str', {}), {})
+                await core.addFormProp('_f:ip', '_extkid', ('int', {}), {})
+                await core.addFormProp('inet:ipv4', '_note', ('str', {}), {'doc': 'A note.'})
+                await core.addFormProp('inet:ipv6', '_note', ('str', {}), {'doc': 'Another note.'})
+                # and of merged forms with 2.x types which 3.x declares as the same type
+                await core.addFormProp('inet:ipv4', '_peer', ('inet:ipv4', {}), {})
+                await core.addFormProp('inet:ipv6', '_peer', ('inet:ipv6', {}), {})
+                await core.addFormProp('inet:ipv4', '_count', ('int', {}), {})
+                await core.addFormProp('inet:ipv6', '_count', ('int', {'minval': 0}), {})
+                # a Power-Up property whose 3.x release no longer ingests it, and one of a retired Power-Up
+                await core.addFormProp('media:news', '_intel471:admiralty', ('str', {}), {})
+                await core.addFormProp('hash:md5', '_mandiant:icscore', ('int', {}), {})
+                # of an extended form, with type options 3.x does not allow for its builtin type, or 2.x ignored
+                await core.addFormProp('inet:fqdn', '_viaform', ('_f:dns', {'lower': True}), {})
+                await core.addFormProp('inet:fqdn', '_formtypo', ('_f:minval', {'minval': 1}), {})
+                await core.addFormProp('inet:fqdn', '_task', ('_f:task', {}), {})
+                await core.addFormProp('inet:fqdn', '_doc', ('_f:doc', {}), {})
+                await core.addFormProp('inet:fqdn', '_comp', ('_t:comp', {}), {})
+                # of an extended type based on an array, which is declared as an array of its type
+                await core.addFormProp('inet:fqdn', '_ints', ('_t:subarray', {}), {})
+                await core.addFormProp('inet:fqdn', '_aliasarray', ('_t:gonearray', {}), {})
+
+                await core.addTagProp('tlp', ('int', {}), {})
+                await core.addTagProp('_role', ('ou:role', {}), {})
+                await core.addTagProp('_host', ('it:host', {}), {})
+                await core.addTagProp('_attendee', ('ou:attendee', {}), {})
+                await core.addTagProp('_score', ('int', {'minval': 0}), {})
+                await core.addTagProp('_teststr', ('test:str', {'lower': True}), {})
+                await core.addTagProp('_testtype', ('test:type', {}), {})
+
+                await core.addUnivProp('_univ', ('int', {}), {})
+
+                # a property 2.x kept after its form was removed
+                core.extprops.set('newp:form:_stale', ('newp:form', '_stale', ('str', {}), {}))
+
+                # a deleted extended type which type options, a tag property, and an array property still name
+                await core.addType('_t:del', 'int', {}, {})
+                await core.addType('_t:delcomp', 'comp', {'fields': (('a', '_t:del'), ('b', 'int'))}, {})
+                await core.addType('_t:delrange', 'range', {'type': ('_t:del', {})}, {})
+                await core.addTagProp('_del', ('_t:del', {}), {})
+                await core.addFormProp('inet:fqdn', '_dels', ('array', {'type': '_t:del'}), {})
+                await core.delType('_t:del')
+
+                # with Power-Up properties which the migration moves, migrates to another type, or declares a
+                # named type for
+                v3info = s_data.getJSON('v3extmodel')
+                v3info['propmigrs']['inet:fqdn'] = ['_dropped']
+                v3info['retypes']['_retyped'] = 'ou:alias'
+                v3info['proptypes']['_named'] = 'str'
+                v3info['proptypes']['_namedext'] = 'int'
+                # and a 2.x form, and an interface, which 3.x cannot have an extended form of at all
+                v3info['formtypes']['inet:fqdn'] = None
+                v3info['ifaces']['inet:proto:request'] = None
+
+                with mock.patch('synapse.data.getJSON', return_value=v3info):
+                    msgs = await core.stormlist('v3.prepare --dry-run')
+
+                self.stormIsInPrint('Checking the extended model for elements Synapse 3.x cannot migrate...', msgs)
+
+                errs = sorted(m[1]['mesg'] for m in msgs if m[0] == 'print' and m[1]['mesg'].startswith('ERROR: The extended'))
+                self.eq([
+                    'ERROR: The extended form _f:array is based on the type _t:array, which is an array, and Synapse 3.x only allows an array on a property.',
+                    'ERROR: The extended form _f:doc needs the extended types _f:doc:type:taxonomy, which Synapse 3.x names after it for the form it is based on or its interfaces.',
+                    'ERROR: The extended form _f:fqdn is based on inet:fqdn, which Synapse 3.x cannot base an extended form on.',
+                    'ERROR: The extended form _f:keychild is based on the extended form _f:keys, which Synapse 3.x cannot migrate.',
+                    'ERROR: The extended form _f:keys is based on the extended type _t:keys, which Synapse 3.x cannot migrate.',
+                    'ERROR: The extended form _f:news needs the extended types _f:news:type:taxonomy, which Synapse 3.x names after it for the form it is based on or its interfaces.',
+                    'ERROR: The extended form _f:req has the interfaces inet:proto:request, which Synapse 3.x cannot add to an extended form.',
+                    'ERROR: The extended property _f:ip:_extkid is migrated onto the same Synapse 3.x property as inet:ipv4:_extkid, which has another type.',
+                    'ERROR: The extended property econ:acquired:_gone is on a form which Synapse 3.x removes.',
+                    'ERROR: The extended property inet:fqdn:_alias has the type ou:alias, which Synapse 3.x has no type for.',
+                    'ERROR: The extended property inet:fqdn:_aliasarray has the extended type _t:gonearray, which Synapse 3.x cannot migrate.',
+                    'ERROR: The extended property inet:fqdn:_aliases has the type ou:alias, which Synapse 3.x has no type for.',
+                    'ERROR: The extended property inet:fqdn:_comp has the extended type _t:comp, which Synapse 3.x cannot migrate.',
+                    'ERROR: The extended property inet:fqdn:_dels has the type _t:del, which the data model does not have.',
+                    'ERROR: The extended property inet:fqdn:_doc has the extended form _f:doc, which Synapse 3.x cannot migrate.',
+                    'ERROR: The extended property inet:fqdn:_hostopts has type options on it:host, which Synapse 3.x splits into the forms it:host, it:cloud:host, it:virtual:host, and it:physical:host, and type options need a single type to apply to.',
+                    'ERROR: The extended property inet:fqdn:_minmax has both the type options ismin and ismax, which Synapse 3.x does not allow together.',
+                    'ERROR: The extended property inet:fqdn:_viaform has the type options lower, which Synapse 3.x does not allow for _f:dns.',
+                    'ERROR: The extended property inet:ipv6:_clash is migrated onto the same Synapse 3.x property as inet:ipv4:_clash, which has another type.',
+                    'ERROR: The extended property it:app:yara:rule:_kid is migrated onto the same Synapse 3.x property as meta:rule:_kid, which has another type.',
+                    'ERROR: The extended property newp:form:_stale is on a form which the data model does not have.',
+                    'ERROR: The extended tag property _attendee has the type ou:attendee, which Synapse 3.x splits into the forms entity:attended and entity:registered, and a tag property must have a single type.',
+                    'ERROR: The extended tag property _del has the type _t:del, which the data model does not have.',
+                    'ERROR: The extended tag property _host has the type it:host, which Synapse 3.x splits into the forms it:host, it:cloud:host, it:virtual:host, and it:physical:host, and a tag property must have a single type.',
+                    'ERROR: The extended tag property _role has the type ou:role, which Synapse 3.x has no type for.',
+                    'ERROR: The extended type _t:arraycomp names the type _t:array, which is an array, and Synapse 3.x only allows an array on a property.',
+                    'ERROR: The extended type _t:comp names the type ou:alias, which Synapse 3.x has no type for.',
+                    'ERROR: The extended type _t:cyca names an extended type which names it in turn, which Synapse 3.x cannot migrate.',
+                    'ERROR: The extended type _t:cycb names an extended type which names it in turn, which Synapse 3.x cannot migrate.',
+                    'ERROR: The extended type _t:delcomp names the type _t:del, which the data model does not have.',
+                    'ERROR: The extended type _t:delrange names the type _t:del, which the data model does not have.',
+                    'ERROR: The extended type _t:gonearray names the type ou:alias, which Synapse 3.x has no type for.',
+                    'ERROR: The extended type _t:keycomp names the type crypto:key, which Synapse 3.x splits into the forms crypto:key:base, crypto:key:dsa, crypto:key:ecdsa, crypto:key:rsa, and crypto:key:secret, and a type option must name a single type.',
+                    'ERROR: The extended type _t:keys is based on crypto:key, which Synapse 3.x splits into the forms crypto:key:base, crypto:key:dsa, crypto:key:ecdsa, crypto:key:rsa, and crypto:key:secret, so there is no single type to base it on.',
+                    'ERROR: The extended type _t:minmax has both the type options ismin and ismax, which Synapse 3.x does not allow together.',
+                    'ERROR: The extended type _t:nameopt has the type options lower, which Synapse 3.x does not allow for inet:dns:name.',
+                    'ERROR: The extended type _t:nestcomp names the extended type _t:comp, which Synapse 3.x cannot migrate.',
+                    'ERROR: The extended type _t:optcomp has type options on its field s, which Synapse 3.x does not allow.',
+                    'ERROR: The extended type _t:range names the type ou:alias, which Synapse 3.x has no type for.',
+                    'ERROR: The extended type _t:sub is based on the extended type _t:keys, which Synapse 3.x cannot migrate.',
+                    'ERROR: The extended universal property _univ is not migrated, since Synapse 3.x has no universal properties.',
+                ], errs)
+
+                warns = sorted(m[1]['mesg'] for m in msgs if m[0] == 'print' and m[1]['mesg'].startswith('WARNING: The extended'))
+                self.eq([
+                    'WARNING: The extended form _f:doc2 has the interface properties author, contributors, name, text, '
+                    'which Synapse 3.x does not have on it. The migration keeps their values in its deleted database.',
+                    'WARNING: The extended form _f:svc has the interface properties error:code, error:reason, rule, success, '
+                    'which Synapse 3.x does not have on it. The migration keeps their values in its deleted database.',
+                    'WARNING: The extended property hash:md5:_mandiant:icscore is removed, since no Synapse 3.x Power-Up '
+                    'ingests it. The migration keeps its values in its deleted database.',
+                    'WARNING: The extended property media:news:_intel471:admiralty is removed, since no Synapse 3.x Power-Up '
+                    'ingests it. The migration keeps its values in its deleted database.',
+                ], warns)
 
     async def test_stormlib_model_migration(self):
 

@@ -176,6 +176,31 @@ async def altAuthCtor(cell):
     cell.onfini(auth.fini)
     return auth
 
+class V3Cell(s_cell.Cell):
+
+    async def initServiceStorage(self):
+        self.v3check = [('print', 'Checking...')]
+        self.v3prep = [('print', 'Preparing...')]
+        self.v3wait = None
+
+    async def _checkV3Ready(self):
+        async for mesg in self._v3Mesgs(self.v3check):
+            yield mesg
+
+    async def _prepareV3(self):
+        async for mesg in self._v3Mesgs(self.v3prep):
+            yield mesg
+
+    async def _v3Mesgs(self, mesgs):
+        for mesg in mesgs:
+            if isinstance(mesg, Exception):
+                raise mesg
+
+            yield mesg
+
+        if self.v3wait is not None:
+            await self.v3wait.wait()
+
 class CellTest(s_t_utils.SynTest):
 
     async def test_cell_getLocalUrl(self):
@@ -3201,22 +3226,525 @@ class CellTest(s_t_utils.SynTest):
                 await cell.delUserApiKey(newp)
 
     async def test_cell_iter_slab_data(self):
-        async with self.getTestCell(s_cell.Cell) as cell:
-            data = await s_t_utils.alist(cell.iterSlabData('cell:info'))
-            self.eq(data, (
-                ('cell:version', s_version.version),
-                ('nexus:version', s_cell.NEXUS_VERSION),
-                ('synapse:version', s_version.version)
-            ))
-            with self.raises(s_exc.BadArg):
-                await s_t_utils.alist(cell.iterSlabData('newp'))
 
-            sfkv = cell.slab.getSafeKeyVal('hehe', prefix='yup')
-            sfkv.set('wow', 'yes')
-            data = await s_t_utils.alist(cell.iterSlabData('hehe'))
-            self.eq(data, [('yupwow', 'yes')])
-            data = await s_t_utils.alist(cell.iterSlabData('hehe', prefix='yup'))
-            self.eq(data, [('wow', 'yes')])
+        with self.getTestDir() as dirn:
+
+            v3path = s_common.genpath(dirn, 'slabs', 'v3migration.lmdb')
+
+            async with self.getTestCell(s_cell.Cell, dirn=dirn) as cell:
+                data = await s_t_utils.alist(cell.iterSlabData('cell:info'))
+                self.eq(data, (
+                    ('cell:version', s_version.version),
+                    ('nexus:version', s_cell.NEXUS_VERSION),
+                    ('synapse:version', s_version.version)
+                ))
+                with self.raises(s_exc.BadArg):
+                    await s_t_utils.alist(cell.iterSlabData('newp'))
+
+                sfkv = cell.slab.getSafeKeyVal('hehe', prefix='yup')
+                sfkv.set('wow', 'yes')
+                data = await s_t_utils.alist(cell.iterSlabData('hehe'))
+                self.eq(data, [('yupwow', 'yes')])
+                data = await s_t_utils.alist(cell.iterSlabData('hehe', prefix='yup'))
+                self.eq(data, [('wow', 'yes')])
+
+                # v3migration reads never create the slab
+                self.none(cell.v3slab)
+                self.eq([], await cell.getV3DbNames())
+                self.eq(0, await cell.getV3DbSize('vals'))
+                self.eq('def', await cell.getV3Value('vals', 'foo', defval='def'))
+                self.none(await cell.getV3Value('vals', 'foo', defval=None))
+                with self.raises(s_exc.NoSuchName):
+                    await cell.getV3Value('vals', 'foo')
+
+                self.eq([], await s_t_utils.alist(cell.getV3Values('vals')))
+                self.eq([], await s_t_utils.alist(cell.getV3Values('vals', prefix='f')))
+                self.false(await cell.delV3Value('vals', 'foo'))
+                await cell.dropV3Db('vals')
+                await cell.dropV3Slab()
+                self.none(cell.v3slab)
+                self.false(os.path.exists(v3path))
+                self.eq([], await cell.getV3DbNames())
+
+                # DB names must be strings so values never land in the default DB
+                with self.raises(s_exc.BadArg):
+                    await cell.setV3Value(None, 'foo', 'bar')
+
+                with self.raises(s_exc.BadArg):
+                    await cell.initV3Db(10)
+
+                with self.raises(s_exc.BadArg):
+                    await cell.dropV3Db(None)
+
+                with self.raises(s_exc.BadArg):
+                    await cell.getV3DbSize(None)
+
+                with self.raises(s_exc.BadArg):
+                    await cell.delV3Value(None, 'foo')
+
+                with self.raises(s_exc.BadArg):
+                    await cell.getV3Value(None, 'foo', defval='def')
+
+                with self.raises(s_exc.BadArg):
+                    await s_t_utils.alist(cell.getV3Values(None))
+
+                self.none(cell.v3slab)
+                self.false(os.path.exists(v3path))
+
+                await cell.initV3Slab()
+                self.eq([], await cell.getV3DbNames())
+
+                await cell.setV3Value('vals', 'foo:dict', {'hehe': 'haha'})
+                await cell.setV3Value('vals', 'foo:tuple', (1, 'two'))
+                await cell.setV3Value('vals', 'bar', 10)
+                self.true(os.path.isdir(v3path))
+                self.nn(cell.v3slab)
+
+                self.eq({'hehe': 'haha'}, await cell.getV3Value('vals', 'foo:dict'))
+                self.eq((1, 'two'), await cell.getV3Value('vals', 'foo:tuple'))
+                self.eq(10, await cell.getV3Value('vals', 'bar'))
+                self.eq(3, await cell.getV3DbSize('vals'))
+
+                self.eq([
+                    ('bar', 10),
+                    ('foo:dict', {'hehe': 'haha'}),
+                    ('foo:tuple', (1, 'two')),
+                ], await s_t_utils.alist(cell.getV3Values('vals')))
+
+                self.eq([
+                    ('foo:dict', {'hehe': 'haha'}),
+                    ('foo:tuple', (1, 'two')),
+                ], await s_t_utils.alist(cell.getV3Values('vals', prefix='foo:')))
+
+                self.eq([], await s_t_utils.alist(cell.getV3Values('vals', prefix='newp')))
+
+                # missing key / missing DB in an existing slab
+                self.eq('def', await cell.getV3Value('vals', 'newp', defval='def'))
+                with self.raises(s_exc.NoSuchName):
+                    await cell.getV3Value('vals', 'newp')
+
+                self.eq('def', await cell.getV3Value('newp', 'foo', defval='def'))
+                with self.raises(s_exc.NoSuchName):
+                    await cell.getV3Value('newp', 'foo')
+
+                self.eq(0, await cell.getV3DbSize('newp'))
+                self.eq([], await s_t_utils.alist(cell.getV3Values('newp')))
+
+                self.eq('empty', await cell.initV3Db('empty'))
+                self.true(cell.v3slab.dbexists('empty'))
+                self.eq(0, await cell.getV3DbSize('empty'))
+                self.eq([], await s_t_utils.alist(cell.getV3Values('empty')))
+                self.eq(['empty', 'vals'], await cell.getV3DbNames())
+
+                await cell.setV3Value('drop', 'foo', 'bar')
+                self.eq(['drop', 'empty', 'vals'], await cell.getV3DbNames())
+                self.eq(1, await cell.getV3DbSize('drop'))
+                await cell.setV3Value('drop', 'bar', 'baz')
+                self.eq(2, await cell.getV3DbSize('drop'))
+                self.true(await cell.delV3Value('drop', 'bar'))
+                self.false(await cell.delV3Value('drop', 'bar'))
+                self.false(await cell.delV3Value('newp', 'bar'))
+                self.eq(1, await cell.getV3DbSize('drop'))
+                self.eq('def', await cell.getV3Value('drop', 'bar', defval='def'))
+                self.eq('bar', await cell.getV3Value('drop', 'foo'))
+
+                await cell.dropV3Db('drop')
+                self.eq(0, await cell.getV3DbSize('drop'))
+                self.eq('def', await cell.getV3Value('drop', 'foo', defval='def'))
+                self.eq(['empty', 'vals'], await cell.getV3DbNames())
+                await cell.dropV3Db('drop')
+
+                with self.raises(s_exc.BadArg):
+                    await cell.setV3Value(None, 'foo', 'bar')
+
+                self.eq(['empty', 'vals'], await cell.getV3DbNames())
+
+            # values persist and the slab is reopened lazily by a read
+            async with self.getTestCell(s_cell.Cell, dirn=dirn) as cell:
+                self.none(cell.v3slab)
+                self.eq(['empty', 'vals'], await cell.getV3DbNames())
+                self.nn(cell.v3slab)
+                self.eq(10, await cell.getV3Value('vals', 'bar'))
+                self.eq(3, await cell.getV3DbSize('vals'))
+                self.eq((1, 'two'), await cell.getV3Value('vals', 'foo:tuple'))
+
+                slabs = await asyncio.gather(*[cell.initV3Slab() for _ in range(4)])
+                self.len(4, slabs)
+                for slab in slabs:
+                    self.true(slab is cell.v3slab)
+
+                await cell.dropV3Slab()
+                self.none(cell.v3slab)
+                self.true(slab.isfini)
+                self.false(os.path.exists(v3path))
+                self.eq(0, await cell.getV3DbSize('vals'))
+                self.eq('def', await cell.getV3Value('vals', 'bar', defval='def'))
+                self.eq([], await cell.getV3DbNames())
+                self.none(cell.v3slab)
+                await cell.dropV3Slab()
+
+                # the slab lock orders a concurrent drop and write by arrival
+                await cell.setV3Value('vals', 'race', 0)
+                slab = cell.v3slab
+                await asyncio.gather(cell.dropV3Slab(), cell.setV3Value('vals', 'race', 1))
+                self.true(slab.isfini)
+                self.nn(cell.v3slab)
+                self.true(cell.v3slab is not slab)
+                self.false(cell.v3slab.isfini)
+                self.eq([('race', 1)], await s_t_utils.alist(cell.getV3Values('vals')))
+
+                slab = cell.v3slab
+                await asyncio.gather(cell.setV3Value('vals', 'race', 2), cell.dropV3Slab())
+                self.true(slab.isfini)
+                self.none(cell.v3slab)
+                self.false(os.path.exists(v3path))
+
+                await cell.setV3Value('vals', 'baz', 20)
+                self.true(os.path.isdir(v3path))
+                self.eq([('baz', 20)], await s_t_utils.alist(cell.getV3Values('vals')))
+
+            # dropping a slab that is on disk but not yet open
+            async with self.getTestCell(s_cell.Cell, dirn=dirn) as cell:
+                self.none(cell.v3slab)
+                self.true(os.path.isdir(v3path))
+                await cell.dropV3Slab()
+                self.none(cell.v3slab)
+                self.false(os.path.exists(v3path))
+
+            async with self.getTestCell(s_cell.Cell, dirn=dirn) as cell:
+                self.none(cell.v3slab)
+                self.eq(0, await cell.getV3DbSize('vals'))
+                self.false(os.path.exists(v3path))
+                await cell.setV3Value('vals', 'baz', 30)
+
+            # an init racing a drop of an unopened slab
+            async with self.getTestCell(s_cell.Cell, dirn=dirn) as cell:
+                self.none(cell.v3slab)
+                slab, _ = await asyncio.gather(cell.initV3Slab(), cell.dropV3Slab())
+                self.true(slab.isfini)
+                self.none(cell.v3slab)
+                self.false(os.path.exists(v3path))
+                await cell.setV3Value('vals', 'baz', 40)
+
+            async with self.getTestCell(s_cell.Cell, dirn=dirn) as cell:
+                self.none(cell.v3slab)
+                _, slab = await asyncio.gather(cell.dropV3Slab(), cell.initV3Slab())
+                self.true(slab is cell.v3slab)
+                self.false(slab.isfini)
+                self.true(os.path.isdir(v3path))
+                self.eq(0, await cell.getV3DbSize('vals'))
+
+                # admin-only telepath APIs
+                async with cell.getLocalProxy() as prox:
+
+                    self.none(await prox.dropV3Slab())
+                    self.none(cell.v3slab)
+                    self.false(os.path.exists(v3path))
+
+                    self.eq([], await prox.getV3DbNames())
+
+                    self.none(await prox.initV3Db('empty'))
+                    self.nn(cell.v3slab)
+                    self.true(cell.v3slab.dbexists('empty'))
+                    self.eq(0, await prox.getV3DbSize('empty'))
+                    self.eq(['empty'], await prox.getV3DbNames())
+
+                    # the admin API log entry omits the value
+                    with self.getLoggerStream('synapse.lib.cell') as stream:
+                        self.none(await prox.setV3Value('vals', 'foo:dict', {'hehe': 'haha'}))
+                        await stream.expect('Admin API invoked', timeout=10)
+
+                    msgs = stream.jsonlines()
+                    self.len(1, msgs)
+                    self.eq('Admin API invoked api=CellApi.setV3Value', msgs[0]['message'])
+                    self.eq('CellApi.setV3Value', msgs[0]['params'].get('func'))
+                    self.eq(['vals', 'foo:dict'], msgs[0]['params'].get('args'))
+                    self.eq({}, msgs[0]['params'].get('kwargs'))
+                    self.notin('haha', stream.getvalue())
+
+                    with self.raises(s_exc.BadArg):
+                        await prox.setV3Value(None, 'foo', 'bar')
+
+                    self.eq(['empty', 'vals'], await prox.getV3DbNames())
+
+                    await prox.setV3Value('vals', 'foo:tuple', (1, 'two'))
+                    await prox.setV3Value('vals', 'bar', 10)
+                    self.eq(3, await prox.getV3DbSize('vals'))
+
+                    self.eq({'hehe': 'haha'}, await prox.getV3Value('vals', 'foo:dict'))
+                    self.eq(10, await prox.getV3Value('vals', 'bar'))
+                    self.eq('def', await prox.getV3Value('vals', 'newp', defval='def'))
+                    self.none(await prox.getV3Value('vals', 'newp', defval=None))
+                    with self.raises(s_exc.NoSuchName):
+                        await prox.getV3Value('vals', 'newp')
+
+                    self.eq([
+                        ('bar', 10),
+                        ('foo:dict', {'hehe': 'haha'}),
+                        ('foo:tuple', (1, 'two')),
+                    ], await s_t_utils.alist(prox.getV3Values('vals')))
+
+                    self.eq([
+                        ('foo:dict', {'hehe': 'haha'}),
+                        ('foo:tuple', (1, 'two')),
+                    ], await s_t_utils.alist(prox.getV3Values('vals', prefix='foo:')))
+
+                    self.true(await prox.delV3Value('vals', 'bar'))
+                    self.false(await prox.delV3Value('vals', 'bar'))
+                    self.eq(2, await prox.getV3DbSize('vals'))
+
+                    self.none(await prox.dropV3Db('vals'))
+                    self.eq(0, await prox.getV3DbSize('vals'))
+                    self.eq(['empty'], await prox.getV3DbNames())
+
+                    # a base cell only has the user password check, and nothing to prepare
+                    self.eq([('print', 'This cell has no other Synapse 3.x readiness checks.')],
+                            await s_t_utils.alist(prox.prepareV3(dryrun=True)))
+                    self.eq([
+                        ('print', 'This cell has no other Synapse 3.x readiness checks.'),
+                        ('print', 'This cell has nothing to prepare for Synapse 3.x.'),
+                    ], await s_t_utils.alist(prox.prepareV3()))
+
+                    self.true((await cell.getV3Value('preflight', 'result'))['ok'])
+
+                    await prox.dropV3Slab()
+                    self.none(cell.v3slab)
+                    self.false(os.path.exists(v3path))
+
+                user = await cell.auth.addUser('lowuser')
+                async with cell.getLocalProxy(user='lowuser') as prox:
+
+                    with self.raises(s_exc.AuthDeny):
+                        await prox.dropV3Slab()
+
+                    with self.raises(s_exc.AuthDeny):
+                        await prox.initV3Db('vals')
+
+                    with self.raises(s_exc.AuthDeny):
+                        await prox.dropV3Db('vals')
+
+                    with self.raises(s_exc.AuthDeny):
+                        await prox.getV3DbSize('vals')
+
+                    with self.raises(s_exc.AuthDeny):
+                        await prox.getV3DbNames()
+
+                    with self.raises(s_exc.AuthDeny):
+                        await prox.setV3Value('vals', 'foo', 'bar')
+
+                    with self.raises(s_exc.AuthDeny):
+                        await prox.delV3Value('vals', 'foo')
+
+                    with self.raises(s_exc.AuthDeny):
+                        await prox.getV3Value('vals', 'foo', defval='def')
+
+                    with self.raises(s_exc.AuthDeny):
+                        await s_t_utils.alist(prox.getV3Values('vals'))
+
+                    with self.raises(s_exc.AuthDeny):
+                        await s_t_utils.alist(prox.prepareV3(dryrun=True))
+
+                    with self.raises(s_exc.AuthDeny):
+                        await s_t_utils.alist(prox.prepareV3())
+
+                self.none(cell.v3slab)
+                self.false(os.path.exists(v3path))
+
+    async def test_cell_v3ready(self):
+
+        async with self.getTestAha() as aha:
+            async with await s_base.Base.anit() as base:
+                with self.getTestDir() as dirn:
+
+                    dirn00 = s_common.genpath(dirn, '00.cell')
+                    dirn01 = s_common.genpath(dirn, '01.cell')
+
+                    cell00 = await base.enter_context(self.addSvcToAha(aha, '00.cell', V3Cell, dirn=dirn00))
+
+                    # the check, then the preparation, relay the messages of the cell type's hooks, and both are recorded
+                    cell00.v3check = [('print', 'Checking...'), ('warning', 'Something to know.')]
+                    cell00.v3prep = [('print', 'Preparing...'), ('warning', 'Widget 2 failed.')]
+                    async with cell00.getLocalProxy() as prox:
+                        mesgs = await s_t_utils.alist(prox.prepareV3())
+
+                    self.eq([
+                        ('print', 'Checking...'),
+                        ('warning', 'Something to know.'),
+                        ('print', 'Preparing...'),
+                        ('warning', 'Widget 2 failed.'),
+                    ], mesgs)
+
+                    info = await cell00.getV3Value('preflight', 'result')
+                    self.true(info['ok'])
+                    self.eq([], info['errors'])
+                    self.eq(['Something to know.', 'Widget 2 failed.'], info['warnings'])
+                    self.eq('v3cell', info['cell:type'])
+                    self.eq(s_version.verstring, info['cell:version'])
+                    self.eq(s_version.verstring, info['synapse:version'])
+                    self.isinstance(info['time'], int)
+
+                    # a dry run only checks, and records nothing
+                    async with cell00.getLocalProxy() as prox:
+                        self.eq([
+                            ('print', 'Checking...'),
+                            ('warning', 'Something to know.'),
+                        ], await s_t_utils.alist(prox.prepareV3(dryrun=True)))
+
+                    self.eq(info, await cell00.getV3Value('preflight', 'result'))
+
+                    # every cell warns about each user with a password in a deprecated format, which never blocks it
+                    user = await cell00.auth.addUser('legacy')
+                    locked = await cell00.auth.addUser('locked')
+                    archived = await cell00.auth.addUser('archived')
+
+                    await locked.setLocked(True)
+                    await archived.setArchived(True)
+
+                    for item in (user, locked, archived):
+                        salt = s_common.guid()
+                        await cell00.auth.setUserInfo(item.iden, 'passwd', (salt, s_common.guid((salt, 'secret'))))
+
+                    authwarn = (f'User legacy ({user.iden}) has a password in a deprecated format, which the Synapse '
+                                '3.x migration removes. Have the user log in before migrating, which updates it, or set '
+                                'a new password.')
+
+                    # a locked user, as every archived user is, cannot log in to update it
+                    archwarn = (f'User archived ({archived.iden}) has a password in a deprecated format, which the '
+                                'Synapse 3.x migration removes. Set a new password for the user, who is locked and '
+                                'cannot log in to update it.')
+                    lockwarn = (f'User locked ({locked.iden}) has a password in a deprecated format, which the Synapse '
+                                '3.x migration removes. Set a new password for the user, who is locked and cannot log '
+                                'in to update it.')
+
+                    async with cell00.getLocalProxy() as prox:
+                        self.eq([
+                            ('warning', archwarn),
+                            ('warning', authwarn),
+                            ('warning', lockwarn),
+                            ('print', 'Checking...'),
+                            ('warning', 'Something to know.'),
+                        ], await s_t_utils.alist(prox.prepareV3(dryrun=True)))
+
+                        mesgs = await s_t_utils.alist(prox.prepareV3())
+
+                    self.eq([
+                        ('warning', archwarn),
+                        ('warning', authwarn),
+                        ('warning', lockwarn),
+                        ('print', 'Checking...'),
+                        ('warning', 'Something to know.'),
+                        ('print', 'Preparing...'),
+                        ('warning', 'Widget 2 failed.'),
+                    ], mesgs)
+
+                    info = await cell00.getV3Value('preflight', 'result')
+                    self.true(info['ok'])
+                    self.eq([archwarn, authwarn, lockwarn, 'Something to know.', 'Widget 2 failed.'], info['warnings'])
+
+                    # logging in updates the password, which a locked user cannot do, but setting a new one does
+                    self.true(await user.tryPasswd('secret'))
+                    self.isinstance(user.info.get('passwd'), dict)
+
+                    self.false(await locked.tryPasswd('secret'))
+                    await locked.setPasswd('newsecret')
+                    await archived.setPasswd('newsecret')
+
+                    async with cell00.getLocalProxy() as prox:
+                        self.eq([
+                            ('print', 'Checking...'),
+                            ('warning', 'Something to know.'),
+                        ], await s_t_utils.alist(prox.prepareV3(dryrun=True)))
+
+                    # but one with errors clears the last result, which no longer holds
+                    cell00.v3check = [('error', 'Fix the widgets.')]
+                    async with cell00.getLocalProxy() as prox:
+                        self.eq([('error', 'Fix the widgets.')], await s_t_utils.alist(prox.prepareV3(dryrun=True)))
+
+                    self.none(await cell00.getV3Value('preflight', 'result', defval=None))
+
+                    # a check with errors skips the preparation
+                    self.eq([
+                        ('error', 'Fix the widgets.'),
+                        ('print', 'This v3cell was not prepared for Synapse 3.x, as its check has errors.'),
+                    ], await s_t_utils.alist(cell00.prepareV3()))
+
+                    info = await cell00.getV3Value('preflight', 'result')
+                    self.false(info['ok'])
+                    self.eq(['Fix the widgets.'], info['errors'])
+
+                    cell00.v3check = []
+                    cell00.v3prep = [('error', 'Not prepared.')]
+                    self.eq([('error', 'Not prepared.')], await s_t_utils.alist(cell00.prepareV3()))
+
+                    info = await cell00.getV3Value('preflight', 'result')
+                    self.false(info['ok'])
+                    self.eq(['Not prepared.'], info['errors'])
+
+                    # a run which fails to finish removes the last result
+                    cell00.v3prep = [('print', 'Preparing...'), s_exc.BadArg(mesg='Bad widget.')]
+                    with self.raises(s_exc.BadArg):
+                        await s_t_utils.alist(cell00.prepareV3())
+
+                    self.none(await cell00.getV3Value('preflight', 'result', defval=None))
+
+                    # one run at a time, and one which the caller stops records nothing
+                    cell00.v3check = [('print', 'Checking...')]
+                    cell00.v3prep = []
+                    cell00.v3wait = asyncio.Event()
+
+                    genr = cell00.prepareV3()
+                    self.eq(('print', 'Checking...'), await genr.__anext__())
+
+                    with self.raises(s_exc.BadState) as cm:
+                        await s_t_utils.alist(cell00.prepareV3(dryrun=True))
+                    self.eq('This v3cell is already being prepared for Synapse 3.x.', cm.exception.get('mesg'))
+                    self.true(cm.exception.get('running'))
+
+                    await genr.aclose()
+                    self.false(cell00.v3running)
+
+                    cell00.v3wait.set()
+                    self.none(await cell00.getV3Value('preflight', 'result', defval=None))
+
+                    cell00.v3wait = None
+                    await s_t_utils.alist(cell00.prepareV3())
+                    self.nn(await cell00.getV3Value('preflight', 'result', defval=None))
+
+                    # a mirror provisioned from the leader starts with no result, and refuses to run
+                    cell01 = await base.enter_context(self.addSvcToAha(aha, '01.cell', V3Cell, dirn=dirn01,
+                                                                       provinfo={'mirror': 'cell'}))
+                    self.false(cell01.isactive)
+                    self.none(await cell01.getV3Value('preflight', 'result', defval=None))
+
+                    with self.raises(s_exc.BadState) as cm:
+                        await s_t_utils.alist(cell01.prepareV3())
+                    self.eq('This v3cell is a mirror. Prepare it for Synapse 3.x on its leader.', cm.exception.get('mesg'))
+
+                    with self.raises(s_exc.BadState) as cm:
+                        await s_t_utils.alist(cell01.prepareV3(dryrun=True))
+                    self.isin('is a mirror', cm.exception.get('mesg'))
+
+                    # a leader which is demoted mid-run stops, and its result is removed
+                    cell00.v3wait = asyncio.Event()
+
+                    genr = cell00.prepareV3()
+                    self.eq(('print', 'Checking...'), await genr.__anext__())
+
+                    await cell01.promote(graceful=True)
+                    self.false(cell00.isactive)
+
+                    with self.raises(s_exc.BadState) as cm:
+                        await genr.__anext__()
+                    self.isin('no longer the leader', cm.exception.get('mesg'))
+
+                    self.false(cell00.v3running)
+                    self.none(await cell00.getV3Value('preflight', 'result', defval=None))
+
+                    # and the new leader may run it
+                    cell01.v3check = []
+                    cell01.v3prep = []
+                    self.eq([], await s_t_utils.alist(cell01.prepareV3()))
+                    self.true((await cell01.getV3Value('preflight', 'result'))['ok'])
 
     async def test_cell_nexus_compat(self):
         with mock.patch('synapse.lib.cell.NEXUS_VERSION', (0, 0)):
