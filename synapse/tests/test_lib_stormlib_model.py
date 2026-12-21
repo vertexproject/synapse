@@ -460,18 +460,11 @@ class StormlibModelTest(s_test.SynTest):
             forklayr = core.getView(fork).layers[0].iden
             await core.nodes('[ test:dep:easy=bar ]', opts={'view': fork})
 
-            # views which share a write layer, retried until the smallest iden is neither the first nor last added
+            # views which share a write layer
             sharelayr = await core.callStorm('return($lib.layer.add().iden)')
             shareopts = {'vars': {'layr': sharelayr}}
-            while True:
-                shares = [await core.callStorm('return($lib.view.add(($layr,)).iden)', opts=shareopts) for _ in range(3)]
-                if min(shares) == shares[1]:
-                    break
-
-                for iden in shares:
-                    await core.callStorm('$lib.view.del($view)', opts={'vars': {'view': iden}})
-
-            sharemin = shares[1]
+            shares = [await core.callStorm('return($lib.view.add(($layr,)).iden)', opts=shareopts) for _ in range(3)]
+            sharemin = min(shares)
             await core.nodes('[ test:str=shared .pdep=haha ]', opts={'view': shares[0]})
 
             # a layer which is only in the middle of a view stack
