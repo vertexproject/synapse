@@ -315,6 +315,131 @@ class StormlibModelTest(s_test.SynTest):
                 self.stormIsInWarn('.pdep is not yet locked', mesgs)
                 self.stormNotInWarn('test:dep:easy.pdep is not yet locked', mesgs)
 
+    async def test_stormlib_model_depr_check_api(self):
+
+        conf = {
+            'modules': [
+                'synapse.tests.test_datamodel.DeprecatedModel',
+            ]
+        }
+
+        async with self.getTestCore(conf=conf) as core:
+
+            q = '''
+                $retn = ([])
+                for $item in $lib.model.deprecated.check(prop=$prop, layer=$layer) { $retn.append($item) }
+                return($retn)
+            '''
+
+            async def check(prop=None, layer=None, user=None):
+                opts = {'vars': {'prop': prop, 'layer': layer}}
+                if user is not None:
+                    opts['user'] = user.iden
+
+                return await core.callStorm(q, opts=opts)
+
+            defview = core.getView().iden
+            deflayr = core.getLayer().iden
+
+            await core.nodes('[ test:dep:easy=foo :guid=* .pdep=haha ]')
+
+            fork = await core.callStorm('return($lib.view.get().fork().iden)')
+            forklayr = core.getView(fork).layers[0].iden
+            await core.nodes('[ test:dep:easy=bar ]', opts={'view': fork})
+
+            # views which share a write layer, retried until the smallest iden is neither the first nor last added
+            sharelayr = await core.callStorm('return($lib.layer.add().iden)')
+            shareopts = {'vars': {'layr': sharelayr}}
+            while True:
+                shares = [await core.callStorm('return($lib.view.add(($layr,)).iden)', opts=shareopts) for _ in range(3)]
+                if min(shares) == shares[1]:
+                    break
+
+                for iden in shares:
+                    await core.callStorm('$lib.view.del($view)', opts={'vars': {'view': iden}})
+
+            sharemin = shares[1]
+            await core.nodes('[ test:str=shared .pdep=haha ]', opts={'view': shares[0]})
+
+            # a layer which is only in the middle of a view stack
+            midlayr = await core.callStorm('return($lib.layer.add().iden)')
+            toplayr = await core.callStorm('return($lib.layer.add().iden)')
+            tmpview = await core.callStorm('return($lib.view.add(($layr,)).iden)', opts={'vars': {'layr': midlayr}})
+            await core.nodes('[ test:dep:easy=mid ]', opts={'view': tmpview})
+            await core.callStorm('$lib.view.del($view)', opts={'vars': {'view': tmpview}})
+            stack = await core.callStorm('return($lib.view.add(($top, $mid)).iden)',
+                                         opts={'vars': {'top': toplayr, 'mid': midlayr}})
+            await core.nodes('[ test:str=top ]', opts={'view': stack})
+
+            # an orphan layer which is in no view
+            orphlayr = await core.callStorm('return($lib.layer.add().iden)')
+            tmpview = await core.callStorm('return($lib.view.add(($layr,)).iden)', opts={'vars': {'layr': orphlayr}})
+            await core.nodes('[ test:dep:easy=orph :guid=* ]', opts={'view': tmpview})
+            await core.callStorm('$lib.view.del($view)', opts={'vars': {'view': tmpview}})
+
+            expect = [
+                ('.pdep', deflayr, defview),
+                ('.pdep', sharelayr, sharemin),
+                ('test:dep:easy', deflayr, defview),
+                ('test:dep:easy', forklayr, fork),
+                ('test:dep:easy', midlayr, None),
+                ('test:dep:easy', orphlayr, None),
+                ('test:dep:easy:guid', deflayr, defview),
+                ('test:dep:easy:guid', orphlayr, None),
+            ]
+            self.eq(expect, await check())
+
+            self.eq([
+                ('test:dep:easy:guid', deflayr, defview),
+                ('test:dep:easy:guid', orphlayr, None),
+            ], await check(prop='test:dep:easy:guid'))
+
+            self.eq([('.pdep', sharelayr, sharemin)], await check(layer=sharelayr))
+            self.eq([('test:dep:easy', forklayr, fork)], await check(prop='test:dep:easy', layer=forklayr))
+            self.eq([], await check(layer=toplayr))
+            self.eq([], await check(prop='.pdep', layer=midlayr))
+
+            with self.raises(s_exc.NoSuchProp):
+                await check(prop='newp:newp')
+
+            with self.raises(s_exc.BadArg) as cm:
+                await check(prop='test:str')
+
+            self.eq('Property test:str is not deprecated.', cm.exception.get('mesg'))
+
+            # universal props on a specific form are covered by the bare universal prop
+            with self.raises(s_exc.BadArg):
+                await check(prop='test:dep:easy.pdep')
+
+            with self.raises(s_exc.NoSuchLayer):
+                await check(layer='newp')
+
+            # permissions match reading every layer, as the model.deprecated.check command does
+            lowuser = await core.auth.addUser('lowuser')
+
+            self.eq([
+                ('.pdep', deflayr, defview),
+                ('test:dep:easy', deflayr, defview),
+                ('test:dep:easy:guid', deflayr, defview),
+            ], await check(layer=deflayr, user=lowuser))
+
+            with self.raises(s_exc.AuthDeny):
+                await check(layer=forklayr, user=lowuser)
+
+            msgs = await core.stormlist('for $item in $lib.model.deprecated.check() { $lib.print($item) }',
+                                        opts={'user': lowuser.iden})
+            self.eq(['init', 'err', 'fini'], [m[0] for m in msgs])
+            self.eq('AuthDeny', msgs[1][1][0])
+
+            for view in (fork, stack, *shares):
+                await lowuser.addRule((True, ('view', 'read')), gateiden=view)
+
+            with self.raises(s_exc.AuthDeny):
+                await check(user=lowuser)
+
+            await lowuser.addRule((True, ('layer', 'read')), gateiden=orphlayr)
+            self.eq(expect, await check(user=lowuser))
+
     async def test_stormlib_model_migration(self):
 
         async with self.getTestCore() as core:
