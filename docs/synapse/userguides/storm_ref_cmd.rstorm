@@ -1826,7 +1826,11 @@ model.deprecated.check
 ++++++++++++++++++++++
 
 The ``model.deprecated.check`` command lists deprecated elements, their lock status, and whether deprecated
-elements exist in the Cortex.
+elements exist in the Cortex. By default, only the deprecated elements which need action are listed: those
+which are not yet locked and those which are still present in a layer. Use ``--verbose`` to list every
+deprecated element, ``--prop`` to check a single deprecated form or property, and ``--layer`` to check a
+single layer for deprecated elements. The :ref:`stormlibs-lib-model-deprecated-check` Storm library function
+returns the deprecated elements present in each layer as structured results.
 
 **Syntax:**
 

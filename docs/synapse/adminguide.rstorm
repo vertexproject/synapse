@@ -1511,6 +1511,13 @@ model elements in the Cortex. Warnings will be produced for any deprecated model
 unlocked or still in use in the Cortex. Once all warnings have been resolved, your Cortex will be
 ready for future model updates.
 
+By default, the command only lists the deprecated model elements which need action. The ``--verbose``
+option also lists the deprecated model elements which are locked or not present in any layer. The
+``--prop`` option limits the check to a single deprecated form or property, and the ``--layer`` option
+limits the check for existing deprecated model elements to a single layer. The
+:ref:`stormlibs-lib-model-deprecated-check` Storm library function returns the deprecated model elements
+present in each layer as structured results.
+
 
 .. _admin_config_mirror:
 

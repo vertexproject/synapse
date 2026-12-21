@@ -315,6 +315,119 @@ class StormlibModelTest(s_test.SynTest):
                 self.stormIsInWarn('.pdep is not yet locked', mesgs)
                 self.stormNotInWarn('test:dep:easy.pdep is not yet locked', mesgs)
 
+                async def check(args, opts=None):
+                    mesgs = await core.stormlist(f'model.deprecated.check {args}', opts=opts)
+                    return [(m[0], m[1]['mesg']) for m in mesgs if m[0] in ('print', 'warn')]
+
+                deflayr = core.getLayer().iden
+                await core.nodes('[ test:dep:easy=foo :guid=* .pdep=haha ]')
+
+                fork = await core.callStorm('return($lib.view.get().fork().iden)')
+                forklayr = core.getView(fork).layers[0].iden
+                forkopts = {'vars': {'layr': forklayr}}
+                await core.nodes('[ test:dep:easy=bar ]', opts={'view': fork})
+
+                # test:dep:str is unlocked and present in no layer
+                await core.nodes('model.deprecated.lock *')
+                await core.nodes('model.deprecated.lock --unlock test:dep:easy')
+                await core.nodes('model.deprecated.lock --unlock test:dep:str')
+
+                self.eq([
+                    ('warn', 'test:dep:easy is not yet locked'),
+                    ('warn', 'test:dep:str is not yet locked'),
+                    ('print', '.pdep...'),
+                    ('warn', f'Layer {deflayr} still contains .pdep'),
+                    ('print', 'test:dep:easy...'),
+                    ('warn', f'Layer {deflayr} still contains test:dep:easy'),
+                    ('warn', f'Layer {forklayr} still contains test:dep:easy'),
+                    ('print', 'test:dep:easy:guid...'),
+                    ('warn', f'Layer {deflayr} still contains test:dep:easy:guid'),
+                    ('print', 'Your cortex contains deprecated model elements.'),
+                ], await check(''))
+
+                # every other deprecated element is locked and present in no layer
+                found = {
+                    '.pdep': (deflayr,),
+                    'test:dep:easy': (deflayr, forklayr),
+                    'test:dep:easy:guid': (deflayr,),
+                }
+                names = sorted(await core.getDeprLocks())
+
+                expect = [
+                    ('print', 'Checking the cortex for model flag day readiness...'),
+                    ('print', 'Checking deprecated model locks:'),
+                ]
+                for name in names:
+                    if name in ('test:dep:easy', 'test:dep:str'):
+                        expect.append(('warn', f'{name} is not yet locked'))
+                    else:
+                        expect.append(('print', f'{name} is locked'))
+
+                expect.append(('print', 'Checking for existence of deprecated model elements:'))
+                for name in names:
+                    expect.append(('print', f'{name}...'))
+                    expect.extend(('warn', f'Layer {iden} still contains {name}') for iden in found.get(name, ()))
+
+                expect.append(('print', 'Your cortex contains deprecated model elements.'))
+                self.eq(expect, await check('--verbose'))
+
+                self.eq([
+                    ('print', 'Checking the cortex for model flag day readiness...'),
+                    ('print', 'Checking deprecated model locks:'),
+                    ('warn', 'test:dep:easy is not yet locked'),
+                    ('print', 'Checking for existence of deprecated model elements:'),
+                    ('print', 'test:dep:easy...'),
+                    ('warn', f'Layer {deflayr} still contains test:dep:easy'),
+                    ('warn', f'Layer {forklayr} still contains test:dep:easy'),
+                    ('print', 'Your cortex contains deprecated model elements.'),
+                ], await check('--verbose --prop test:dep:easy'))
+
+                self.eq([
+                    ('print', 'test:dep:easy:guid...'),
+                    ('warn', f'Layer {deflayr} still contains test:dep:easy:guid'),
+                    ('print', 'Your cortex contains deprecated model elements.'),
+                ], await check('--prop test:dep:easy:guid'))
+
+                # lock state applies to the whole Cortex, so --layer only narrows the existence check
+                self.eq([
+                    ('warn', 'test:dep:easy is not yet locked'),
+                    ('warn', 'test:dep:str is not yet locked'),
+                    ('print', 'test:dep:easy...'),
+                    ('warn', f'Layer {forklayr} still contains test:dep:easy'),
+                    ('print', 'Your cortex contains deprecated model elements.'),
+                ], await check('--layer $layr', opts=forkopts))
+
+                self.eq([
+                    ('warn', 'test:dep:str is not yet locked'),
+                    ('print', 'Your cortex contains deprecated model elements.'),
+                ], await check('--prop test:dep:str'))
+
+                self.eq([
+                    ('print', 'Congrats! Your Cortex is fully future-model compliant!'),
+                ], await check('--prop test:dep:easy:guid --layer $layr', opts=forkopts))
+
+                self.eq([
+                    ('print', 'Checking the cortex for model flag day readiness...'),
+                    ('print', 'Checking deprecated model locks:'),
+                    ('print', 'test:dep:easy:guid is locked'),
+                    ('print', 'Checking for existence of deprecated model elements:'),
+                    ('print', 'test:dep:easy:guid...'),
+                    ('print', 'Congrats! Your Cortex is fully future-model compliant!'),
+                ], await check('--verbose --prop test:dep:easy:guid --layer $layr', opts=forkopts))
+
+                # errors are raised before any output
+                lowuser = await core.auth.addUser('lowuser')
+                errs = (
+                    ('--prop newp:newp', None, 'NoSuchProp'),
+                    ('--prop test:str', None, 'BadArg'),
+                    ('--layer newp', None, 'NoSuchLayer'),
+                    ('--layer $layr', {'user': lowuser.iden, 'vars': {'layr': forklayr}}, 'AuthDeny'),
+                )
+                for (args, opts, name) in errs:
+                    mesgs = await core.stormlist(f'model.deprecated.check {args}', opts=opts)
+                    self.eq(['init', 'err', 'fini'], [m[0] for m in mesgs])
+                    self.eq(name, mesgs[1][1][0])
+
     async def test_stormlib_model_depr_check_api(self):
 
         conf = {

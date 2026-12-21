@@ -135,36 +135,81 @@ stormcmds = [
     },
     {
         'name': 'model.deprecated.check',
-        'descr': 'Check for lock status and the existence of deprecated model elements',
+        'descr': '''
+            Check for lock status and the existence of deprecated model elements.
+
+            By default, only the deprecated model elements which need action are listed: those which
+            are not yet locked and those which are still present in a layer. Use --verbose to also list
+            the deprecated model elements which need no action.
+
+            Examples:
+
+                // Check the Cortex for deprecated model elements which need action
+                model.deprecated.check
+
+                // Display the lock status and existence of every deprecated model element
+                model.deprecated.check --verbose
+
+                // Check the top layer of the current view for the ou:org:sic property
+                model.deprecated.check --prop ou:org:sic --layer $lib.layer.get().iden
+        ''',
+        'cmdargs': (
+            ('--verbose', {'help': 'Also list the deprecated model elements which need no action.',
+                           'default': False, 'action': 'store_true'}),
+            ('--prop', {'help': 'Only check the named deprecated form or property.', 'default': None}),
+            ('--layer', {'help': 'Only check the layer with this iden for deprecated model elements.',
+                         'default': None}),
+        ),
         'storm': '''
             init {
 
                 $ok = $lib.true
-                $lib.print("Checking the cortex for model flag day readiness...")
+                $prop = $cmdopts.prop
+
+                // gather the layer results first so an error is raised before any output
+                $found = ({})
+                for ($name, $layriden, $viewiden) in $lib.model.deprecated.check(prop=$prop, layer=$cmdopts.layer) {
+                    if ($found.$name = $lib.null) { $found.$name = ([]) }
+                    $found.$name.append($layriden)
+                    $ok = $lib.false
+                }
 
                 $locks = $lib.model.deprecated.locks()
+                if ($prop != $lib.null) {
+                    $locked = $locks.$prop
+                    $locks = ({})
+                    $locks.$prop = $locked
+                }
 
-                $lib.print("Checking deprecated model locks:")
-                for ($name, $locked) in $locks {
+                if $cmdopts.verbose {
+                    $lib.print("Checking the cortex for model flag day readiness...")
+                    $lib.print("Checking deprecated model locks:")
+                }
+
+                for ($name, $locked) in $lib.sorted($locks) {
                     if $locked {
-                        $lib.print("{name} is locked", name=$name)
+                        if $cmdopts.verbose { $lib.print("{name} is locked", name=$name) }
                     } else {
                         $lib.warn("{name} is not yet locked", name=$name)
                         $ok = $lib.false
                     }
-
                 }
 
-                $lib.print("Checking for existence of deprecated model elements:")
-                for ($name, $locked) in $locks {
+                if $cmdopts.verbose {
+                    $lib.print("Checking for existence of deprecated model elements:")
+                }
+
+                for ($name, $locked) in $lib.sorted($locks) {
+
+                    $layridens = $found.$name
+                    if ($layridens = $lib.null) {
+                        if $cmdopts.verbose { $lib.print("{name}...", name=$name) }
+                        continue
+                    }
 
                     $lib.print("{name}...", name=$name)
-
-                    for $layr in $lib.layer.list() {
-                        if $layr.getPropCount($name, maxsize=1) {
-                            $lib.warn("Layer {iden} still contains {name}", iden=$layr.iden, name=$name)
-                            $ok = $lib.false
-                        }
+                    for $layriden in $layridens {
+                        $lib.warn("Layer {iden} still contains {name}", iden=$layriden, name=$name)
                     }
                 }
 
