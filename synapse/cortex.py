@@ -4245,7 +4245,8 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
             destforms = getDestForms(form)
 
             if not destforms:
-                yield ('error', f'{desc} is on a form which Synapse 3.x removes.')
+                yield ('warning', f'{desc} is on a form which Synapse 3.x removes. '
+                                  f'The migration keeps its values in its deleted database.')
                 continue
 
             if form not in extforms and self.model.form(form) is None:
