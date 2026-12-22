@@ -3842,8 +3842,10 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
 
         for iden, conf in self._oauth_providers.items():
 
-            info = conf.get('client_assertion', {}).get('cortex:callstorm')
-            if info is None:
+            if (assertion := conf.get('client_assertion')) is None:
+                continue
+
+            if (info := assertion.get('cortex:callstorm')) is None:
                 continue
 
             todo.append((f'OAuth provider {iden} ({conf["name"]}) client assertion', info['query']))
