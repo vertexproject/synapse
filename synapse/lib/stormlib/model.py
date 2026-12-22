@@ -166,23 +166,17 @@ stormcmds = [
                 $ok = $lib.true
                 $prop = $cmdopts.prop
 
-                // gather the layer results first so an error is raised before any output
-                $found = ({})
-                for ($name, $layriden, $viewiden) in $lib.model.deprecated.check(prop=$prop, layer=$cmdopts.layer) {
-                    if ($found.$name = $lib.null) { $found.$name = ([]) }
-                    $found.$name.append($layriden)
-                    $ok = $lib.false
-                }
+                $lib.print("Checking the cortex for model flag day readiness...")
 
                 $locks = $lib.model.deprecated.locks()
                 if ($prop != $lib.null) {
                     $locked = $locks.$prop
                     $locks = ({})
-                    $locks.$prop = $locked
+                    // the check below raises if the prop is not a deprecated element
+                    if ($locked != $lib.null) { $locks.$prop = $locked }
                 }
 
                 if $cmdopts.verbose {
-                    $lib.print("Checking the cortex for model flag day readiness...")
                     $lib.print("Checking deprecated model locks:")
                 }
 
@@ -195,23 +189,34 @@ stormcmds = [
                     }
                 }
 
+                // verbose mode also lists the elements present in no layer
+                $todo = ([])
                 if $cmdopts.verbose {
                     $lib.print("Checking for existence of deprecated model elements:")
+                    for ($name, $locked) in $lib.sorted($locks) { $todo.append($name) }
                 }
 
-                for ($name, $locked) in $lib.sorted($locks) {
+                $last = $lib.null
+                for ($name, $layriden, $viewiden) in $lib.model.deprecated.check(prop=$prop, layer=$cmdopts.layer) {
 
-                    $layridens = $found.$name
-                    if ($layridens = $lib.null) {
-                        if $cmdopts.verbose { $lib.print("{name}...", name=$name) }
-                        continue
+                    if ($name != $last) {
+
+                        // results are sorted by name, so list the elements in no layer which sort first
+                        while $todo {
+                            $next = $todo.pop(0)
+                            if ($next = $name) { break }
+                            $lib.print("{name}...", name=$next)
+                        }
+
+                        $lib.print("{name}...", name=$name)
+                        $last = $name
                     }
 
-                    $lib.print("{name}...", name=$name)
-                    for $layriden in $layridens {
-                        $lib.warn("Layer {iden} still contains {name}", iden=$layriden, name=$name)
-                    }
+                    $lib.warn("Layer {iden} still contains {name}", iden=$layriden, name=$name)
+                    $ok = $lib.false
                 }
+
+                for $name in $todo { $lib.print("{name}...", name=$name) }
 
                 if (not $ok) {
                     $lib.print("Your cortex contains deprecated model elements.")

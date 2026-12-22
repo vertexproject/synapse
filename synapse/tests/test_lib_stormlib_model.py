@@ -316,8 +316,14 @@ class StormlibModelTest(s_test.SynTest):
                 self.stormNotInWarn('test:dep:easy.pdep is not yet locked', mesgs)
 
                 async def check(args, opts=None):
-                    mesgs = await core.stormlist(f'model.deprecated.check {args}', opts=opts)
-                    return [(m[0], m[1]['mesg']) for m in mesgs if m[0] in ('print', 'warn')]
+                    retn = []
+                    for (mtyp, info) in await core.stormlist(f'model.deprecated.check {args}', opts=opts):
+                        if mtyp == 'err':
+                            retn.append((mtyp, info[0]))
+                        elif mtyp in ('print', 'warn'):
+                            retn.append((mtyp, info['mesg']))
+
+                    return retn
 
                 deflayr = core.getLayer().iden
                 await core.nodes('[ test:dep:easy=foo :guid=* .pdep=haha ]')
@@ -333,6 +339,7 @@ class StormlibModelTest(s_test.SynTest):
                 await core.nodes('model.deprecated.lock --unlock test:dep:str')
 
                 self.eq([
+                    ('print', 'Checking the cortex for model flag day readiness...'),
                     ('warn', 'test:dep:easy is not yet locked'),
                     ('warn', 'test:dep:str is not yet locked'),
                     ('print', '.pdep...'),
@@ -352,6 +359,9 @@ class StormlibModelTest(s_test.SynTest):
                     'test:dep:easy:guid': (deflayr,),
                 }
                 names = sorted(await core.getDeprLocks())
+
+                # elements present in no layer sort between the found ones, and test:dep:str after them
+                self.gt(names.index('test:dep:easy'), names.index('.pdep') + 1)
 
                 expect = [
                     ('print', 'Checking the cortex for model flag day readiness...'),
@@ -383,6 +393,7 @@ class StormlibModelTest(s_test.SynTest):
                 ], await check('--verbose --prop test:dep:easy'))
 
                 self.eq([
+                    ('print', 'Checking the cortex for model flag day readiness...'),
                     ('print', 'test:dep:easy:guid...'),
                     ('warn', f'Layer {deflayr} still contains test:dep:easy:guid'),
                     ('print', 'Your cortex contains deprecated model elements.'),
@@ -390,6 +401,7 @@ class StormlibModelTest(s_test.SynTest):
 
                 # lock state applies to the whole Cortex, so --layer only narrows the existence check
                 self.eq([
+                    ('print', 'Checking the cortex for model flag day readiness...'),
                     ('warn', 'test:dep:easy is not yet locked'),
                     ('warn', 'test:dep:str is not yet locked'),
                     ('print', 'test:dep:easy...'),
@@ -398,11 +410,13 @@ class StormlibModelTest(s_test.SynTest):
                 ], await check('--layer $layr', opts=forkopts))
 
                 self.eq([
+                    ('print', 'Checking the cortex for model flag day readiness...'),
                     ('warn', 'test:dep:str is not yet locked'),
                     ('print', 'Your cortex contains deprecated model elements.'),
                 ], await check('--prop test:dep:str'))
 
                 self.eq([
+                    ('print', 'Checking the cortex for model flag day readiness...'),
                     ('print', 'Congrats! Your Cortex is fully future-model compliant!'),
                 ], await check('--prop test:dep:easy:guid --layer $layr', opts=forkopts))
 
@@ -415,18 +429,33 @@ class StormlibModelTest(s_test.SynTest):
                     ('print', 'Congrats! Your Cortex is fully future-model compliant!'),
                 ], await check('--verbose --prop test:dep:easy:guid --layer $layr', opts=forkopts))
 
-                # errors are raised before any output
+                # errors are raised when the existence check starts, and an invalid prop has no lock status
+                self.eq([
+                    ('print', 'Checking the cortex for model flag day readiness...'),
+                    ('err', 'NoSuchProp'),
+                ], await check('--prop newp:newp'))
+
+                self.eq([
+                    ('print', 'Checking the cortex for model flag day readiness...'),
+                    ('print', 'Checking deprecated model locks:'),
+                    ('print', 'Checking for existence of deprecated model elements:'),
+                    ('err', 'BadArg'),
+                ], await check('--verbose --prop test:str'))
+
+                self.eq([
+                    ('print', 'Checking the cortex for model flag day readiness...'),
+                    ('warn', 'test:dep:easy is not yet locked'),
+                    ('warn', 'test:dep:str is not yet locked'),
+                    ('err', 'NoSuchLayer'),
+                ], await check('--layer newp'))
+
                 lowuser = await core.auth.addUser('lowuser')
-                errs = (
-                    ('--prop newp:newp', None, 'NoSuchProp'),
-                    ('--prop test:str', None, 'BadArg'),
-                    ('--layer newp', None, 'NoSuchLayer'),
-                    ('--layer $layr', {'user': lowuser.iden, 'vars': {'layr': forklayr}}, 'AuthDeny'),
-                )
-                for (args, opts, name) in errs:
-                    mesgs = await core.stormlist(f'model.deprecated.check {args}', opts=opts)
-                    self.eq(['init', 'err', 'fini'], [m[0] for m in mesgs])
-                    self.eq(name, mesgs[1][1][0])
+                self.eq([
+                    ('print', 'Checking the cortex for model flag day readiness...'),
+                    ('warn', 'test:dep:easy is not yet locked'),
+                    ('warn', 'test:dep:str is not yet locked'),
+                    ('err', 'AuthDeny'),
+                ], await check('--layer $layr', opts={'user': lowuser.iden, 'vars': {'layr': forklayr}}))
 
     async def test_stormlib_model_depr_check_api(self):
 
