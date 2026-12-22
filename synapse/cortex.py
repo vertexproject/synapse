@@ -3840,6 +3840,14 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
 
             todo.append((desc, hdef['storm']))
 
+        for iden, conf in self._oauth_providers.items():
+
+            info = conf.get('client_assertion', {}).get('cortex:callstorm')
+            if info is None:
+                continue
+
+            todo.append((f'OAuth provider {iden} ({conf["name"]}) client assertion', info['query']))
+
         # Power-Up graphs are in pkggraphs and come from the Power-Up, so only user graphs are checked
         for _, gdef in self.graphs.items():
 

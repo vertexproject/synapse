@@ -1535,10 +1535,11 @@ To prepare your Cortex to upgrade to Synapse 3.x, use the :ref:`storm-v3-prepare
    ingests, whose values the Synapse 3.x migration keeps in its deleted database, for each model migration queue
    which still holds nodes that
    a model migration could not migrate, which the Synapse 3.x migration drops along with its nodes, and for each lint
-   finding in stored Storm (cron jobs, triggers, macros, dmons, Extended HTTP APIs, view hooks, and graph projections)
-   which must change for Synapse 3.x. The Cortex and each service also print a warning for each user whose password is
-   in a deprecated format, which the Synapse 3.x migration removes. Have the user log in before migrating, which updates
-   it, or set a new password. A locked or archived user cannot log in, so set a new password for them.
+   finding in stored Storm (cron jobs, triggers, macros, dmons, Extended HTTP APIs, view hooks, OAuth provider client
+   assertions, and graph projections) which must change for Synapse 3.x. The Cortex and each service also print a
+   warning for each user whose password is in a deprecated format, which the Synapse 3.x migration removes. Have the
+   user log in before migrating, which updates it, or set a new password. A locked or archived user cannot log in, so
+   set a new password for them.
 #. Fix each error. Errors block the upgrade, and warnings do not. Moving an embedded Axon or JSONStor to a standalone
    service is a devops task; see :ref:`devops-task-v3-carve-out`. To keep the nodes in a model migration queue, review
    or repair them before migrating, for example with ``$lib.model.migration.s.model_0_2_31`` for the ``it:sec:cpe``
