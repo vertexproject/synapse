@@ -1,0 +1,7 @@
+---
+desc: Fixed `$lib.model.ext` failing to remove an extended model definition which
+  the Cortex could not load.
+desc:literal: false
+prs: []
+type: bug
+...

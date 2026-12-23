@@ -1108,6 +1108,60 @@ class Model:
         self._model_dict = None
         self.ifaces[name] = info
 
+    def addExtTypesForms(self, types, forms):
+        '''
+        Add extended types and forms in the order they depend on each other, since
+        one may be based on, or name in its type options, one which sorts after it.
+
+        Args:
+            types (list): The (name, base, opts, info) of each extended type.
+            forms (list): The (name, base, opts, info) of each extended form.
+
+        Returns:
+            tuple: The forms which were added, and the (kind, name, exc) of each type
+                   or form which could not be, with the error it last raised.
+        '''
+        def addTypes(tdefs):
+            # returns the types which were added, and the (tdef, exc) of each which was not
+            added = []
+            retry = []
+            for tdef in tdefs:
+                try:
+                    self.addType(*tdef)
+                    added.append(tdef)
+                except Exception as e:
+                    retry.append((tdef, e))
+
+            return added, retry
+
+        retn = []
+        errs = []
+
+        typetodo = [(tdef, None) for tdef in types]
+        formtodo = [(fdef, None) for fdef in forms]
+
+        while True:
+
+            # every type which can be added goes before the forms, whose interfaces may name one
+            added = True
+            while added:
+                (added, typetodo) = addTypes([tdef for (tdef, _) in typetodo])
+
+            (added, formtodo) = addTypes([fdef for (fdef, _) in formtodo])
+            if not added:
+                break
+
+            for (name, _, _, _) in added:
+                try:
+                    retn.append(self.addForm(name, {}, ()))
+                except Exception as e:
+                    errs.append(('form', name, e))
+
+        errs.extend(('type', tdef[0], e) for (tdef, e) in typetodo)
+        errs.extend(('form', fdef[0], e) for (fdef, e) in formtodo)
+
+        return retn, errs
+
     def delType(self, typename):
 
         self._model_dict = None
@@ -1118,6 +1172,10 @@ class Model:
 
         if self.propsbytype.get(typename):
             mesg = f'Cannot delete type {typename} as it is still in use by properties.'
+            raise s_exc.CantDelType(mesg=mesg, name=typename)
+
+        if any(prop.type.name == typename for prop in self.tagprops.values()):
+            mesg = f'Cannot delete type {typename} as it is still in use by tag properties.'
             raise s_exc.CantDelType(mesg=mesg, name=typename)
 
         for _type in self.types.values():
