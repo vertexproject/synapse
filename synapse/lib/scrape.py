@@ -319,6 +319,8 @@ scrape_types = [  # type: ignore
      {'callback': s_coin.cardano_byron_check}),
     ('crypto:currency:address', r'(?=(?:[^A-Za-z0-9]|^)(?P<valu>addr1[qpzry9x8gf2tvdw0s3jn54khce6mua7l]{53,})(?:[^A-Za-z0-9]|$))',
      {'callback': s_coin.cardano_shelly_check}),
+    ('crypto:currency:address', r'(?=(?:[^A-Za-z0-9]|^)(?P<valu>(nano|xrb)_[13][13-9a-km-uw-z]{59})(?:[^A-Za-z0-9]|$))',
+     {'callback': s_coin.nano_check}),
 ]
 
 _regexes = collections.defaultdict(list)
