@@ -315,6 +315,313 @@ class StormlibModelTest(s_test.SynTest):
                 self.stormIsInWarn('.pdep is not yet locked', mesgs)
                 self.stormNotInWarn('test:dep:easy.pdep is not yet locked', mesgs)
 
+                deflayr = core.getLayer().iden
+                await core.nodes('[ test:dep:easy=foo :guid=* .pdep=haha ]')
+
+                fork = await core.callStorm('return($lib.view.get().fork().iden)')
+                forklayr = core.getView(fork).layers[0].iden
+                forkopts = {'vars': {'layr': forklayr}}
+                await core.nodes('[ test:dep:easy=bar ]', opts={'view': fork})
+
+                # test:dep:str is unlocked and present in no layer
+                await core.nodes('model.deprecated.lock *')
+                await core.nodes('model.deprecated.lock --unlock test:dep:easy')
+                await core.nodes('model.deprecated.lock --unlock test:dep:str')
+
+                header = 'Checking the cortex for model flag day readiness...'
+                lockhead = 'Checking deprecated model locks:'
+                existhead = 'Checking for existence of deprecated model elements:'
+                notready = 'Your cortex contains deprecated model elements.'
+                ready = 'Congrats! Your Cortex is fully future-model compliant!'
+
+                # a trailing newline or "..." keeps test:dep:easy from matching test:dep:easy:guid
+                mesgs = await core.stormlist('model.deprecated.check')
+                self.stormHasNoErr(mesgs)
+                self.stormIsInPrint(header, mesgs)
+                self.stormIsInWarn('test:dep:easy is not yet locked', mesgs)
+                self.stormIsInWarn('test:dep:str is not yet locked', mesgs)
+                self.stormNotInWarn('.pdep is not yet locked', mesgs)
+                self.stormNotInWarn('test:dep:easy:guid is not yet locked', mesgs)
+                self.stormIsInPrint('.pdep...', mesgs)
+                self.stormIsInWarn(f'Layer {deflayr} still contains .pdep', mesgs)
+                self.stormNotInWarn(f'Layer {forklayr} still contains .pdep', mesgs)
+                self.stormIsInPrint('test:dep:easy...', mesgs)
+                self.stormIsInWarn(f'Layer {deflayr} still contains test:dep:easy\n', mesgs)
+                self.stormIsInWarn(f'Layer {forklayr} still contains test:dep:easy\n', mesgs)
+                self.stormIsInPrint('test:dep:easy:guid...', mesgs)
+                self.stormIsInWarn(f'Layer {deflayr} still contains test:dep:easy:guid', mesgs)
+                self.stormNotInWarn(f'Layer {forklayr} still contains test:dep:easy:guid', mesgs)
+                self.stormIsInPrint(notready, mesgs)
+                self.stormNotInPrint(ready, mesgs)
+                self.stormNotInPrint(lockhead, mesgs)
+                self.stormNotInPrint(existhead, mesgs)
+                self.stormNotInPrint('is locked', mesgs)
+                self.stormNotInPrint('auth:creds:web:acct...', mesgs)
+                self.stormNotInPrint('test:dep:str...', mesgs)
+
+                mesgs = await core.stormlist('model.deprecated.check --verbose')
+                self.stormHasNoErr(mesgs)
+                self.stormIsInPrint(header, mesgs)
+                self.stormIsInPrint(lockhead, mesgs)
+                self.stormIsInWarn('test:dep:easy is not yet locked', mesgs)
+                self.stormIsInWarn('test:dep:str is not yet locked', mesgs)
+                self.stormNotInPrint('test:dep:easy is locked', mesgs)
+                self.stormNotInPrint('test:dep:str is locked', mesgs)
+                self.stormIsInPrint('.pdep is locked', mesgs)
+                self.stormIsInPrint('auth:creds:web:acct is locked', mesgs)
+                self.stormIsInPrint('test:dep:easy:guid is locked', mesgs)
+                self.stormIsInPrint(existhead, mesgs)
+                self.stormIsInPrint('.pdep...', mesgs)
+                self.stormIsInWarn(f'Layer {deflayr} still contains .pdep', mesgs)
+                self.stormIsInPrint('test:dep:easy...', mesgs)
+                self.stormIsInWarn(f'Layer {deflayr} still contains test:dep:easy\n', mesgs)
+                self.stormIsInWarn(f'Layer {forklayr} still contains test:dep:easy\n', mesgs)
+                self.stormIsInPrint('test:dep:easy:guid...', mesgs)
+                self.stormIsInWarn(f'Layer {deflayr} still contains test:dep:easy:guid', mesgs)
+                self.stormIsInPrint(notready, mesgs)
+
+                # elements in no layer are listed whether they sort between or after those which are present
+                self.stormIsInPrint('auth:creds:web:acct...', mesgs)
+                self.stormNotInWarn('still contains auth:creds:web:acct', mesgs)
+                self.stormIsInPrint('test:dep:str...', mesgs)
+                self.stormNotInWarn('still contains test:dep:str', mesgs)
+
+                mesgs = await core.stormlist('model.deprecated.check --verbose --prop test:dep:easy')
+                self.stormHasNoErr(mesgs)
+                self.stormIsInPrint(header, mesgs)
+                self.stormIsInPrint(lockhead, mesgs)
+                self.stormIsInWarn('test:dep:easy is not yet locked', mesgs)
+                self.stormIsInPrint(existhead, mesgs)
+                self.stormIsInPrint('test:dep:easy...', mesgs)
+                self.stormIsInWarn(f'Layer {deflayr} still contains test:dep:easy', mesgs)
+                self.stormIsInWarn(f'Layer {forklayr} still contains test:dep:easy', mesgs)
+                self.stormIsInPrint(notready, mesgs)
+                self.stormNotInPrint('is locked', mesgs)
+                self.stormNotInPrint('test:dep:easy:guid', mesgs)
+                self.stormNotInWarn('test:dep:easy:guid', mesgs)
+                self.stormNotInPrint('test:dep:str', mesgs)
+                self.stormNotInWarn('test:dep:str', mesgs)
+                self.stormNotInPrint('.pdep', mesgs)
+                self.stormNotInWarn('.pdep', mesgs)
+
+                mesgs = await core.stormlist('model.deprecated.check --prop test:dep:easy:guid')
+                self.stormHasNoErr(mesgs)
+                self.stormIsInPrint(header, mesgs)
+                self.stormIsInPrint('test:dep:easy:guid...', mesgs)
+                self.stormIsInWarn(f'Layer {deflayr} still contains test:dep:easy:guid', mesgs)
+                self.stormIsInPrint(notready, mesgs)
+                self.stormNotInPrint(lockhead, mesgs)
+                self.stormNotInPrint(existhead, mesgs)
+                self.stormNotInPrint('is locked', mesgs)
+                self.stormNotInWarn('is not yet locked', mesgs)
+                self.stormNotInPrint('test:dep:easy...', mesgs)
+                self.stormNotInPrint('.pdep', mesgs)
+                self.stormNotInWarn('.pdep', mesgs)
+                self.stormNotInWarn(forklayr, mesgs)
+
+                # lock state applies to the whole Cortex, so --layer only narrows the existence check
+                mesgs = await core.stormlist('model.deprecated.check --layer $layr', opts=forkopts)
+                self.stormHasNoErr(mesgs)
+                self.stormIsInPrint(header, mesgs)
+                self.stormIsInWarn('test:dep:easy is not yet locked', mesgs)
+                self.stormIsInWarn('test:dep:str is not yet locked', mesgs)
+                self.stormIsInPrint('test:dep:easy...', mesgs)
+                self.stormIsInWarn(f'Layer {forklayr} still contains test:dep:easy', mesgs)
+                self.stormIsInPrint(notready, mesgs)
+                self.stormNotInPrint('test:dep:easy:guid', mesgs)
+                self.stormNotInWarn('test:dep:easy:guid', mesgs)
+                self.stormNotInPrint('.pdep', mesgs)
+                self.stormNotInWarn(deflayr, mesgs)
+
+                mesgs = await core.stormlist('model.deprecated.check --prop test:dep:str')
+                self.stormHasNoErr(mesgs)
+                self.stormIsInPrint(header, mesgs)
+                self.stormIsInWarn('test:dep:str is not yet locked', mesgs)
+                self.stormIsInPrint(notready, mesgs)
+                self.stormNotInPrint('test:dep:', mesgs)
+                self.stormNotInWarn('test:dep:easy', mesgs)
+                self.stormNotInWarn('still contains', mesgs)
+
+                q = 'model.deprecated.check --prop test:dep:easy:guid --layer $layr'
+                mesgs = await core.stormlist(q, opts=forkopts)
+                self.stormHasNoWarnErr(mesgs)
+                self.stormIsInPrint(header, mesgs)
+                self.stormIsInPrint(ready, mesgs)
+                self.stormNotInPrint(notready, mesgs)
+                self.stormNotInPrint('test:dep:', mesgs)
+
+                q = 'model.deprecated.check --verbose --prop test:dep:easy:guid --layer $layr'
+                mesgs = await core.stormlist(q, opts=forkopts)
+                self.stormHasNoWarnErr(mesgs)
+                self.stormIsInPrint(header, mesgs)
+                self.stormIsInPrint(lockhead, mesgs)
+                self.stormIsInPrint('test:dep:easy:guid is locked', mesgs)
+                self.stormIsInPrint(existhead, mesgs)
+                self.stormIsInPrint('test:dep:easy:guid...', mesgs)
+                self.stormIsInPrint(ready, mesgs)
+                self.stormNotInPrint(notready, mesgs)
+                self.stormNotInPrint('test:dep:easy...', mesgs)
+
+                # errors are raised when the existence check starts, and an invalid prop has no lock status
+                mesgs = await core.stormlist('model.deprecated.check --prop newp:newp')
+                self.stormIsInErr('No property named newp:newp', mesgs)
+                self.stormIsInPrint(header, mesgs)
+                self.stormNotInPrint(lockhead, mesgs)
+                self.stormNotInPrint(existhead, mesgs)
+                self.stormNotInWarn('is not yet locked', mesgs)
+                self.stormNotInWarn('still contains', mesgs)
+                self.stormNotInPrint(ready, mesgs)
+                self.stormNotInPrint(notready, mesgs)
+
+                mesgs = await core.stormlist('model.deprecated.check --verbose --prop test:str')
+                self.stormIsInErr('Property test:str is not deprecated.', mesgs)
+                self.stormIsInPrint(header, mesgs)
+                self.stormIsInPrint(lockhead, mesgs)
+                self.stormIsInPrint(existhead, mesgs)
+                self.stormNotInPrint('is locked', mesgs)
+                self.stormNotInWarn('is not yet locked', mesgs)
+                self.stormNotInWarn('still contains', mesgs)
+                self.stormNotInPrint(ready, mesgs)
+                self.stormNotInPrint(notready, mesgs)
+
+                mesgs = await core.stormlist('model.deprecated.check --layer newp')
+                self.stormIsInErr('No layer found with iden: newp', mesgs)
+                self.stormIsInPrint(header, mesgs)
+                self.stormIsInWarn('test:dep:easy is not yet locked', mesgs)
+                self.stormIsInWarn('test:dep:str is not yet locked', mesgs)
+                self.stormNotInWarn('still contains', mesgs)
+                self.stormNotInPrint(ready, mesgs)
+                self.stormNotInPrint(notready, mesgs)
+
+                lowuser = await core.auth.addUser('lowuser')
+                opts = {'user': lowuser.iden, 'vars': {'layr': forklayr}}
+                mesgs = await core.stormlist('model.deprecated.check --layer $layr', opts=opts)
+                self.stormIsInErr('User (lowuser) can not read layer.', mesgs)
+                self.stormIsInPrint(header, mesgs)
+                self.stormIsInWarn('test:dep:easy is not yet locked', mesgs)
+                self.stormIsInWarn('test:dep:str is not yet locked', mesgs)
+                self.stormNotInWarn('still contains', mesgs)
+                self.stormNotInPrint(ready, mesgs)
+                self.stormNotInPrint(notready, mesgs)
+
+    async def test_stormlib_model_depr_check_api(self):
+
+        conf = {
+            'modules': [
+                'synapse.tests.test_datamodel.DeprecatedModel',
+            ]
+        }
+
+        async with self.getTestCore(conf=conf) as core:
+
+            q = '''
+                $retn = ([])
+                for $item in $lib.model.deprecated.check(prop=$prop, layer=$layer) { $retn.append($item) }
+                return($retn)
+            '''
+
+            async def check(prop=None, layer=None, user=None):
+                opts = {'vars': {'prop': prop, 'layer': layer}}
+                if user is not None:
+                    opts['user'] = user.iden
+
+                return await core.callStorm(q, opts=opts)
+
+            defview = core.getView().iden
+            deflayr = core.getLayer().iden
+
+            await core.nodes('[ test:dep:easy=foo :guid=* .pdep=haha ]')
+
+            fork = await core.callStorm('return($lib.view.get().fork().iden)')
+            forklayr = core.getView(fork).layers[0].iden
+            await core.nodes('[ test:dep:easy=bar ]', opts={'view': fork})
+
+            # views which share a write layer
+            sharelayr = await core.callStorm('return($lib.layer.add().iden)')
+            shareopts = {'vars': {'layr': sharelayr}}
+            shares = [await core.callStorm('return($lib.view.add(($layr,)).iden)', opts=shareopts) for _ in range(3)]
+            sharemin = min(shares)
+            await core.nodes('[ test:str=shared .pdep=haha ]', opts={'view': shares[0]})
+
+            # a layer which is only in the middle of a view stack
+            midlayr = await core.callStorm('return($lib.layer.add().iden)')
+            toplayr = await core.callStorm('return($lib.layer.add().iden)')
+            tmpview = await core.callStorm('return($lib.view.add(($layr,)).iden)', opts={'vars': {'layr': midlayr}})
+            await core.nodes('[ test:dep:easy=mid ]', opts={'view': tmpview})
+            await core.callStorm('$lib.view.del($view)', opts={'vars': {'view': tmpview}})
+            stack = await core.callStorm('return($lib.view.add(($top, $mid)).iden)',
+                                         opts={'vars': {'top': toplayr, 'mid': midlayr}})
+            await core.nodes('[ test:str=top ]', opts={'view': stack})
+
+            # an orphan layer which is in no view
+            orphlayr = await core.callStorm('return($lib.layer.add().iden)')
+            tmpview = await core.callStorm('return($lib.view.add(($layr,)).iden)', opts={'vars': {'layr': orphlayr}})
+            await core.nodes('[ test:dep:easy=orph :guid=* ]', opts={'view': tmpview})
+            await core.callStorm('$lib.view.del($view)', opts={'vars': {'view': tmpview}})
+
+            expect = [
+                ('.pdep', deflayr, defview),
+                ('.pdep', sharelayr, sharemin),
+                ('test:dep:easy', deflayr, defview),
+                ('test:dep:easy', forklayr, fork),
+                ('test:dep:easy', midlayr, None),
+                ('test:dep:easy', orphlayr, None),
+                ('test:dep:easy:guid', deflayr, defview),
+                ('test:dep:easy:guid', orphlayr, None),
+            ]
+            self.eq(expect, await check())
+
+            self.eq([
+                ('test:dep:easy:guid', deflayr, defview),
+                ('test:dep:easy:guid', orphlayr, None),
+            ], await check(prop='test:dep:easy:guid'))
+
+            self.eq([('.pdep', sharelayr, sharemin)], await check(layer=sharelayr))
+            self.eq([('test:dep:easy', forklayr, fork)], await check(prop='test:dep:easy', layer=forklayr))
+            self.eq([], await check(layer=toplayr))
+            self.eq([], await check(prop='.pdep', layer=midlayr))
+
+            with self.raises(s_exc.NoSuchProp):
+                await check(prop='newp:newp')
+
+            with self.raises(s_exc.BadArg) as cm:
+                await check(prop='test:str')
+
+            self.eq('Property test:str is not deprecated.', cm.exception.get('mesg'))
+
+            # universal props on a specific form are covered by the bare universal prop
+            with self.raises(s_exc.BadArg):
+                await check(prop='test:dep:easy.pdep')
+
+            with self.raises(s_exc.NoSuchLayer):
+                await check(layer='newp')
+
+            # permissions match reading every layer, as the model.deprecated.check command does
+            lowuser = await core.auth.addUser('lowuser')
+
+            self.eq([
+                ('.pdep', deflayr, defview),
+                ('test:dep:easy', deflayr, defview),
+                ('test:dep:easy:guid', deflayr, defview),
+            ], await check(layer=deflayr, user=lowuser))
+
+            with self.raises(s_exc.AuthDeny):
+                await check(layer=forklayr, user=lowuser)
+
+            msgs = await core.stormlist('for $item in $lib.model.deprecated.check() { $lib.print($item) }',
+                                        opts={'user': lowuser.iden})
+            self.eq(['init', 'err', 'fini'], [m[0] for m in msgs])
+            self.eq('AuthDeny', msgs[1][1][0])
+
+            for view in (fork, stack, *shares):
+                await lowuser.addRule((True, ('view', 'read')), gateiden=view)
+
+            with self.raises(s_exc.AuthDeny):
+                await check(user=lowuser)
+
+            await lowuser.addRule((True, ('layer', 'read')), gateiden=orphlayr)
+            self.eq(expect, await check(user=lowuser))
+
     async def test_stormlib_model_migration(self):
 
         async with self.getTestCore() as core:
