@@ -3925,23 +3925,16 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
         self.extedges = self.cortexdata.getSubKeyVal('model:edges:')
         self.exttagprops = self.cortexdata.getSubKeyVal('model:tagprops:')
 
-        for typename, basetype, typeopts, typeinfo in self.exttypes.values():
-            try:
-                self.model.addType(typename, basetype, typeopts, typeinfo)
-            except Exception as e:
-                logger.warning(f'Extended type ({typename}) error: {e}')
+        (forms, errs) = self.model.addExtTypesForms(self.exttypes.values(), self.extforms.values())
 
-        for formname, basetype, typeopts, typeinfo in self.extforms.values():
-            try:
-                self.model.addType(formname, basetype, typeopts, typeinfo)
-                form = self.model.addForm(formname, {}, ())
-            except Exception as e:
-                logger.warning(f'Extended form ({formname}) error: {e}')
-            else:
-                if form.type.deprecated:
-                    mesg = f'The extended property {formname} is using a deprecated type {form.type.name} which will' \
-                           f' be removed in 3.0.0'
-                    logger.warning(mesg)
+        for (kind, name, e) in errs:
+            logger.warning(f'Extended {kind} ({name}) error: {e}')
+
+        for form in forms:
+            if form.type.deprecated:
+                mesg = f'The extended property {form.name} is using a deprecated type {form.type.name} which will' \
+                       f' be removed in 3.0.0'
+                logger.warning(mesg)
 
         for form, prop, tdef, info in self.extprops.values():
             try:
@@ -4212,14 +4205,15 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
             mesg = 'Extended form must begin with "_"'
             raise s_exc.BadFormDef(form=formname, mesg=mesg)
 
-        if self.model.form(formname) is None:
+        # a definition which failed to load is stored, but is not in the model
+        if self.model.form(formname) is None and self.extforms.get(formname) is None:
             raise s_exc.NoSuchForm.init(formname)
 
         return await self._push('model:form:del', formname)
 
     @s_nexus.Pusher.onPush('model:form:del')
     async def _delForm(self, formname):
-        if self.model.form(formname) is None:
+        if self.model.form(formname) is None and self.extforms.get(formname) is None:
             return
 
         for layr in self.layers.values():
@@ -4287,14 +4281,15 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
             mesg = 'Extended type must begin with "_".'
             raise s_exc.BadTypeDef(type=typename, mesg=mesg)
 
-        if self.model.type(typename) is None:
+        # a definition which failed to load is stored, but is not in the model
+        if self.model.type(typename) is None and self.exttypes.get(typename) is None:
             raise s_exc.NoSuchType.init(typename)
 
         return await self._push('model:type:del', typename)
 
     @s_nexus.Pusher.onPush('model:type:del')
     async def _delType(self, typename):
-        if self.model.type(typename) is None:
+        if self.model.type(typename) is None and self.exttypes.get(typename) is None:
             return
 
         self.model.delType(typename)
@@ -4358,7 +4353,8 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
         self.reqExtProp(formname, propname)
 
         fullname = f'{formname}:{propname}'
-        prop = self.model.prop(fullname)
+        if (prop := self.model.prop(fullname)) is None:
+            return
 
         await self.setPropLocked(fullname, True)
 
@@ -4385,7 +4381,8 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
         self.reqExtUniv(propname)
 
         full = f'.{propname}'
-        prop = self.model.univ(full)
+        if (prop := self.model.univ(full)) is None:
+            return
 
         await self.setUnivLocked(full, True)
 
@@ -4411,7 +4408,8 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
         NOTE: This does not fire triggers.
         '''
         self.reqExtTagProp(propname)
-        prop = self.model.getTagProp(propname)
+        if (prop := self.model.getTagProp(propname)) is None:
+            return
 
         await self.setTagPropLocked(propname, True)
 
@@ -4473,7 +4471,9 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
                 mesg = f'Nodes still exist with prop: {form}:{prop} in layer {layr.iden}'
                 raise s_exc.CantDelProp(mesg=mesg)
 
-        self.model.delFormProp(form, prop)
+        if self.model.prop(full) is not None:
+            self.model.delFormProp(form, prop)
+
         self.extprops.pop(full, None)
         self.modellocks.pop(f'prop/{full}', None)
         await self.fire('core:extmodel:change',
@@ -4500,7 +4500,9 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
                 mesg = f'Nodes still exist with universal prop: {prop} in layer {layr.iden}'
                 raise s_exc.CantDelUniv(mesg=mesg)
 
-        self.model.delUnivProp(prop)
+        if self.model.univ(univname) is not None:
+            self.model.delUnivProp(prop)
+
         self.extunivs.pop(prop, None)
         self.modellocks.pop(f'univ/{prop}', None)
         await self.fire('core:extmodel:change', name=prop, act='del', type='univ')
@@ -4551,7 +4553,8 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
                 mesg = f'Nodes still exist with tagprop: {name} in layer {layr.iden}'
                 raise s_exc.CantDelProp(mesg=mesg)
 
-        self.model.delTagProp(name)
+        if self.model.getTagProp(name) is not None:
+            self.model.delTagProp(name)
 
         self.exttagprops.pop(name, None)
         self.modellocks.pop(f'tagprop/{name}', None)

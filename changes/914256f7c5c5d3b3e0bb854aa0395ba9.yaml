@@ -1,0 +1,7 @@
+---
+desc: Fixed `$lib.model.ext.delType()` removing an extended type which an extended
+  tag property was using.
+desc:literal: false
+prs: []
+type: bug
+...
