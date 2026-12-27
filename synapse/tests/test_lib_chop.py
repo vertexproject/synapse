@@ -125,6 +125,13 @@ class ChopTest(s_t_utils.SynTest):
         unc = s_chop.uncnorm('\\\\1-2-3-4-5-6-7-8.ipv6-literal.net@SSL@1234\\share\\path\\filename.txt')
         self.eq(unc, 'https://[1:2:3:4:5:6:7:8]:1234/share/path/filename.txt')
 
+        # Hex groups touching the suffix characters must not be eaten
+        unc = s_chop.uncnorm('\\\\2001-db8-85a3-8d3-1319-8a2e-370-734e.ipv6-literal.net@SSL@1234\\share\\path\\filename.txt')
+        self.eq(unc, 'https://[2001:db8:85a3:8d3:1319:8a2e:370:734e]:1234/share/path/filename.txt')
+
+        unc = s_chop.uncnorm('\\\\2001-db8--a.ipv6-literal.net@SSL@1234\\share')
+        self.eq(unc, 'https://[2001:db8::a]:1234/share')
+
         with self.raises(s_exc.BadTypeValu) as exc:
             s_chop.uncnorm('foo')
         self.eq('Invalid UNC path: Does not start with \\\\.', exc.exception.get('mesg'))
