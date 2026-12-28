@@ -1,3 +1,4 @@
+import hashlib
 import logging
 import binascii
 
@@ -145,3 +146,30 @@ def cardano_shelly_check(match: regex.Match):
     if ret == (None, None):
         return None, {}
     return ('ada', text), {}
+
+# Nano (XNO) addresses use their own base32 alphabet, which has no 0, 2, l or v.
+NANO_ALPHABET = '13456789abcdefghijkmnopqrstuwxyz'
+
+def nano_check(match: regex.Match):
+    '''
+    Check a Nano (XNO) account address: nano_ (or the legacy xrb_) followed by 52 characters
+    encoding the 256 bit public key (with 4 leading zero bits) and 8 characters encoding a
+    40 bit BLAKE2b checksum of the public key, stored byte-reversed.
+    '''
+    text = match.groupdict().get('valu')
+    body = text.split('_', 1)[1]
+    try:
+        key = 0
+        for char in body[:52]:
+            key = (key << 5) | NANO_ALPHABET.index(char)
+        csum = 0
+        for char in body[52:]:
+            csum = (csum << 5) | NANO_ALPHABET.index(char)
+    except ValueError:
+        return None, {}
+    if key.bit_length() > 256:
+        return None, {}
+    digest = hashlib.blake2b(key.to_bytes(32, 'big'), digest_size=5).digest()
+    if int.from_bytes(digest[::-1], 'big') != csum:
+        return None, {}
+    return ('xno', text), {}

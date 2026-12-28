@@ -394,6 +394,20 @@ jRaQ6PPzcqNnckcLStwqrTjEvpKnJUP2Jw65Ut36LQQUycd
 4dFhts6694CTKKV4btQdnzB3yzxrNcjUVaztvJXmX8eYeXox
 '''
 
+nano_addresses = '''
+# valid: the genesis account, the burn address, and a legacy xrb_ address
+nano_3t6k35gi95xu6tergt6p69ck76ogmitsa8mnijtpxm9fkcm736xtoncuohr3
+paid to nano_1111111111111111111111111111111111111111111111111111hifc8npp.
+xrb_1ipx847tk8o46pwxt5qjdbncjqcbwcc1rrmqnkztrfjy5k7z4imsrata9est
+# bad checksums
+nano_3t6k35gi95xu6tergt6p69ck76ogmitsa8mnijtpxm9fkcm736xtoncuohr4
+nano_3t7k35gi95xu6tergt6p69ck76ogmitsa8mnijtpxm9fkcm736xtoncuohr3
+# wrong prefix, first character, or length
+xno_3t6k35gi95xu6tergt6p69ck76ogmitsa8mnijtpxm9fkcm736xtoncuohr3
+nano_5t6k35gi95xu6tergt6p69ck76ogmitsa8mnijtpxm9fkcm736xtoncuohr3
+nano_3t6k35gi95xu6tergt6p69ck76ogmitsa8mnijtpxm9fkcm736xtoncuohr33
+'''
+
 cardano_addresses = '''
 # byron - icarus style
 Ae2tdPwUPEZFRbyhz3cpfC2CumGzNkFBN2L42rcUc2yjQpEkxDbkPodpMAi
@@ -820,6 +834,15 @@ class ScrapeTest(s_t_utils.SynTest):
                       ('ksm', 'JL1eTcbzuZP99FjeySkDrMygNREPdbhRyV7iD5AsV4fDRcg')))
         nodes.remove(('crypto:currency:address',
                       ('ksm', 'CpjsLDC1JFyrhm3ftC9Gs4QoyrkHKhZKtK7YqGTRFtTafgp')))
+
+        nodes = list(s_scrape.scrape(nano_addresses))
+        self.len(3, nodes)
+        nodes.remove(('crypto:currency:address',
+                      ('xno', 'nano_3t6k35gi95xu6tergt6p69ck76ogmitsa8mnijtpxm9fkcm736xtoncuohr3')))
+        nodes.remove(('crypto:currency:address',
+                      ('xno', 'nano_1111111111111111111111111111111111111111111111111111hifc8npp')))
+        nodes.remove(('crypto:currency:address',
+                      ('xno', 'xrb_1ipx847tk8o46pwxt5qjdbncjqcbwcc1rrmqnkztrfjy5k7z4imsrata9est')))
 
         nodes = list(s_scrape.scrape(cardano_addresses))
         self.len(9, nodes)

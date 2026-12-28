@@ -1,0 +1,8 @@
+---
+desc: Added support for scraping Nano (XNO) account addresses (``nano_`` and legacy
+  ``xrb_`` prefixes) as ``crypto:currency:address`` nodes, validating their BLAKE2b
+  checksum.
+desc:literal: false
+prs: []
+type: feat
+...
