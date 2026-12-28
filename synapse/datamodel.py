@@ -1124,30 +1124,33 @@ class Model:
         def addTypes(tdefs):
             # returns the types which were added, and the (tdef, exc) of each which was not
             added = []
-            retry = []
+            failed = []
             for tdef in tdefs:
                 try:
                     self.addType(*tdef)
                     added.append(tdef)
                 except Exception as e:
-                    retry.append((tdef, e))
+                    failed.append((tdef, e))
 
-            return added, retry
+            return added, failed
 
         retn = []
         errs = []
 
-        typetodo = [(tdef, None) for tdef in types]
-        formtodo = [(fdef, None) for fdef in forms]
+        typetodo = list(types)
+        formtodo = list(forms)
 
         while True:
 
             # every type which can be added goes before the forms, whose interfaces may name one
-            added = True
-            while added:
-                (added, typetodo) = addTypes([tdef for (tdef, _) in typetodo])
+            while True:
+                (added, typeerrs) = addTypes(typetodo)
+                typetodo = [tdef for (tdef, _) in typeerrs]
+                if not added:
+                    break
 
-            (added, formtodo) = addTypes([fdef for (fdef, _) in formtodo])
+            (added, formerrs) = addTypes(formtodo)
+            formtodo = [fdef for (fdef, _) in formerrs]
             if not added:
                 break
 
@@ -1157,8 +1160,8 @@ class Model:
                 except Exception as e:
                     errs.append(('form', name, e))
 
-        errs.extend(('type', tdef[0], e) for (tdef, e) in typetodo)
-        errs.extend(('form', fdef[0], e) for (fdef, e) in formtodo)
+        errs.extend(('type', tdef[0], e) for (tdef, e) in typeerrs)
+        errs.extend(('form', fdef[0], e) for (fdef, e) in formerrs)
 
         return retn, errs
 
