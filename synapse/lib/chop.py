@@ -319,7 +319,7 @@ def uncnorm(valu):
 
     # Convert ...ipv6-literal.net back to an actual ipv6 address
     if host.lower().endswith('.ipv6-literal.net'):
-        host = host.lower().strip('.ipv6-literal.net')
+        host = host.lower().removesuffix('.ipv6-literal.net')
         host = host.replace('-', ':')
 
         # Strip off the zone index
