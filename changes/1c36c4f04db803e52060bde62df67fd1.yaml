@@ -1,0 +1,7 @@
+---
+desc: Added the `$lib.model.deprecated.check()` Storm API to find deprecated model
+  elements still present in layers.
+desc:literal: false
+prs: []
+type: feat
+...

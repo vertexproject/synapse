@@ -135,38 +135,88 @@ stormcmds = [
     },
     {
         'name': 'model.deprecated.check',
-        'descr': 'Check for lock status and the existence of deprecated model elements',
+        'descr': '''
+            Check for lock status and the existence of deprecated model elements.
+
+            By default, only the deprecated model elements which need action are listed: those which
+            are not yet locked and those which are still present in a layer. Use --verbose to also list
+            the deprecated model elements which need no action.
+
+            Examples:
+
+                // Check the Cortex for deprecated model elements which need action
+                model.deprecated.check
+
+                // Display the lock status and existence of every deprecated model element
+                model.deprecated.check --verbose
+
+                // Check the top layer of the current view for the ou:org:sic property
+                model.deprecated.check --prop ou:org:sic --layer $lib.layer.get().iden
+        ''',
+        'cmdargs': (
+            ('--verbose', {'help': 'Also list the deprecated model elements which need no action.',
+                           'default': False, 'action': 'store_true'}),
+            ('--prop', {'help': 'Only check the named deprecated form or property.', 'default': None}),
+            ('--layer', {'help': 'Only check the layer with this iden for deprecated model elements.',
+                         'default': None}),
+        ),
         'storm': '''
             init {
 
                 $ok = $lib.true
+                $prop = $cmdopts.prop
+
                 $lib.print("Checking the cortex for model flag day readiness...")
 
                 $locks = $lib.model.deprecated.locks()
+                if ($prop != $lib.null) {
+                    $locked = $locks.$prop
+                    $locks = ({})
+                    // the check below raises if the prop is not a deprecated element
+                    if ($locked != $lib.null) { $locks.$prop = $locked }
+                }
 
-                $lib.print("Checking deprecated model locks:")
-                for ($name, $locked) in $locks {
+                if $cmdopts.verbose {
+                    $lib.print("Checking deprecated model locks:")
+                }
+
+                for ($name, $locked) in $lib.sorted($locks) {
                     if $locked {
-                        $lib.print("{name} is locked", name=$name)
+                        if $cmdopts.verbose { $lib.print("{name} is locked", name=$name) }
                     } else {
                         $lib.warn("{name} is not yet locked", name=$name)
                         $ok = $lib.false
                     }
-
                 }
 
-                $lib.print("Checking for existence of deprecated model elements:")
-                for ($name, $locked) in $locks {
+                // verbose mode also lists the elements present in no layer
+                $todo = ([])
+                if $cmdopts.verbose {
+                    $lib.print("Checking for existence of deprecated model elements:")
+                    for ($name, $locked) in $lib.sorted($locks) { $todo.append($name) }
+                }
 
-                    $lib.print("{name}...", name=$name)
+                $last = $lib.null
+                for ($name, $layriden, $viewiden) in $lib.model.deprecated.check(prop=$prop, layer=$cmdopts.layer) {
 
-                    for $layr in $lib.layer.list() {
-                        if $layr.getPropCount($name, maxsize=1) {
-                            $lib.warn("Layer {iden} still contains {name}", iden=$layr.iden, name=$name)
-                            $ok = $lib.false
+                    if ($name != $last) {
+
+                        // results are sorted by name, so list the elements in no layer which sort first
+                        while $todo {
+                            $next = $todo.pop(0)
+                            if ($next = $name) { break }
+                            $lib.print("{name}...", name=$next)
                         }
+
+                        $lib.print("{name}...", name=$name)
+                        $last = $name
                     }
+
+                    $lib.warn("Layer {iden} still contains {name}", iden=$layriden, name=$name)
+                    $ok = $lib.false
                 }
+
+                for $name in $todo { $lib.print("{name}...", name=$name) }
 
                 if (not $ok) {
                     $lib.print("Your cortex contains deprecated model elements.")
@@ -693,6 +743,29 @@ class LibModelDeprecated(s_stormtypes.Lib):
         {'name': 'locks', 'desc': 'Get a dictionary of the data model elements which are deprecated and their lock status in the Cortex.',
          'type': {'type': 'function', '_funcname': '_locks',
                   'returns': {'type': 'dict', 'desc': 'A dictionary of named elements to their boolean lock values.', }}},
+        {'name': 'check', 'desc': '''
+            Check the layers in the Cortex for deprecated model elements which are still present.
+
+            Results are ordered by element name, then by layer in the order they are listed in the Cortex.
+            The user must be able to read every layer which is checked.
+
+            Examples:
+                Print the deprecated model elements present in each layer::
+
+                    for ($name, $layriden, $viewiden) in $lib.model.deprecated.check() {
+                        $lib.print('{name} is present in layer {iden}', name=$name, iden=$layriden)
+                    }''',
+         'type': {'type': 'function', '_funcname': '_check',
+                  'args': (
+                      {'name': 'prop', 'type': 'str', 'default': None,
+                       'desc': 'Only check the named deprecated form or property.', },
+                      {'name': 'layer', 'type': 'str', 'default': None,
+                       'desc': 'Only check the layer with this iden.', },
+                  ),
+                  'returns': {'name': 'Yields', 'type': 'list',
+                              'desc': 'Yields (name, layer iden, view iden) tuples for each deprecated element present '
+                                      'in a layer. The view iden is the view which uses the layer as its write layer '
+                                      '(the lowest iden if there are several), or null if there is none.', }}},
     )
     _storm_lib_path = ('model', 'deprecated')
 
@@ -700,7 +773,60 @@ class LibModelDeprecated(s_stormtypes.Lib):
         return {
             'lock': self._lock,
             'locks': self._locks,
+            'check': self._check,
         }
+
+    @s_stormtypes.stormfunc(readonly=True)
+    async def _check(self, prop=None, layer=None):
+        prop = await s_stormtypes.tostr(prop, noneok=True)
+        layer = await s_stormtypes.tostr(layer, noneok=True)
+
+        core = self.runt.snap.core
+        deprs = await core.getDeprLocks()
+
+        if prop is None:
+            mprops = [core.model.prop(name) for name in sorted(deprs)]
+        else:
+            mprop = core.model.prop(prop)
+            if mprop is None:
+                mesg = f'No property named {prop}'
+                raise s_exc.NoSuchProp(mesg=mesg, name=prop)
+
+            if prop not in deprs:
+                mesg = f'Property {prop} is not deprecated.'
+                raise s_exc.BadArg(mesg=mesg, name=prop)
+
+            mprops = (mprop,)
+
+        if layer is None:
+            layrs = list(core.listLayers())
+        else:
+            layrs = (core.reqLayer(layer),)
+
+        # check every layer up front so a denial yields no partial results
+        for layr in layrs:
+            await self.runt.reqUserCanReadLayer(layr.iden)
+
+        writeviews = {}
+        for view in core.views.values():
+            layriden = view.layers[0].iden
+            viewiden = writeviews.get(layriden)
+            if viewiden is None or view.iden < viewiden:
+                writeviews[layriden] = view.iden
+
+        for mprop in mprops:
+
+            for layr in layrs:
+
+                if mprop.isform:
+                    count = await layr.getPropCount(mprop.name, None, maxsize=1)
+                elif mprop.isuniv:
+                    count = await layr.getPropCount(None, mprop.name, maxsize=1)
+                else:
+                    count = await layr.getPropCount(mprop.form.name, mprop.name, maxsize=1)
+
+                if count:
+                    yield (mprop.full, layr.iden, writeviews.get(layr.iden))
 
     @s_stormtypes.stormfunc(readonly=True)
     async def _locks(self):
