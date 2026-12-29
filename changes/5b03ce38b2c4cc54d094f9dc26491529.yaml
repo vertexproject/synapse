@@ -1,6 +1,6 @@
 ---
-desc: Fixed Storm queries over Telepath and HTTP ending early when a property value
-  which failed to normalize produced a warning.
+desc: Fixed `$lib.feed.ingest()`, `$lib.feed.genr()`, and `merge --apply` ending a
+  Storm query over Telepath or HTTP early when a property value failed to normalize.
 desc:literal: false
 prs: []
 type: bug
