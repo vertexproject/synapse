@@ -4516,6 +4516,24 @@ class StormTypesTest(s_test.SynTest):
             errs = [m for m in msgs if m[0] == 'err']
             self.len(0, errs)
 
+            iden0, iden1 = s_common.guid(), s_common.guid()
+            svars['data'] = [
+                (('it:host', iden0), {'props': {'.seen': [2020, 2019], 'name': 'foo'}}),
+                (('it:host', iden1), {'props': {'org': {'founded': 'newp'}, 'name': 'bar'}}),
+            ]
+            async with core.getLocalProxy() as proxy:
+                msgs = await alist(proxy.storm(q, opts))
+
+            self.eq([m[1]['mesg'] for m in msgs if m[0] == 'warn'], (
+                'Bad prop value it:host.seen=(2020, 2019) : Ival range must in (min, max) format',
+                'Bad value for prop ou:org:founded: Unknown time format for newp',
+            ))
+            self.len(0, [m for m in msgs if m[0] == 'err'])
+            self.eq('fini', msgs[-1][0])
+
+            self.len(1, await core.nodes(f'it:host={iden0} +:name=foo -.seen'))
+            self.len(1, await core.nodes(f'it:host={iden1} +:name=bar -:org'))
+
     async def test_storm_lib_layer(self):
 
         async with self.getTestCoreAndProxy() as (core, prox):

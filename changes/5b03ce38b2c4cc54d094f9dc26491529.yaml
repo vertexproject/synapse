@@ -1,0 +1,7 @@
+---
+desc: Fixed `$lib.feed.ingest()`, `$lib.feed.genr()`, and `merge --apply` ending a
+  Storm query over Telepath or HTTP early when a property value failed to normalize.
+desc:literal: false
+prs: []
+type: bug
+...

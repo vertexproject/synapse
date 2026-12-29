@@ -405,7 +405,7 @@ class ProtoNode:
 
                 if self.ctx.snap.strict:
                     raise e
-                await self.ctx.snap.warn(e)
+                await self.ctx.snap.warn(e.get('mesg'))
                 return False
 
         if isinstance(prop.type, s_types.Ndef):
