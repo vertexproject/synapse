@@ -801,6 +801,25 @@ class TypesTest(s_t_utils.SynTest):
         self.raises(s_exc.BadTypeValu, ival.norm, ('2016-3days', '+77days', '-40days'))
         self.raises(s_exc.BadTypeValu, ival.norm, ('?', '-1 day'))
 
+        # a comma separated string norms the same as a tuple
+        for text, norm in (
+                ('2019,2020', (1546300800000, 1577836800000)),
+                (' 2019 , 2020 ', (1546300800000, 1577836800000)),
+                ('2020,?', (1577836800000, ival.futsize)),
+                ('2020,2020', (1577836800000, 1577836800001)),
+                ('2020,-1DAY', (1577750400000, 1577836800000)),
+                ('2020,+-1day', (1577750400000, 1577923200000)),
+            ):
+            self.eq(norm, ival.norm(text)[0], msg=text)
+            self.eq(norm, ival.norm(text.split(','))[0], msg=text)
+
+        for text in ('2020,2019', '?,2020', '?,?'):
+            with self.raises(s_exc.BadTypeValu):
+                ival.norm(text)
+
+            with self.raises(s_exc.BadTypeValu):
+                ival.norm(text.split(','))
+
         async with self.getTestCore() as core:
 
             self.len(1, await core.nodes('[test:str=a .seen=(2005, 2006) :tick=2014 +#foo=(2000, 2001)]'))
@@ -979,6 +998,69 @@ class TypesTest(s_t_utils.SynTest):
             q = 'test:str.seen*range=((20090601, 20090701), (20110905, 20110906,))'
             with self.raises(s_exc.NoSuchCmpr):
                 await core.nodes(q)
+
+    async def test_ival_string_range(self):
+
+        async with self.getTestCore() as core:
+
+            await core.nodes('$lib.model.ext.addTagProp(iv, (ival, ({})), ({}))')
+
+            for text in ('2020,2019', '?,2020', '?,?'):
+                opts = {'vars': {'valu': text}}
+                for edit in ('.seen', '+#foo', '+#foo:iv'):
+                    with self.raises(s_exc.BadTypeValu):
+                        await core.nodes(f'[ test:str=newp {edit}=$valu ]', opts=opts)
+
+                nodes = await core.nodes('[ test:str=skip .seen?=$valu +#foo?=$valu +#foo:iv?=$valu ]', opts=opts)
+                self.len(1, nodes)
+                self.none(nodes[0].get('.seen'))
+                self.eq((None, None), nodes[0].getTag('foo'))
+                self.none(nodes[0].getTagProp('foo', 'iv'))
+
+            nodes = await core.nodes('[ test:str=zero .seen="2020,2020" +#foo="2020,2020" +#foo:iv="2020,2020" ]')
+            self.len(1, nodes)
+            norm = (1577836800000, 1577836800001)
+            self.eq(norm, nodes[0].get('.seen'))
+            self.eq(norm, nodes[0].getTag('foo'))
+            self.eq(norm, nodes[0].getTagProp('foo', 'iv'))
+
+            self.len(1, await core.nodes('test:str.seen="2020,2020"'))
+            with self.raises(s_exc.BadTypeValu):
+                await core.nodes('test:str.seen="2020,2019"')
+
+            await core.nodes('[ test:str=narrow :tick=2019 .seen="2019,2020" +#foo="2019,2020" +#foo:iv="2019,2020" ]')
+
+            ranges = (
+                ('2018,2021', 2, 1),
+                (' 2018 , 2021 ', 2, 1),
+                ('2020,-1DAY', 1, 0),
+                ('2020,2019', 0, 0),
+                ('2020,2020', 0, 0),
+                ('?,2020', 0, 0),
+                ('?,?', 0, 0),
+            )
+
+            for text, size, ticksize in ranges:
+                opts = {'vars': {'valu': text}}
+                for name in ('.seen', '#foo:iv'):
+                    self.len(size, await core.nodes(f'test:str{name}@=$valu', opts=opts), msg=f'{name} {text}')
+
+                for name in ('.seen', '#foo', '#foo:iv'):
+                    self.len(size, await core.nodes(f'test:str +{name}@=$valu', opts=opts), msg=f'{name} {text}')
+
+                self.len(ticksize, await core.nodes('test:str +:tick@=$valu', opts=opts), msg=text)
+
+            # tag lifts norm the value first, so an inverted range raises
+            self.len(2, await core.nodes('test:str#foo@="2018,2021"'))
+            with self.raises(s_exc.BadTypeValu):
+                await core.nodes('test:str#foo@="2020,2019"')
+
+            # an interval which contains the inverted or zero width range does not match either
+            await core.nodes('[ test:str=wide .seen="2018,2021" +#foo="2018,2021" +#foo:iv="2018,2021" ]')
+            for text in ('2020,2019', '2020,2020'):
+                opts = {'vars': {'valu': text}}
+                for name in ('.seen', '#foo', '#foo:iv'):
+                    self.len(0, await core.nodes(f'test:str +{name}@=$valu', opts=opts), msg=f'{name} {text}')
 
     async def test_ival_at_stored_future(self):
 

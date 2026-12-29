@@ -1251,13 +1251,14 @@ values to the ``*range=`` comparator), the following restrictions should be kept
 - Minimums and maximums that use explicit times and / or special terms (``now``, ``?``) should be specified in
   ``<min>, <max>`` order.
 
-  - Specifying a ``<max>, <min>`` order will **not** result in an error message, but because it results in an
-    exclusionary time window, it will not return any nodes (i.e., no time / interval can be both greater than
-    a max value and less than a min value).
+  - Setting an ``ival`` in ``<max>, <min>`` order, comparing with the equivalent ( ``=`` ) operator, or lifting by
+    tag timestamp with the ``@=`` comparator will generate an error.
 
-  - Similarly, combinations of relative times that result in an effective ``<max>, <min>`` after relative offsets
-    are calculated are allowed (will not generate an error), but will result in an exclusionary time window that
-    does not return any nodes.
+  - Filtering with the ``@=`` comparator, or using the ``*range=`` comparator, in ``<max>, <min>`` order will **not**
+    generate an error, but will not match any nodes.
+
+  - A relative time in the ``<max>`` position that starts with ``-`` or ``+-`` is an exception. The two resulting times
+    are placed in ``<min>, <max>`` order, so ``(2018/12/01, "-1 day")`` is allowed.
 
 - Values that result in a nonsensical ``<min>, <max>`` are not allowed and will generate an error. For example:
 

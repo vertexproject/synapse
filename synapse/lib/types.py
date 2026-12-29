@@ -1277,6 +1277,10 @@ class Ival(Type):
 
     def _storLiftAt(self, cmpr, valu):
 
+        # @= accepts a range which norm() would reject
+        if isinstance(valu, str) and ',' in valu:
+            valu = valu.strip().lower().split(',', 1)
+
         if type(valu) not in (list, tuple):
             return self._storLiftNorm(cmpr, valu)
 
@@ -1291,6 +1295,10 @@ class Ival(Type):
             def cmpr(item):
                 return False
             return cmpr
+
+        # @= accepts a range which norm() would reject
+        if isinstance(valu, str) and ',' in valu:
+            valu = valu.strip().lower().split(',', 1)
 
         if isinstance(valu, (str, int)):
             norm = self.norm(valu)[0]
@@ -1357,7 +1365,7 @@ class Ival(Type):
             raise s_exc.BadTypeValu(name=self.name, valu=valu, mesg='interval requires begin time')
 
         if ',' in valu:
-            return self._normByTickTock(valu.split(',', 1))
+            return self._normPyIter(valu.split(',', 1))
 
         minv, _ = self.timetype.norm(valu)
         # Norm is guaranteed to be a valid time value, but norm +1 may not be
