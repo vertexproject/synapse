@@ -3393,7 +3393,7 @@ class MergeCmd(Cmd):
           expressions for specifying tags. For more information on tag glob
           expressions, check the Synapse documentation for $node.globtags().
 
-    NOTE: Properties, tags, tag properties, and node data which cannot be written
+    NOTE: Properties, tags, tag properties, and node data that cannot be written
           to the parent view are skipped (with a warning printed) and remain in
           the forked view.
 
