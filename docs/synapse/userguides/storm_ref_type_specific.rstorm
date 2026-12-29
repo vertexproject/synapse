@@ -1257,6 +1257,9 @@ values to the ``*range=`` comparator), the following restrictions should be kept
   - Filtering with the ``@=`` comparator, or using the ``*range=`` comparator, in ``<max>, <min>`` order will **not**
     generate an error, but will not match any nodes.
 
+  - Lifting by an ``ival`` property or tag property with the ``@=`` comparator in ``<max>, <min>`` order will **not**
+    generate an error, but may return nodes whose interval spans both times.
+
   - A relative time in the ``<max>`` position that starts with ``-`` or ``+-`` is an exception. The two resulting times
     are placed in ``<min>, <max>`` order, so ``(2018/12/01, "-1 day")`` is allowed.
 

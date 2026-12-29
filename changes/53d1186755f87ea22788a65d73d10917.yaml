@@ -1,0 +1,9 @@
+---
+desc: Fixed `@=` comparisons with an interval given as a string, such as `"2020,2019"`,
+  to behave the same as `(2020, 2019)`. When the times are out of order or equal,
+  filters no longer match any nodes. When the times are out of order, lifting by tag
+  timestamp raises a `BadTypeValu` error.
+desc:literal: false
+prs: []
+type: bug
+...
