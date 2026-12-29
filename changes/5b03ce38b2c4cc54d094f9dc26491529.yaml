@@ -1,0 +1,7 @@
+---
+desc: Fixed Storm queries over Telepath and HTTP ending early when a property value
+  which failed to normalize produced a warning.
+desc:literal: false
+prs: []
+type: bug
+...

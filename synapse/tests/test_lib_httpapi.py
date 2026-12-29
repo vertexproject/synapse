@@ -1703,6 +1703,26 @@ class HttpApiTest(s_tests.SynTest):
                 self.true(await task.waitfini(6))
                 self.len(0, core.boss.tasks)
 
+                iden = s_common.guid()
+                data = [(('it:host', iden), {'props': {'.seen': [2020, 2019], 'name': 'foo'}})]
+                body = {'query': '$lib.feed.ingest("syn.nodes", $data)', 'opts': {'vars': {'data': data}}}
+
+                msgs = []
+                async with sess.post(f'https://localhost:{port}/api/v1/storm', json=body) as resp:
+                    self.eq(resp.status, http.HTTPStatus.OK)
+                    async for byts, x in resp.content.iter_chunks():
+
+                        if not byts:
+                            break
+
+                        msgs.append(s_json.loads(byts))
+
+                self.eq([m[1]['mesg'] for m in msgs if m[0] == 'warn'], (
+                    'Bad prop value it:host.seen=(2020, 2019) : Ival range must in (min, max) format',
+                ))
+                self.eq('fini', msgs[-1][0])
+                self.len(1, await core.nodes(f'it:host={iden} +:name=foo -.seen'))
+
                 fork = await core.callStorm('return($lib.view.get().fork().iden)')
                 lowuser = await core.auth.addUser('lowuser')
 
