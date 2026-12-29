@@ -6071,10 +6071,11 @@ class V3PrepareCmd(Cmd):
     nodes that a model migration could not migrate, which the Synapse 3.x
     migration drops along with its nodes, and for each lint finding in
     stored Storm (cron jobs, triggers, macros, dmons, Extended HTTP APIs,
-    view hooks, and graph projections) which must change for Synapse 3.x.
-    Each Storm service, such as Optic, and then the Axon and JSONStor which
-    the Cortex is configured to use, is checked and prepared in a section of
-    its own, and those which are not ready are named. The check of the Cortex and of
+    view hooks, OAuth provider client assertions, and graph projections)
+    which must change for Synapse 3.x. Each Storm service, such as Optic,
+    and then the Axon and JSONStor which the Cortex is configured to use, is
+    checked and prepared in a section of its own, and those which are not
+    ready are named. The check of the Cortex and of
     each service also prints a warning for each user with a password in a
     deprecated format, which the Synapse 3.x migration removes. Have the
     user log in before migrating, which updates it, or set a new password.

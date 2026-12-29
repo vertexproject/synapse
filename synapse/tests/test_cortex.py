@@ -897,6 +897,22 @@ class CortexTest(s_t_utils.SynTest):
                 })
                 await core.addStormGraph({'name': 'baregraph'})
 
+                oauth = {
+                    'scope': 'allthethings',
+                    'client_id': 'root',
+                    'auth_uri': 'https://127.0.0.1/authorize',
+                    'token_uri': 'https://127.0.0.1/token',
+                    'redirect_uri': 'https://127.0.0.1/oauth2',
+                }
+                callstorm = {'query': good, 'view': core.view.iden}
+                await core.addOAuthProvider({
+                    **oauth,
+                    'iden': s_common.guid(),
+                    'name': 'goodoauth',
+                    'auth_scheme': 'client_assertion',
+                    'client_assertion': {'cortex:callstorm': callstorm},
+                })
+
                 msgs = await core.stormlist('v3.prepare --dry-run')
                 self.stormIsInPrint('Checking stored Storm for changes Synapse 3.x requires...', msgs)
                 self.len(0, getWarns(msgs))
@@ -931,6 +947,15 @@ class CortexTest(s_t_utils.SynTest):
 
                 hook = await core.callStorm('return($lib.view.hook.add(myhook, created, $q).iden)', opts=opts)
 
+                prov = s_common.guid()
+                await core.addOAuthProvider({
+                    **oauth,
+                    'iden': prov,
+                    'name': 'myoauth',
+                    'auth_scheme': 'client_assertion',
+                    'client_assertion': {'cortex:callstorm': {**callstorm, 'query': bad}},
+                })
+
                 gdef = await core.addStormGraph({
                     'name': 'mygraph',
                     'filters': ['+#foo', '+inet:fqdn:zone=$lib.true'],
@@ -961,13 +986,38 @@ class CortexTest(s_t_utils.SynTest):
                 pkggraph = s_common.guid(('v3dmonpkg', 'pkggraph'))
                 self.nn(core.pkggraphs.get(pkggraph))
 
+                # OAuth providers without a callstorm client assertion have no Storm to lint
+                provsecret = s_common.guid()
+                await core.addOAuthProvider({
+                    **oauth,
+                    'iden': provsecret,
+                    'name': 'secretoauth',
+                    'auth_scheme': 'basic',
+                    'client_secret': 'secret',
+                })
+
+                provazure = s_common.guid()
+                with self.getTestDir() as dirn:
+                    tokenfile = s_common.genpath(dirn, 'token')
+                    with s_common.genfile(tokenfile) as fd:
+                        fd.write(b'token')
+
+                    with self.setTstEnvars(AZURE_FEDERATED_TOKEN_FILE=tokenfile):
+                        await core.addOAuthProvider({
+                            **oauth,
+                            'iden': provazure,
+                            'name': 'azureoauth',
+                            'auth_scheme': 'client_assertion',
+                            'client_assertion': {'msft:azure:workloadidentity': {'token': True}},
+                        })
+
                 tail = 'line 2, column 8: R001 $lib.true was removed, use (true).'
 
                 msgs = await core.stormlist('v3.prepare --dry-run')
                 self.stormIsInPrint('Your Cortex has no errors blocking Synapse 3.x.', msgs)
 
                 warns = getWarns(msgs)
-                self.len(15, warns)
+                self.len(16, warns)
 
                 mycron = crons['mycron']
                 mesg = f'WARNING: Cron job {mycron} (mycron) line 1, column 6: R001 $lib.true was removed, use (true).'
@@ -981,6 +1031,7 @@ class CortexTest(s_t_utils.SynTest):
                 self.isin(f'WARNING: Dmon {dmon01} (noname) {tail}', warns)
                 self.isin(f'WARNING: Extended HTTP API {http} (mypath) GET method {tail}', warns)
                 self.isin(f'WARNING: View hook {hook} (myhook) {tail}', warns)
+                self.isin(f'WARNING: OAuth provider {prov} (myoauth) client assertion {tail}', warns)
 
                 gtail = 'line 1, column 4: M001 inet:ipv4 is renamed to inet:ip in 3.x.'
                 self.isin(f'WARNING: Graph projection {graph} (mygraph) pivot 0 {gtail}', warns)
@@ -1001,6 +1052,8 @@ class CortexTest(s_t_utils.SynTest):
                 self.stormNotInPrint('noqamacro', msgs)
                 self.stormNotInPrint(pkgdmon, msgs)
                 self.stormNotInPrint(pkggraph, msgs)
+                self.stormNotInPrint(provsecret, msgs)
+                self.stormNotInPrint(provazure, msgs)
                 self.stormNotInPrint('good', msgs)
 
                 # stored Storm without a name omits it from the warning
@@ -1021,7 +1074,7 @@ class CortexTest(s_t_utils.SynTest):
                 info = await core.getV3Value('preflight', 'result')
                 self.true(info['ok'])
                 self.len(0, info['errors'])
-                self.len(15, info['warnings'])
+                self.len(16, info['warnings'])
                 self.isin(f'Macro mymacro {tail}', info['warnings'])
 
                 # stored Storm is collected before it is linted
@@ -1039,14 +1092,14 @@ class CortexTest(s_t_utils.SynTest):
                     msgs = await core.stormlist('v3.prepare --dry-run')
 
                 warns = getWarns(msgs)
-                self.len(15, warns)
+                self.len(16, warns)
                 self.isin(f'WARNING: Trigger {trig00} (mytrig) in view {fork} {tail}', warns)
                 self.isin(f'WARNING: Trigger {trig01} in view {core.view.iden} {tail}', warns)
 
                 self.none(core.view.triggers.get(trig01))
 
                 msgs = await core.stormlist('v3.prepare --dry-run')
-                self.len(13, getWarns(msgs))
+                self.len(14, getWarns(msgs))
 
                 # an item that fails to lint is reported and the rest are still linted
                 async def lintOrFail(text, **kwargs):
@@ -1066,7 +1119,7 @@ class CortexTest(s_t_utils.SynTest):
                 self.stormIsInPrint('Your Cortex has no errors blocking Synapse 3.x.', msgs)
 
                 warns = getWarns(msgs)
-                self.len(13, warns)
+                self.len(14, warns)
                 self.isin('WARNING: Macro mymacro could not be linted: lint failed', warns)
                 self.isin(f'WARNING: Cron job {crons[""]} could not be linted: lint failed', warns)
                 self.isin(f'WARNING: Cron job {mycron} (mycron) line 1, column 6: R001 $lib.true was removed, use (true).',
