@@ -1,0 +1,8 @@
+---
+desc: Updated the `model.deprecated.check` command to print only the deprecated model
+  elements which need action unless `--verbose` is given, and added the `--prop` and
+  `--layer` options.
+desc:literal: false
+prs: []
+type: feat
+...

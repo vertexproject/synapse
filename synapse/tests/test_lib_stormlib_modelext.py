@@ -98,6 +98,17 @@ class StormtypesModelextTest(s_test.SynTest):
                 $lib.model.ext.delEdge(inet:user, _copies, *)
             ''')
 
+            await core.callStorm('$lib.model.ext.addType(_test:tagp, int, ({}), ({}))')
+            await core.callStorm('$lib.model.ext.addTagProp(tagp, (_test:tagp, ({})), ({}))')
+
+            with self.raises(s_exc.CantDelType) as cm:
+                await core.callStorm('$lib.model.ext.delType(_test:tagp)')
+            self.isin('still in use by tag properties', cm.exception.get('mesg'))
+
+            await core.callStorm('$lib.model.ext.delTagProp(tagp)')
+            await core.callStorm('$lib.model.ext.delType(_test:tagp)')
+            self.none(core.model.type('_test:tagp'))
+
             with self.raises(s_exc.CantDelType) as cm:
                 await core.callStorm('$lib.model.ext.delType(_test:type)')
             self.isin('still in use by other types', cm.exception.get('mesg'))
@@ -525,6 +536,112 @@ class StormtypesModelextTest(s_test.SynTest):
             self.none(core.model.form('_visi:int'))
             self.none(core.model.prop('_visi:int:tick'))
             self.none(core.model.prop('_visi:int:tock'))
+
+    async def test_lib_stormlib_modelext_reload(self):
+
+        with self.getTestDir() as dirn:
+
+            async with self.getTestCore(dirn=dirn) as core:
+                await core.callStorm('''
+                    $lib.model.ext.addType(_test:z, int, ({}), ({}))
+                    $lib.model.ext.addType(_test:a, _test:z, ({}), ({}))
+                    $lib.model.ext.addForm(_test:thing, str, ({}), ({}))
+                    $lib.model.ext.addType(_test:kind, _test:thing, ({}), ({}))
+                    $lib.model.ext.addForm(_test:child, _test:kind, ({}), ({}))
+                    $lib.model.ext.addFormProp(_test:thing, kind, (_test:kind, ({})), ({}))
+                    $lib.model.ext.addFormProp(_test:thing, size, (_test:a, ({})), ({}))
+                ''')
+                self.len(1, await core.nodes('[ _test:thing=foo :kind=bar :size=3 ]'))
+
+                # the last nexus event is replayed at boot, which must not be what adds one of them
+                await core.callStorm('$lib.globals.set(foo, bar)')
+
+            with self.getLoggerStream('synapse.cortex') as stream:
+                async with self.getTestCore(dirn=dirn) as core:
+
+                    self.nn(core.model.type('_test:a'))
+                    self.nn(core.model.type('_test:kind'))
+                    self.nn(core.model.form('_test:child'))
+
+                    nodes = await core.nodes('_test:thing:size=3')
+                    self.len(1, nodes)
+                    self.eq(nodes[0].get('kind'), 'bar')
+
+                    with self.raises(s_exc.CantDelType):
+                        await core.callStorm('$lib.model.ext.delType(_test:z)')
+
+                    with self.raises(s_exc.CantDelForm):
+                        await core.callStorm('_test:thing | delnode | $lib.model.ext.delForm(_test:thing)')
+
+                    # definitions which depend on ones the model does not have
+                    core.exttypes.set('_newp:type', ('_newp:type', '_newp:gone', {}, {}))
+                    core.extforms.set('_newp:form', ('_newp:form', '_newp:gone', {}, {}))
+                    core.extforms.set('_part:form', ('_part:form', 'str', {}, {'interfaces': ('newp:gone',)}))
+                    core.extforms.set('_depr:form', ('_depr:form', 'ou:hasalias', {}, {}))
+                    core.extprops.set('_newp:gone:prop', ('_newp:gone', 'prop', ('int', {}), {}))
+                    core.extprops.set('test:str:_newp', ('test:str', '_newp', ('_newp:gone', {}), {}))
+                    core.extunivs.set('_newp', ('_newp', ('_newp:gone', {}), {}))
+                    core.exttagprops.set('newp', ('newp', ('_newp:gone', {}), {}))
+
+                    # values stored while the definition of a property was loaded
+                    await core.callStorm('''
+                        $lib.model.ext.addFormProp(test:str, _vals, (int, ({})), ({}))
+                        $lib.model.ext.addTagProp(vals, (int, ({})), ({}))
+                        [ test:str=foo :_vals=1 +#foo:vals=1 ]
+                    ''')
+                    core.extprops.set('test:str:_vals', ('test:str', '_vals', ('_newp:gone', {}), {}))
+                    core.exttagprops.set('vals', ('vals', ('_newp:gone', {}), {}))
+
+                    await core.callStorm('$lib.globals.set(foo, baz)')
+
+            stream.seek(0)
+            self.notin('_test:', stream.read())
+
+            with self.getLoggerStream('synapse.cortex') as stream:
+                async with self.getTestCore(dirn=dirn) as core:
+
+                    stream.seek(0)
+                    mesgs = stream.read()
+                    self.isin('Extended type (_newp:type) error', mesgs)
+                    self.isin('Extended form (_newp:form) error', mesgs)
+                    self.isin('Extended form (_part:form) error', mesgs)
+                    self.isin('The extended property _depr:form is using a deprecated type', mesgs)
+
+                    # a form which is only missing an interface still has its nodes
+                    self.len(1, await core.nodes('[ _part:form=foo ]'))
+
+                    # a definition which nodes still have values for is kept
+                    for force in ('false', 'true'):
+                        with self.raises(s_exc.CantDelProp):
+                            await core.callStorm(f'$lib.model.ext.delFormProp(test:str, _vals, force=$lib.{force})')
+
+                        with self.raises(s_exc.CantDelProp):
+                            await core.callStorm(f'$lib.model.ext.delTagProp(vals, force=$lib.{force})')
+
+                    await core.callStorm('''
+                        $lib.model.ext.delType(_newp:type)
+                        $lib.model.ext.delForm(_newp:form)
+                        $lib.model.ext.delFormProp(_newp:gone, prop)
+                        $lib.model.ext.delFormProp(test:str, _newp, force=(true))
+                        $lib.model.ext.delUnivProp(_newp, force=(true))
+                        $lib.model.ext.delTagProp(newp, force=(true))
+                    ''')
+
+                    self.none(core.exttypes.get('_newp:type'))
+                    self.none(core.extforms.get('_newp:form'))
+                    self.none(core.extunivs.get('_newp'))
+                    self.none(core.extprops.get('_newp:gone:prop'))
+                    self.none(core.extprops.get('test:str:_newp'))
+                    self.none(core.exttagprops.get('newp'))
+
+                    with self.raises(s_exc.NoSuchType):
+                        await core.callStorm('$lib.model.ext.delType(_newp:type)')
+
+                    with self.raises(s_exc.NoSuchForm):
+                        await core.callStorm('$lib.model.ext.delForm(_newp:form)')
+
+                    # the name can be used again
+                    await core.callStorm('$lib.model.ext.addTagProp(newp, (int, ({})), ({}))')
 
     async def test_lib_stormlib_modelext_argtypes(self):
         '''

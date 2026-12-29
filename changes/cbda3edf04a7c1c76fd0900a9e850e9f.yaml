@@ -1,0 +1,7 @@
+---
+desc: Fixed a Cortex failing to load an extended type or form at startup when it was
+  based on an extended form or type which was loaded after it.
+desc:literal: false
+prs: []
+type: bug
+...
