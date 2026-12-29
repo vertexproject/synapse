@@ -1,0 +1,10 @@
+---
+desc: Migrated intervals stored with invalid times by earlier versions of Synapse
+  in properties, tags, and tag properties. Times stored out of order are swapped,
+  and an interval with the same start and end is widened by one millisecond. An interval
+  with no known start or end is removed, keeping any tag, and saved in node data with
+  a `_migrated:` name prefix.
+desc:literal: false
+prs: []
+type: migration
+...

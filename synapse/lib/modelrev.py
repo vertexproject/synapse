@@ -18,7 +18,7 @@ import synapse.models.infotech as s_infotech
 
 logger = logging.getLogger(__name__)
 
-maxvers = (0, 2, 38)
+maxvers = (0, 2, 39)
 
 # The end of the host of a Windows WebDAV file URL, file://host[@SSL]@port/path, as
 # stored by a normalizer which took the port for an IPv4 host: host[@SSL]@0.0.x.y
@@ -66,6 +66,7 @@ class ModelRev:
             ((0, 2, 36), self.revModel_0_2_36),
             ((0, 2, 37), self.revModel_0_2_37),
             ((0, 2, 38), self.revModel_0_2_38),
+            ((0, 2, 39), self.revModel_0_2_39),
         )
 
     async def _uniqSortArray(self, todoprops, layers):
@@ -856,6 +857,119 @@ class ModelRev:
     async def revModel_0_2_38(self, layers):
         migr = await ModelMigration_0_2_38.anit(self.core, layers)
         await migr.revModel_0_2_38()
+
+    async def revModel_0_2_39(self, layers):
+
+        meta = {'time': s_common.now(), 'user': self.core.auth.rootuser.iden}
+
+        futsize = self.core.model.type('ival').futsize
+        arraytype = s_layer.STOR_TYPE_IVAL | s_layer.STOR_FLAG_ARRAY
+
+        def repair(valu):
+            # Returns the valid interval for a value, or None if it has no known times.
+            minv, maxv = valu
+            if minv < maxv:
+                return valu
+
+            if minv > maxv:
+                return (maxv, minv)
+
+            if minv == futsize:
+                return None
+
+            return (minv, minv + 1)
+
+        nodeedits = []
+        for layr in layers:
+
+            repaired = 0
+            removed = 0
+
+            async def save():
+                await layr.storNodeEdits(nodeedits, meta)
+                nodeedits.clear()
+
+            async for buid, sode in layr.getStorNodes():
+
+                form = sode.get('form')
+
+                edits = []
+                skipped = []
+
+                # Match on the stored type, since the model may no longer define the property.
+                # Set edits merge with the stored interval, which gives the repaired value.
+                if (formvalu := sode.get('valu')) is not None:
+                    valu, stortype = formvalu
+                    if stortype == s_layer.STOR_TYPE_IVAL and repair(valu) != valu:
+                        skipped.append((form, valu))
+
+                for prop, (valu, stortype) in sode.get('props', {}).items():
+
+                    full = f'{form}{prop}' if prop[0] == '.' else f'{form}:{prop}'
+
+                    if stortype == arraytype:
+                        if any(repair(item) != item for item in valu):
+                            skipped.append((full, valu))
+
+                        continue
+
+                    if stortype != s_layer.STOR_TYPE_IVAL or (newv := repair(valu)) == valu:
+                        continue
+
+                    if newv is None:
+                        edits.append((s_layer.EDIT_NODEDATA_SET, (f'_migrated:{full}', valu, None), ()))
+                        edits.append((s_layer.EDIT_PROP_DEL, (prop, valu, stortype), ()))
+                        removed += 1
+                        continue
+
+                    edits.append((s_layer.EDIT_PROP_SET, (prop, newv, valu, stortype), ()))
+                    repaired += 1
+
+                for tag, valu in sode.get('tags', {}).items():
+
+                    if valu == (None, None) or (newv := repair(valu)) == valu:
+                        continue
+
+                    if newv is None:
+                        edits.append((s_layer.EDIT_NODEDATA_SET, (f'_migrated:#{tag}', valu, None), ()))
+                        edits.append((s_layer.EDIT_TAG_SET, (tag, (None, None), valu), ()))
+                        removed += 1
+                        continue
+
+                    edits.append((s_layer.EDIT_TAG_SET, (tag, newv, valu), ()))
+                    repaired += 1
+
+                for tag, tagprops in sode.get('tagprops', {}).items():
+                    for prop, (valu, stortype) in tagprops.items():
+
+                        if stortype != s_layer.STOR_TYPE_IVAL or (newv := repair(valu)) == valu:
+                            continue
+
+                        if newv is None:
+                            edits.append((s_layer.EDIT_NODEDATA_SET, (f'_migrated:#{tag}:{prop}', valu, None), ()))
+                            edits.append((s_layer.EDIT_TAGPROP_DEL, (tag, prop, valu, stortype), ()))
+                            removed += 1
+                            continue
+
+                        edits.append((s_layer.EDIT_TAGPROP_SET, (tag, prop, newv, valu, stortype), ()))
+                        repaired += 1
+
+                for name, valu in skipped:
+                    iden = s_common.ehex(buid)
+                    logger.warning(f'invalid interval not repaired {name}={valu} (layer: {layr.iden}, node: {iden})',
+                                   extra=self.core.getLogExtra(node=iden, layer=layr.iden))
+
+                if edits:
+                    nodeedits.append((buid, form, edits))
+
+                if len(nodeedits) >= 1000:  # pragma: no cover
+                    await save()
+
+            if nodeedits:
+                await save()
+
+            logger.info(f'Finished migrating intervals in layer {layr.iden}: {repaired} repaired, {removed} removed',
+                        extra=self.core.getLogExtra(layer=layr.iden))
 
     async def runStorm(self, text, opts=None):
         '''

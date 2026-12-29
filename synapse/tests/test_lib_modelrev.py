@@ -9,6 +9,7 @@ import synapse.common as s_common
 import synapse.lib.chop as s_chop
 import synapse.lib.time as s_time
 import synapse.lib.layer as s_layer
+import synapse.lib.msgpack as s_msgpack
 import synapse.lib.spooled as s_spooled
 import synapse.lib.modelrev as s_modelrev
 
@@ -2820,3 +2821,211 @@ class ModelRevTest(s_tests.SynTest):
                     await core.callStorm(f'return({path}.repairNode((0), newp))', opts={'readonly': True})
 
                 self.eq(cm.exception.get('mesg'), f'{path}.repairNode() is not marked readonly safe.')
+
+    async def test_modelrev_0_2_39(self):
+
+        y2019, y2020, y2021, y2022 = 1546300800000, 1577836800000, 1609459200000, 1640995200000
+        futr = 0x7fffffffffffffff
+        ival = s_layer.STOR_TYPE_IVAL
+
+        # name: (stored, migrated), where None is a value which is removed
+        cases = {
+            'inverted': ((y2020, y2019), (y2019, y2020)),
+            'nostart': ((futr, y2020), (y2020, futr)),
+            'zerowidth': ((y2020, y2020), (y2020, y2020 + 1)),
+            'unknown': ((futr, futr), None),
+            'valid': ((y2019, y2020), (y2019, y2020)),
+            'ongoing': ((y2020, futr), (y2020, futr)),
+            'instant': ((y2020, y2020 + 1), (y2020, y2020 + 1)),
+        }
+
+        # (view, ndef, path in the storage node, case, nodedata name)
+        rows = [
+            ('fork00', ('it:dev:str', 'fork base'), ('props', '.seen'), 'unknown', '_migrated:it:dev:str.seen'),
+            ('fork00', ('it:dev:str', 'fork base'), ('tags', 'fork.inverted'), 'inverted', None),
+            ('fork00', ('it:dev:str', 'fork base'), ('tags', 'fork.unknown'), 'unknown', '_migrated:#fork.unknown'),
+            ('fork00', ('it:dev:str', 'fork only'), ('props', '.seen'), 'inverted', None),
+            ('roview', ('it:dev:str', 'readonly'), ('props', '.seen'), 'inverted', None),
+            ('roview', ('it:dev:str', 'readonly'), ('tags', 'ro.nostart'), 'nostart', None),
+        ]
+        for i, name in enumerate(cases, start=1):
+            tag = f'test.{name}'
+            rows.extend((
+                ('default', ('it:dev:str', f'seen {name}'), ('props', '.seen'), name, '_migrated:it:dev:str.seen'),
+                ('default', ('entity:relationship', f'{i:032}'), ('props', 'period'), name,
+                 '_migrated:entity:relationship:period'),
+                ('default', ('it:dev:str', f'tag {name}'), ('tags', tag), name, f'_migrated:#{tag}'),
+                ('default', ('it:dev:str', f'tagprop {name}'), ('tagprops', tag, 'window'), name,
+                 f'_migrated:#{tag}:window'),
+            ))
+
+        async def getSodes(core):
+            # the non-empty contents of every storage node in each layer
+            retn = {}
+            for view in core.listViews():
+                sodes = retn[view.info.get('name')] = {}
+                async for buid, sode in view.layers[0].getStorNodes():
+                    sodes[buid] = {k: s_msgpack.deepcopy(v) for (k, v) in sode.items() if v}
+
+            return retn
+
+        async def liftRaw(layr, form, path, valu):
+            # lift by the exact index entry for a value which can no longer be normed
+            cmprvals = (('=', valu, ival),)
+            if path[0] == 'props':
+                genr = layr.liftByPropValu(form, path[1], cmprvals)
+            else:
+                genr = layr.liftByTagPropValu(form, path[1], path[2], cmprvals)
+
+            return [item[1] async for item in genr]
+
+        async with self.getRegrCore('model-0.2.39', maxvers=(0, 2, 38)) as core:
+
+            before = await getSodes(core)
+            views = {view.info.get('name'): view for view in core.listViews()}
+            self.sorteq(('default', 'fork00', 'roview'), views)
+            self.true(views['roview'].layers[0].readonly)
+
+            for vname, ndef, path, case, _ in rows:
+
+                valu = before[vname][s_common.buid(ndef)]
+                for name in path:
+                    valu = valu[name]
+
+                stored = cases[case][0]
+                self.eq(stored if path[0] == 'tags' else (stored, ival), valu)
+
+                if path[0] != 'tags':
+                    self.isin(s_common.buid(ndef), await liftRaw(views[vname].layers[0], ndef[0], path, stored))
+
+        with self.getLoggerStream('synapse.lib.modelrev') as stream:
+
+            async with self.getRegrCore('model-0.2.39') as core:
+
+                views = {view.info.get('name'): view for view in core.listViews()}
+                layers = {name: view.layers[0] for (name, view) in views.items()}
+                base = layers['default']
+
+                for name, repaired, removed in (('default', 12, 4), ('fork00', 2, 2), ('roview', 2, 0)):
+                    layr = layers[name]
+                    self.ge(await layr.getModelVers(), (0, 2, 39))
+                    await stream.expect(f'intervals in layer {layr.iden}: {repaired} repaired, {removed} removed')
+                    self.eq([], [error async for error in layr.verify()])
+
+                self.true(layers['roview'].readonly)
+
+                # primary values and array elements are only warned about
+                arry = ((y2020, y2019), (y2021, y2022))
+                for name, valu, ndef in (
+                    ('_test:ival', (y2020, y2019), ('_test:ival', (y2020, y2019))),
+                    ('it:dev:str:_windows', arry, ('it:dev:str', 'array inverted')),
+                ):
+                    iden = s_common.ehex(s_common.buid(ndef))
+                    await stream.expect(f'invalid interval not repaired {name}={valu} (layer: {base.iden}, node: {iden})')
+
+                self.eq(2, stream.getvalue().count('invalid interval not repaired'))
+
+                # apply the expected repairs to the original storage nodes, so that
+                # everything else must be unchanged
+                expected = s_msgpack.deepcopy(before)
+                expdata = {}
+                for vname, ndef, path, case, dataname in rows:
+
+                    buid = s_common.buid(ndef)
+                    stored, migrated = cases[case]
+
+                    sode = expected[vname][buid]
+                    if path[0] == 'tags':
+                        sode['tags'][path[1]] = (None, None) if migrated is None else migrated
+
+                    elif migrated is not None:
+                        item = sode
+                        for name in path[:-1]:
+                            item = item[name]
+
+                        item[path[-1]] = (migrated, ival)
+
+                    elif path[0] == 'tagprops':
+                        sode.pop('tagprops')
+
+                    else:
+                        sode['props'].pop(path[1])
+                        if not sode['props']:
+                            sode.pop('props')
+
+                    if migrated is None:
+                        expdata.setdefault((vname, buid), {})[dataname] = stored
+
+                    # the index entry for the old value is gone
+                    if stored != migrated and path[0] != 'tags':
+                        self.notin(buid, await liftRaw(layers[vname], ndef[0], path, stored))
+
+                after = await getSodes(core)
+                self.eq(expected, after)
+
+                nodedata = {}
+                for vname, layr in layers.items():
+                    for buid in after[vname]:
+                        if data := {name: valu async for (name, valu) in layr.iterNodeData(buid)}:
+                            nodedata[(vname, buid)] = data
+
+                self.len(6, [name for data in expdata.values() for name in data])
+                self.eq(expdata, nodedata)
+
+                # repaired values lift the same as ones which were always valid
+                for valu, names in (
+                    ((y2019, y2020), ('inverted', 'valid')),
+                    ((y2020, futr), ('nostart', 'ongoing')),
+                    ((y2020, y2020 + 1), ('zerowidth', 'instant')),
+                ):
+                    opts = {'vars': {'valu': valu}}
+                    guids = [f'{i:032}' for (i, name) in enumerate(cases, start=1) if name in names]
+
+                    nodes = await core.nodes('it:dev:str.seen=$valu', opts=opts)
+                    self.sorteq([f'seen {name}' for name in names], [node.ndef[1] for node in nodes])
+
+                    nodes = await core.nodes('entity:relationship:period=$valu', opts=opts)
+                    self.sorteq(guids, [node.ndef[1] for node in nodes])
+
+                    for name in names:
+                        opts['vars']['tag'] = f'test.{name}'
+                        for oper in ('=', '@='):
+                            nodes = await core.nodes(f'#$tag{oper}$valu', opts=opts)
+                            self.eq([f'tag {name}'], [node.ndef[1] for node in nodes])
+
+                            nodes = await core.nodes(f'#$tag:window{oper}$valu', opts=opts)
+                            self.eq([f'tagprop {name}'], [node.ndef[1] for node in nodes])
+
+                for tick, names in (
+                    ('2019-06-01', ('inverted', 'valid')),
+                    ('2020-01-01', ('nostart', 'zerowidth', 'ongoing', 'instant')),
+                    ('2021-06-01', ('nostart', 'ongoing')),
+                ):
+                    opts = {'vars': {'tick': tick}}
+                    nodes = await core.nodes('it:dev:str.seen@=$tick', opts=opts)
+                    self.sorteq([f'seen {name}' for name in names], [node.ndef[1] for node in nodes])
+
+                    nodes = await core.nodes('entity:relationship:period@=$tick', opts=opts)
+                    self.sorteq([f'{i:032}' for (i, name) in enumerate(cases, start=1) if name in names],
+                                [node.ndef[1] for node in nodes])
+
+                # removed values are gone from the view, and the tags remain
+                nodes = await core.nodes('it:dev:str="fork base"', opts={'view': views['fork00'].iden})
+                self.none(nodes[0].get('.seen'))
+                self.eq((y2019, y2020), nodes[0].getTag('fork.inverted'))
+                self.eq((None, None), nodes[0].getTag('fork.unknown'))
+                self.eq((futr, futr), await nodes[0].getData('_migrated:it:dev:str.seen'))
+                self.eq((futr, futr), await nodes[0].getData('_migrated:#fork.unknown'))
+
+                # a second run only repairs a new value, whose property is not in the model
+                buid = s_common.buid(('it:dev:str', 'seen valid'))
+                meta = {'time': s_common.now(), 'user': core.auth.rootuser.iden}
+                await base.storNodeEdits([(buid, 'it:dev:str', [
+                    (s_layer.EDIT_PROP_SET, ('_newp', (y2020, y2019), None, ival), ()),
+                ])], meta)
+
+                await s_modelrev.ModelRev(core).revModel_0_2_39([base])
+                await stream.expect(f'intervals in layer {base.iden}: 1 repaired, 0 removed')
+
+                expected['default'][buid]['props']['_newp'] = ((y2019, y2020), ival)
+                self.eq(expected, await getSodes(core))
