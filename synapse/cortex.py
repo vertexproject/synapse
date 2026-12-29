@@ -4030,7 +4030,7 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
                 extkind = 'form' if tname in extforms else 'type'
                 return f'{desc} {has} the extended {extkind} {tname}, which Synapse 3.x cannot migrate.'
 
-            # an extended type may be deleted while a type option or tag property still names it
+            # an extended type may have been deleted while a type option or tag property still names it
             if tname not in extbases and self.model.type(tname) is None:
                 return f'{desc} {has} the type {tname}, which the data model does not have.'
 

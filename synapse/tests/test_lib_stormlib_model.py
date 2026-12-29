@@ -1205,9 +1205,10 @@ class StormlibModelTest(s_test.SynTest):
                 await core.addType('_t:del', 'int', {}, {})
                 await core.addType('_t:delcomp', 'comp', {'fields': (('a', '_t:del'), ('b', 'int'))}, {})
                 await core.addType('_t:delrange', 'range', {'type': ('_t:del', {})}, {})
-                await core.addTagProp('_del', ('_t:del', {}), {})
                 await core.addFormProp('inet:fqdn', '_dels', ('array', {'type': '_t:del'}), {})
                 await core.delType('_t:del')
+                # delType() refuses a type a tag property uses, but a stored definition may still name one
+                core.exttagprops.set('_del', ('_del', ('_t:del', {}), {}))
 
                 # with Power-Up properties which the migration moves, migrates to another type, or declares a
                 # named type for
