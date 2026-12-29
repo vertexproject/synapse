@@ -862,22 +862,8 @@ class ModelRev:
 
         meta = {'time': s_common.now(), 'user': self.core.auth.rootuser.iden}
 
-        futsize = self.core.model.type('ival').futsize
+        repair = self.core.model.type('ival').repair
         arraytype = s_layer.STOR_TYPE_IVAL | s_layer.STOR_FLAG_ARRAY
-
-        def repair(valu):
-            # Returns the valid interval for a value, or None if it has no known times.
-            minv, maxv = valu
-            if minv < maxv:
-                return valu
-
-            if minv > maxv:
-                return (maxv, minv)
-
-            if minv == futsize:
-                return None
-
-            return (minv, minv + 1)
 
         nodeedits = []
         for layr in layers:
@@ -962,7 +948,7 @@ class ModelRev:
                 if edits:
                     nodeedits.append((buid, form, edits))
 
-                if len(nodeedits) >= 1000:  # pragma: no cover
+                if len(nodeedits) >= 1000:
                     await save()
 
             if nodeedits:

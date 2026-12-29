@@ -2809,6 +2809,58 @@ class ModelRevTest(s_tests.SynTest):
                 self.len(1, nodes)
                 self.eq({'rep.two': {'score': 20}}, nodes[0].tagprops)
 
+                # invalid intervals are repaired, or saved in nodedata if they have no known times
+                ival = s_layer.STOR_TYPE_IVAL
+                y2019, y2020, futr = 1546300800000, 1577836800000, 0x7fffffffffffffff
+                cases = {
+                    'inverted': ((y2020, y2019), (y2019, y2020)),
+                    'nostart': ((futr, y2020), (y2020, futr)),
+                    'zerowidth': ((y2020, y2020), (y2020, y2020 + 1)),
+                    'valid': ((y2019, y2020), (y2019, y2020)),
+                }
+
+                item = getItem('bad:c', (), {})
+                item['sodes'][layriden] = {
+                    'props': {f'_{case}': (stored, ival) for case, (stored, _) in cases.items()} |
+                             {'.seen': ((futr, futr), ival), '_unknown': ((futr, futr), ival)},
+                    'tags': {f'iv.{case}': stored for case, (stored, _) in cases.items()} |
+                            {'iv.unknown': (futr, futr), 'iv.exists': (futr, futr)},
+                    'tagprops': {'iv': {case: (stored, ival) for case, (stored, _) in cases.items()} |
+                                       {'unknown': ((futr, futr), ival)}},
+                }
+                # values from a layer which no longer exists are skipped
+                item['sodes'][s_common.guid()] = {'tags': {'iv.unknown': (futr, futr)}}
+                await core.coreQueuePuts(f'{name}:nodes', (item,))
+
+                # an interval which is already on the destination node is kept
+                nodes = await core.nodes(f'[ test:str="{name}:c" .seen=(2019, 2020) +#iv.exists=(2019, 2020) ]')
+                created = nodes[0].get('.created')
+
+                msgs = await core.stormlist(f'{path}.repairNode((2), "{name}:c")')
+                self.stormHasNoWarnErr(msgs)
+
+                buid = s_common.buid(('test:str', f'{name}:c'))
+                sode = await core.getLayer().getStorNode(buid)
+
+                props = {f'_{case}': (repaired, ival) for case, (_, repaired) in cases.items()}
+                props['.seen'] = ((y2019, y2020), ival)
+                props['.created'] = (created, s_layer.STOR_TYPE_MINTIME)
+                self.eq(props, sode['props'])
+
+                tags = {f'iv.{case}': repaired for case, (_, repaired) in cases.items()}
+                tags |= {'iv': (None, None), 'iv.unknown': (None, None), 'iv.exists': (y2019, y2020)}
+                self.eq(tags, sode['tags'])
+
+                self.eq({'iv': {case: (repaired, ival) for case, (_, repaired) in cases.items()}}, sode['tagprops'])
+
+                self.eq({
+                    '_migrated:test:str.seen': (futr, futr),
+                    '_migrated:test:str:_unknown': (futr, futr),
+                    '_migrated:#iv.unknown': (futr, futr),
+                    '_migrated:#iv.exists': (futr, futr),
+                    '_migrated:#iv:unknown': (futr, futr),
+                }, {name: valu async for (name, valu) in core.getLayer().iterNodeData(buid)})
+
                 # each library reports its own Storm path, rather than that of the
                 # last library registered with the shared implementation
                 with self.raises(s_exc.StormRuntimeError) as cm:
@@ -3020,12 +3072,68 @@ class ModelRevTest(s_tests.SynTest):
                 # a second run only repairs a new value, whose property is not in the model
                 buid = s_common.buid(('it:dev:str', 'seen valid'))
                 meta = {'time': s_common.now(), 'user': core.auth.rootuser.iden}
-                await base.storNodeEdits([(buid, 'it:dev:str', [
+
+                # not pushed through nexus, since a replay would merge the interval into a valid one
+                await base._storNodeEdits([(buid, 'it:dev:str', [
                     (s_layer.EDIT_PROP_SET, ('_newp', (y2020, y2019), None, ival), ()),
-                ])], meta)
+                ])], meta, None)
 
                 await s_modelrev.ModelRev(core).revModel_0_2_39([base])
                 await stream.expect(f'intervals in layer {base.iden}: 1 repaired, 0 removed')
 
                 expected['default'][buid]['props']['_newp'] = ((y2019, y2020), ival)
                 self.eq(expected, await getSodes(core))
+
+    async def test_modelrev_0_2_39_batches(self):
+
+        y2019, y2020, futr = 1546300800000, 1577836800000, 0x7fffffffffffffff
+
+        # (stored, migrated)
+        cases = (
+            ((y2020, y2019), (y2019, y2020)),
+            ((y2020, y2020), (y2020, y2020 + 1)),
+            ((futr, futr), None),
+            ((y2019, y2020), (y2019, y2020)),
+        )
+
+        async with self.getTestCore() as core:
+
+            layr = core.getLayer()
+            meta = {'time': s_common.now(), 'user': core.auth.rootuser.iden}
+            stortype = core.model.form('test:int').type.stortype
+
+            edits = []
+            expected = {}
+            for i in range(3000):
+                stored, migrated = cases[i % 4]
+                buid = s_common.buid(('test:int', i))
+                expected[buid] = None if migrated is None else (migrated, s_layer.STOR_TYPE_IVAL)
+                edits.append((buid, 'test:int', [
+                    (s_layer.EDIT_NODE_ADD, (i, stortype), ()),
+                    (s_layer.EDIT_PROP_SET, ('.seen', stored, None, s_layer.STOR_TYPE_IVAL), ()),
+                ]))
+
+            # not pushed through nexus, since a replay would merge the inverted intervals into valid ones
+            await layr._storNodeEdits(edits, meta, None)
+
+            # write the storage nodes to the slab, so that they are scanned from it
+            await layr.layrslab.sync()
+            self.len(0, layr.dirty)
+
+            # each batch is logged at its nexus offset
+            offs = await core.nexsroot.index()
+
+            with self.getLoggerStream('synapse.lib.modelrev') as stream:
+                await s_modelrev.ModelRev(core).revModel_0_2_39([layr])
+                await stream.expect(f'intervals in layer {layr.iden}: 1500 repaired, 750 removed')
+
+            # each node is edited once, and the first two batches are saved during the scan
+            batches = [[edit[0] for edit in edits] async for (_, edits, _) in layr.iterNodeEditLog(offs)]
+            self.eq([1000, 1000, 250], [len(batch) for batch in batches])
+            self.len(2250, {buid for batch in batches for buid in batch})
+
+            seen = {buid: sode['props'].get('.seen') async for (buid, sode) in layr.getStorNodes()
+                    if sode.get('form') == 'test:int'}
+            self.eq(expected, seen)
+
+            self.eq([], [error async for error in layr.verify()])

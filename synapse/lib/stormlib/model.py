@@ -1888,18 +1888,51 @@ class LibModelMigrationsQueue(s_stormtypes.Lib):
                     (s_layer.EDIT_PROP_SET, (propname, propvalu, None, stortype), ()),
                 )
 
+        # Nodes queued before the 0.2.39 model migration may have invalid intervals
+        repair = self.runt.snap.core.model.type('ival').repair
+
         for layriden, sode in node['sodes'].items():
+            layer = self.runt.snap.core.getLayer(layriden)
+            if layer is None:
+                continue
+
             nodeedits.setdefault(layriden, {})
             nodeedits[layriden].setdefault(buid, (buid, nodeform, []))
 
             for propname, propvalu in sode.get('props', {}).items():
                 propvalu, stortype = propvalu
 
+                if stortype == s_layer.STOR_TYPE_IVAL:
+                    if (newv := repair(propvalu)) is None:
+                        full = f'{nodeform}{propname}' if propname[0] == '.' else f'{nodeform}:{propname}'
+                        nodeedits[layriden][buid][2].append(
+                            (s_layer.EDIT_NODEDATA_SET, (f'_migrated:{full}', propvalu, None), ()),
+                        )
+                        continue
+
+                    propvalu = newv
+
                 nodeedits[layriden][buid][2].append(
                     (s_layer.EDIT_PROP_SET, (propname, propvalu, None, stortype), ()),
                 )
 
             for tagname, tagvalu in sode.get('tags', {}).items():
+
+                if tagvalu != (None, None):
+                    if (newv := repair(tagvalu)) is None:
+                        nodeedits[layriden][buid][2].append(
+                            (s_layer.EDIT_NODEDATA_SET, (f'_migrated:#{tagname}', tagvalu, None), ()),
+                        )
+
+                        # Setting (None, None) would clear the interval of an existing tag
+                        cursode = await layer.getStorNode(buid)
+                        if tagname in cursode.get('tags', {}):
+                            continue
+
+                        newv = (None, None)
+
+                    tagvalu = newv
+
                 nodeedits[layriden][buid][2].append(
                     (s_layer.EDIT_TAG_SET, (tagname, tagvalu, None), ()),
                 )
@@ -1907,6 +1940,16 @@ class LibModelMigrationsQueue(s_stormtypes.Lib):
             for tagname, tagpropvalu in sode.get('tagprops', {}).items():
                 for propname, propvalu in tagpropvalu.items():
                     propvalu, stortype = propvalu
+
+                    if stortype == s_layer.STOR_TYPE_IVAL:
+                        if (newv := repair(propvalu)) is None:
+                            nodeedits[layriden][buid][2].append(
+                                (s_layer.EDIT_NODEDATA_SET, (f'_migrated:#{tagname}:{propname}', propvalu, None), ()),
+                            )
+                            continue
+
+                        propvalu = newv
+
                     nodeedits[layriden][buid][2].append(
                         (s_layer.EDIT_TAGPROP_SET, (tagname, propname, propvalu, None, stortype), ()),
                     )

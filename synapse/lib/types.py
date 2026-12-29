@@ -1405,6 +1405,25 @@ class Ival(Type):
         maxt = max(oldv[1], newv[1])
         return (mint, maxt)
 
+    def repair(self, valu):
+        '''
+        Get the valid interval for a stored value which may not be valid.
+
+        Returns:
+            tuple: The (min, max) interval, or None if the value has no known times.
+        '''
+        minv, maxv = valu
+        if minv < maxv:
+            return valu
+
+        if minv > maxv:
+            return (maxv, minv)
+
+        if minv == self.futsize:
+            return None
+
+        return (minv, minv + 1)
+
     def repr(self, norm):
         mint = self.timetype.repr(norm[0])
         maxt = self.timetype.repr(norm[1])
