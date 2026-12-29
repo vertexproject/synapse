@@ -24,6 +24,22 @@ maxvers = (0, 2, 39)
 # stored by a normalizer which took the port for an IPv4 host: host[@SSL]@0.0.x.y
 urldavre = regex.compile(r'@(?:(ssl)@)?0\.0\.(\d{1,3})\.(\d{1,3})$', flags=regex.IGNORECASE)
 
+def repairIval(valu, futsize):
+    '''
+    Get the valid (min, max) interval for a stored interval, or None if it has no known times.
+    '''
+    minv, maxv = valu
+    if minv < maxv:
+        return valu
+
+    if minv > maxv:
+        return (maxv, minv)
+
+    if minv == futsize:
+        return None
+
+    return (minv, minv + 1)
+
 class ModelRev:
 
     def __init__(self, core):
@@ -862,7 +878,7 @@ class ModelRev:
 
         meta = {'time': s_common.now(), 'user': self.core.auth.rootuser.iden}
 
-        repair = self.core.model.type('ival').repair
+        futsize = self.core.model.type('ival').futsize
         arraytype = s_layer.STOR_TYPE_IVAL | s_layer.STOR_FLAG_ARRAY
 
         nodeedits = []
@@ -886,7 +902,7 @@ class ModelRev:
                 # Set edits merge with the stored interval, which gives the repaired value.
                 if (formvalu := sode.get('valu')) is not None:
                     valu, stortype = formvalu
-                    if stortype == s_layer.STOR_TYPE_IVAL and repair(valu) != valu:
+                    if stortype == s_layer.STOR_TYPE_IVAL and repairIval(valu, futsize) != valu:
                         skipped.append((form, valu))
 
                 for prop, (valu, stortype) in sode.get('props', {}).items():
@@ -894,12 +910,12 @@ class ModelRev:
                     full = f'{form}{prop}' if prop[0] == '.' else f'{form}:{prop}'
 
                     if stortype == arraytype:
-                        if any(repair(item) != item for item in valu):
+                        if any(repairIval(item, futsize) != item for item in valu):
                             skipped.append((full, valu))
 
                         continue
 
-                    if stortype != s_layer.STOR_TYPE_IVAL or (newv := repair(valu)) == valu:
+                    if stortype != s_layer.STOR_TYPE_IVAL or (newv := repairIval(valu, futsize)) == valu:
                         continue
 
                     if newv is None:
@@ -913,7 +929,7 @@ class ModelRev:
 
                 for tag, valu in sode.get('tags', {}).items():
 
-                    if valu == (None, None) or (newv := repair(valu)) == valu:
+                    if valu == (None, None) or (newv := repairIval(valu, futsize)) == valu:
                         continue
 
                     if newv is None:
@@ -928,7 +944,7 @@ class ModelRev:
                 for tag, tagprops in sode.get('tagprops', {}).items():
                     for prop, (valu, stortype) in tagprops.items():
 
-                        if stortype != s_layer.STOR_TYPE_IVAL or (newv := repair(valu)) == valu:
+                        if stortype != s_layer.STOR_TYPE_IVAL or (newv := repairIval(valu, futsize)) == valu:
                             continue
 
                         if newv is None:

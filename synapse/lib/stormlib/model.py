@@ -8,6 +8,7 @@ import synapse.lib.time as s_time
 import synapse.lib.cache as s_cache
 import synapse.lib.layer as s_layer
 import synapse.lib.storm as s_storm
+import synapse.lib.modelrev as s_modelrev
 import synapse.lib.stormtypes as s_stormtypes
 
 RISK_HASVULN_VULNPROPS = (
@@ -1889,7 +1890,7 @@ class LibModelMigrationsQueue(s_stormtypes.Lib):
                 )
 
         # Nodes queued before the 0.2.39 model migration may have invalid intervals
-        repair = self.runt.snap.core.model.type('ival').repair
+        futsize = self.runt.snap.core.model.type('ival').futsize
 
         for layriden, sode in node['sodes'].items():
             layer = self.runt.snap.core.getLayer(layriden)
@@ -1903,7 +1904,7 @@ class LibModelMigrationsQueue(s_stormtypes.Lib):
                 propvalu, stortype = propvalu
 
                 if stortype == s_layer.STOR_TYPE_IVAL:
-                    if (newv := repair(propvalu)) is None:
+                    if (newv := s_modelrev.repairIval(propvalu, futsize)) is None:
                         full = f'{nodeform}{propname}' if propname[0] == '.' else f'{nodeform}:{propname}'
                         nodeedits[layriden][buid][2].append(
                             (s_layer.EDIT_NODEDATA_SET, (f'_migrated:{full}', propvalu, None), ()),
@@ -1919,7 +1920,7 @@ class LibModelMigrationsQueue(s_stormtypes.Lib):
             for tagname, tagvalu in sode.get('tags', {}).items():
 
                 if tagvalu != (None, None):
-                    if (newv := repair(tagvalu)) is None:
+                    if (newv := s_modelrev.repairIval(tagvalu, futsize)) is None:
                         nodeedits[layriden][buid][2].append(
                             (s_layer.EDIT_NODEDATA_SET, (f'_migrated:#{tagname}', tagvalu, None), ()),
                         )
@@ -1942,7 +1943,7 @@ class LibModelMigrationsQueue(s_stormtypes.Lib):
                     propvalu, stortype = propvalu
 
                     if stortype == s_layer.STOR_TYPE_IVAL:
-                        if (newv := repair(propvalu)) is None:
+                        if (newv := s_modelrev.repairIval(propvalu, futsize)) is None:
                             nodeedits[layriden][buid][2].append(
                                 (s_layer.EDIT_NODEDATA_SET, (f'_migrated:#{tagname}:{propname}', propvalu, None), ()),
                             )
