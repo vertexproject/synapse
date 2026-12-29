@@ -1,0 +1,7 @@
+---
+desc: Fixed the `merge` command removing properties, tags, tag properties, and node
+  data from the forked view when they could not be written to the parent view.
+desc:literal: false
+prs: []
+type: bug
+...

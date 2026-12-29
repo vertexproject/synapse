@@ -219,16 +219,19 @@ class ProtoNode:
         s_layer.reqValidNodeDataName(name)
 
         if await self.getData(name) == valu:
-            return
+            return True
 
         try:
             s_json.reqjsonsafe(valu)
         except s_exc.MustBeJsonSafe as e:
             if self.ctx.snap.strict:
                 raise e
-            return await self.ctx.snap.warn(str(e))
+
+            await self.ctx.snap.warn(str(e))
+            return False
 
         self.nodedata[name] = valu
+        return True
 
     async def _getRealTag(self, tag):
 
@@ -336,16 +339,18 @@ class ProtoNode:
 
         tagnode = await self.addTag(tag)
         if tagnode is None:
-            return
+            return False
 
         prop = self.ctx.snap.core.model.getTagProp(name)
         if prop is None:
             mesg = f'Tagprop {name} does not exist in this Cortex.'
-            return await self.ctx.snap._raiseOnStrict(s_exc.NoSuchTagProp, mesg)
+            await self.ctx.snap._raiseOnStrict(s_exc.NoSuchTagProp, mesg)
+            return False
 
         if prop.locked:
             mesg = f'Tagprop {name} is locked.'
-            return await self.ctx.snap._raiseOnStrict(s_exc.IsDeprLocked, mesg, prop=name)
+            await self.ctx.snap._raiseOnStrict(s_exc.IsDeprLocked, mesg, prop=name)
+            return False
 
         try:
             norm, info = prop.type.norm(valu)
@@ -353,13 +358,14 @@ class ProtoNode:
             if self.ctx.snap.strict:
                 raise e
             await self.ctx.snap.warn(f'Bad property value: #{tagnode.valu}:{prop.name}={valu!r}')
-            return
+            return False
 
         curv = self.getTagProp(tagnode.valu, name)
         if curv == norm:
-            return
+            return True
 
         self.tagprops[(tagnode.valu, name)] = norm
+        return True
 
     def get(self, name):
 

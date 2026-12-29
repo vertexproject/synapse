@@ -3393,11 +3393,15 @@ class MergeCmd(Cmd):
           expressions for specifying tags. For more information on tag glob
           expressions, check the Synapse documentation for $node.globtags().
 
-    NOTE: If --wipe is specified, and there are nodes that cannot be merged,
-          they will be skipped (with a warning printed) and removed when
-          the top layer is replaced. This should occur infrequently, for example,
-          when a form is locked due to deprecation, a form no longer exists,
-          or the data at rest fails normalization.
+    NOTE: Properties, tags, tag properties, and node data which cannot be written
+          to the parent view are skipped (with a warning printed) and remain in
+          the forked view.
+
+    NOTE: If --wipe is specified, and there are nodes or individual values that
+          cannot be merged, they will be skipped (with a warning printed) and
+          removed when the top layer is replaced. This should occur infrequently,
+          for example, when a form or property is locked due to deprecation, a
+          form no longer exists, or the data at rest fails normalization.
 
     Examples:
 
@@ -3759,8 +3763,9 @@ class MergeCmd(Cmd):
                     valurepr = prop.type.repr(valu)
                     await runt.printf(f'{nodeiden} {form}:{name} = {valurepr}')
                 else:
-                    await protonode.set(name, valu)
-                    if not self.opts.wipe:
+                    # set() also returns False when the value is already equal
+                    merged = await protonode.set(name, valu) or protonode.get(name) == valu
+                    if merged and not self.opts.wipe:
                         subs.append((s_layer.EDIT_PROP_DEL, (name, valu, stortype), ()))
 
         if doapply and protonode is None:
@@ -3781,8 +3786,8 @@ class MergeCmd(Cmd):
                         valurepr = f' = {tagrepr}'
                     await runt.printf(f'{nodeiden} {form}#{tag}{valurepr}')
                 else:
-                    await protonode.addTag(tag, valu)
-                    if not self.opts.wipe:
+                    merged = await protonode.addTag(tag, valu) is not None
+                    if merged and not self.opts.wipe:
                         subs.append((s_layer.EDIT_TAG_DEL, (tag, valu), ()))
 
             for tag, tagdict in sode.get('tagprops', {}).items():
@@ -3795,8 +3800,8 @@ class MergeCmd(Cmd):
                         valurepr = repr(valu)
                         await runt.printf(f'{nodeiden} {form}#{tag}:{prop} = {valurepr}')
                     else:
-                        await protonode.setTagProp(tag, prop, valu)
-                        if not self.opts.wipe:
+                        merged = await protonode.setTagProp(tag, prop, valu)
+                        if merged and not self.opts.wipe:
                             subs.append((s_layer.EDIT_TAGPROP_DEL, (tag, prop, valu, stortype), ()))
 
         if not onlytags or form == 'syn:tag':
@@ -3806,8 +3811,10 @@ class MergeCmd(Cmd):
                     valurepr = repr(valu)
                     await runt.printf(f'{nodeiden} {form} DATA {name} = {valurepr}')
                 else:
-                    await protonode.setData(name, valu)
-                    if not self.opts.wipe:
+                    if not await protonode.setData(name, valu):
+                        # deleting the node would also delete its node data
+                        delnode = False
+                    elif not self.opts.wipe:
                         subs.append((s_layer.EDIT_NODEDATA_DEL, (name, valu), ()))
 
             async for edge in s_coro.pause(layr0.iterNodeEdgesN1(node.buid)):
