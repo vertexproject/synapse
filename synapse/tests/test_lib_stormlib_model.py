@@ -918,7 +918,6 @@ class StormlibModelTest(s_test.SynTest):
                     'ERROR: The extended form _f:news needs the extended types _f:news:type:taxonomy, which Synapse 3.x names after it for the form it is based on or its interfaces.',
                     'ERROR: The extended form _f:req has the interfaces inet:proto:request, which Synapse 3.x cannot add to an extended form.',
                     'ERROR: The extended property _f:ip:_extkid is migrated onto the same Synapse 3.x property as inet:ipv4:_extkid, which has another type.',
-                    'ERROR: The extended property econ:acquired:_gone is on a form which Synapse 3.x removes.',
                     'ERROR: The extended property inet:fqdn:_alias has the type ou:alias, which Synapse 3.x has no type for.',
                     'ERROR: The extended property inet:fqdn:_aliasarray has the extended type _t:gonearray, which Synapse 3.x cannot migrate.',
                     'ERROR: The extended property inet:fqdn:_aliases has the type ou:alias, which Synapse 3.x has no type for.',
@@ -959,6 +958,8 @@ class StormlibModelTest(s_test.SynTest):
                     'which Synapse 3.x does not have on it. The migration keeps their values in its deleted database.',
                     'WARNING: The extended form _f:svc has the interface properties error:code, error:reason, rule, success, '
                     'which Synapse 3.x does not have on it. The migration keeps their values in its deleted database.',
+                    'WARNING: The extended property econ:acquired:_gone is on a form which Synapse 3.x removes. '
+                    'The migration keeps its values in its deleted database.',
                     'WARNING: The extended property hash:md5:_mandiant:icscore is removed, since no Synapse 3.x Power-Up '
                     'ingests it. The migration keeps its values in its deleted database.',
                     'WARNING: The extended property media:news:_intel471:admiralty is removed, since no Synapse 3.x Power-Up '
