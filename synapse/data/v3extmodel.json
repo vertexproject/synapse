@@ -581,6 +581,9 @@
     "transport:air:occupant": []
   },
   "children": {
+    "crypto:currency:transaction": [
+      "crypto:currency:evm:transaction"
+    ],
     "entity:goal": [
       "entity:goal:financial",
       "entity:goal:people"
@@ -644,6 +647,10 @@
     "biz:stake": "entity:owned",
     "crypto:algorithm": "meta:algorithm",
     "crypto:currency:coin": "crypto:currency:chain",
+    "crypto:currency:transaction": [
+      "crypto:currency:transaction",
+      "crypto:currency:evm:transaction"
+    ],
     "crypto:key": [
       "crypto:key:base",
       "crypto:key:dsa",
@@ -857,6 +864,7 @@
     "media:news": "doc:report",
     "media:news:taxonomy": "doc:report:type:taxonomy",
     "media:topic": "meta:topic",
+    "meta:activity": "meta:score",
     "meta:event:taxonomy": "meta:event:type:taxonomy",
     "meta:priority": "meta:score",
     "meta:rule:status:taxonomy": null,
@@ -1022,7 +1030,6 @@
     "lang:phrase": "text",
     "markdown": "text",
     "media:topic": "title",
-    "meta:activity": "guid",
     "ou:campname": "title",
     "ou:contest:result": "guid",
     "ou:id:number": "guid",
