@@ -1175,6 +1175,8 @@ class StormlibModelTest(s_test.SynTest):
                 await core.addFormProp('inet:ipv6', '_peer', ('inet:ipv6', {}), {})
                 await core.addFormProp('inet:ipv4', '_count', ('int', {}), {})
                 await core.addFormProp('inet:ipv6', '_count', ('int', {'minval': 0}), {})
+                await core.addFormProp('inet:ipv4', '_level', ('meta:priority', {}), {})
+                await core.addFormProp('inet:ipv6', '_level', ('meta:activity', {}), {})
                 # a Power-Up property whose 3.x release no longer ingests it, and one of a retired Power-Up
                 await core.addFormProp('media:news', '_intel471:admiralty', ('str', {}), {})
                 await core.addFormProp('hash:md5', '_mandiant:icscore', ('int', {}), {})
@@ -1195,6 +1197,7 @@ class StormlibModelTest(s_test.SynTest):
                 await core.addTagProp('_score', ('int', {'minval': 0}), {})
                 await core.addTagProp('_teststr', ('test:str', {'lower': True}), {})
                 await core.addTagProp('_testtype', ('test:type', {}), {})
+                await core.addTagProp('_txn', ('crypto:currency:transaction', {}), {})
 
                 await core.addUnivProp('_univ', ('int', {}), {})
 
@@ -1252,6 +1255,7 @@ class StormlibModelTest(s_test.SynTest):
                     'ERROR: The extended tag property _del has the type _t:del, which the data model does not have.',
                     'ERROR: The extended tag property _host has the type it:host, which Synapse 3.x splits into the forms it:host, it:cloud:host, it:virtual:host, and it:physical:host, and a tag property must have a single type.',
                     'ERROR: The extended tag property _role has the type ou:role, which Synapse 3.x has no type for.',
+                    'ERROR: The extended tag property _txn has the type crypto:currency:transaction, which Synapse 3.x splits into the forms crypto:currency:transaction and crypto:currency:evm:transaction, and a tag property must have a single type.',
                     'ERROR: The extended type _t:arraycomp names the type _t:array, which is an array, and Synapse 3.x only allows an array on a property.',
                     'ERROR: The extended type _t:comp names the type ou:alias, which Synapse 3.x has no type for.',
                     'ERROR: The extended type _t:cyca names an extended type which names it in turn, which Synapse 3.x cannot migrate.',
