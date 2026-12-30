@@ -18,6 +18,7 @@ import synapse.lib.base as s_base
 import synapse.lib.coro as s_coro
 import synapse.lib.json as s_json
 import synapse.lib.snap as s_snap
+import synapse.lib.layer as s_layer
 import synapse.lib.storm as s_storm
 import synapse.lib.httpapi as s_httpapi
 import synapse.lib.msgpack as s_msgpack
@@ -2079,6 +2080,202 @@ class StormTest(s_t_utils.SynTest):
             nodes = await core.nodes('test:str=gcfree')
             self.eq(['gc', 'gc.foo'], [t[0] for t in nodes[0].getTags()])
             self.none(nodes[0].get('hehe'))
+
+    async def test_storm_merge_unwritten(self):
+
+        async with self.getTestCore() as core:
+
+            await core.addTagProp('score', ('int', {'min': 0}), {})
+            await core.addTagProp('locked', ('int', {}), {})
+
+            base = core.view.layers[0]
+
+            async def getStor(layr, buid):
+                sode = await layr.getStorNode(buid)
+                props = {k: v[0] for (k, v) in sode.get('props', {}).items() if k != '.created'}
+                tagprops = {t: {k: v[0] for (k, v) in p.items()} for (t, p) in sode.get('tagprops', {}).items() if p}
+                data = dict([item async for item in layr.iterNodeData(buid)])
+                return sode.get('valu', (None, None))[0], props, sode.get('tags', {}), tagprops, data
+
+            gone = (None, {}, {}, {}, {})
+
+            viewiden = await core.callStorm('return($lib.view.get().fork().iden)')
+            opts = {'view': viewiden}
+            fork = core.getView(viewiden).layers[0]
+
+            async with core.getLocalProxy() as prox:
+
+                # a locked property stays in the fork until it can be written
+                async def proxlist(q, opts=None):
+                    return await alist(prox.storm(q, opts=opts))
+
+                for storm in (core.stormlist, proxlist):
+
+                    guid = s_common.guid()
+                    exeopts = opts | {'vars': {'guid': guid}}
+
+                    q = '[ it:exec:proc=$guid :src:exe="c:/foo.exe" :cmd=foo ]'
+                    nodes = await core.nodes(q, opts=exeopts)
+                    buid = nodes[0].buid
+
+                    await core.nodes('model.deprecated.lock it:exec:proc:src:exe')
+
+                    msgs = await storm('it:exec:proc=$guid | merge --apply', opts=exeopts)
+                    self.stormHasNoErr(msgs)
+                    self.stormIsInWarn('Prop it:exec:proc:src:exe is locked due to deprecation.', msgs)
+
+                    self.eq((None, {'src:exe': 'c:/foo.exe'}, {}, {}, {}), await getStor(fork, buid))
+                    self.eq((guid, {'cmd': 'foo'}, {}, {}, {}), await getStor(base, buid))
+
+                    await core.nodes('model.deprecated.lock --unlock it:exec:proc:src:exe')
+
+                    msgs = await storm('it:exec:proc=$guid | merge --apply', opts=exeopts)
+                    self.stormHasNoErr(msgs)
+
+                    self.eq(gone, await getStor(fork, buid))
+                    self.eq((guid, {'cmd': 'foo', 'src:exe': 'c:/foo.exe'}, {}, {}, {}), await getStor(base, buid))
+
+                # invalid values stay in the fork while valid values on the same node are merged
+                tick, tock = 1577836800000, 1577836800001
+                good = (tick, tock)
+                bad = (tock, tick)
+                notjson = {1: 'one'}
+
+                ivaltype = core.model.prop('test:str.seen').type.stortype
+                inttype = core.model.getTagProp('score').type.stortype
+
+                async def addBadNode(name):
+
+                    q = '''
+                    [ test:str=$name :hehe=haha +#good=2020 +#tp:locked=7 +#okay:score=5 ]
+                    $node.data.set(good, foo)
+                    '''
+                    nodes = await core.nodes(q, opts=opts | {'vars': {'name': name}})
+                    buid = nodes[0].buid
+
+                    await fork.storNodeEdits([(buid, 'test:str', [
+                        # delete first so a nexus replay does not merge the interval with itself
+                        (s_layer.EDIT_PROP_DEL, ('.seen', None, ivaltype), ()),
+                        (s_layer.EDIT_PROP_SET, ('.seen', bad, None, ivaltype), ()),
+                        (s_layer.EDIT_TAG_SET, ('ival', bad, None), ()),
+                        (s_layer.EDIT_TAG_SET, ('newp..tag', (None, None), None), ()),
+                        (s_layer.EDIT_TAGPROP_SET, ('newp..tag', 'score', 5, None, inttype), ()),
+                        (s_layer.EDIT_TAGPROP_SET, ('tp', 'score', -1, None, inttype), ()),
+                        (s_layer.EDIT_TAGPROP_SET, ('tp', 'newp', 5, None, inttype), ()),
+                        (s_layer.EDIT_NODEDATA_SET, ('bad', notjson, None), ()),
+                    ])], {'time': s_common.now(), 'user': core.auth.rootuser.iden})
+
+                    return buid
+
+                for (name, storm, exists) in (
+                    ('new00', core.stormlist, False),
+                    ('new01', prox.callStorm, False),
+                    ('old00', core.stormlist, True),
+                    ('old01', prox.callStorm, True),
+                ):
+                    nameopts = opts | {'vars': {'name': name}}
+
+                    if exists:
+                        await core.nodes('[ test:str=$name ]', opts={'vars': {'name': name}})
+
+                    buid = await addBadNode(name)
+                    await core.setTagPropLocked('locked', True)
+
+                    msgs = await storm('test:str=$name | merge --apply', opts=nameopts)
+                    await core.setTagPropLocked('locked', False)
+
+                    if storm == core.stormlist:
+                        self.stormHasNoErr(msgs)
+                        warns = '\n'.join([str(m[1]['mesg']) for m in msgs if m[0] == 'warn'])
+                        self.isin('Bad prop value test:str.seen', warns)
+                        self.isin(f'Invalid Tag Value: ival={bad}.', warns)
+                        self.isin('Invalid tag name newp..tag', warns)
+                        self.isin('Bad property value: #tp:score=-1', warns)
+                        self.isin('Tagprop newp does not exist in this Cortex.', warns)
+                        self.isin('Tagprop locked is locked.', warns)
+
+                    # a node with node data left in the fork also keeps its value there
+                    self.eq((
+                        None if exists else name,
+                        {'.seen': bad},
+                        {'ival': bad, 'newp..tag': (None, None)},
+                        {'newp..tag': {'score': 5}, 'tp': {'locked': 7, 'score': -1, 'newp': 5}},
+                        {'bad': notjson},
+                    ), await getStor(fork, buid))
+
+                    self.eq((
+                        name,
+                        {'hehe': 'haha'},
+                        {'good': good, 'okay': (None, None), 'tp': (None, None)},
+                        {'okay': {'score': 5}},
+                        {'good': 'foo'},
+                    ), await getStor(base, buid))
+
+                    # once the values are valid a second merge empties the fork
+                    await fork.storNodeEdits([(buid, 'test:str', [
+                        (s_layer.EDIT_PROP_DEL, ('.seen', None, ivaltype), ()),
+                        (s_layer.EDIT_PROP_SET, ('.seen', good, None, ivaltype), ()),
+                        (s_layer.EDIT_TAG_DEL, ('ival', None), ()),
+                        (s_layer.EDIT_TAG_SET, ('ival', good, None), ()),
+                        (s_layer.EDIT_TAG_DEL, ('newp..tag', None), ()),
+                        (s_layer.EDIT_TAGPROP_DEL, ('newp..tag', 'score', None, inttype), ()),
+                        (s_layer.EDIT_TAGPROP_SET, ('tp', 'score', 1, None, inttype), ()),
+                        (s_layer.EDIT_TAGPROP_DEL, ('tp', 'newp', None, inttype), ()),
+                        (s_layer.EDIT_NODEDATA_SET, ('bad', 'okay', None), ()),
+                    ])], {'time': s_common.now(), 'user': core.auth.rootuser.iden})
+
+                    msgs = await core.stormlist('test:str=$name | merge --apply', opts=nameopts)
+                    self.stormHasNoWarnErr(msgs)
+
+                    self.eq(gone, await getStor(fork, buid))
+                    self.eq((
+                        name,
+                        {'hehe': 'haha', '.seen': good},
+                        {'good': good, 'ival': good, 'okay': (None, None), 'tp': (None, None)},
+                        {'okay': {'score': 5}, 'tp': {'locked': 7, 'score': 1}},
+                        {'good': 'foo', 'bad': 'okay'},
+                    ), await getStor(base, buid))
+
+                # values the parent already has are removed from the fork, including locked properties
+                q = '''
+                [ it:exec:proc=(equal,) :src:exe="c:/foo.exe" :cmd=foo +#equal=2020 +#equal:score=5 ]
+                $node.data.set(equal, foo)
+                '''
+                nodes = await core.nodes(q, opts=opts)
+                buid = nodes[0].buid
+                await core.nodes(q)
+
+                equal = await getStor(base, buid)
+                self.eq((
+                    nodes[0].ndef[1],
+                    {'cmd': 'foo', 'src:exe': 'c:/foo.exe'},
+                    {'equal': good},
+                    {'equal': {'score': 5}},
+                    {'equal': 'foo'},
+                ), equal)
+                self.eq(equal, await getStor(fork, buid))
+
+                await core.nodes('model.deprecated.lock it:exec:proc:src:exe')
+
+                msgs = await core.stormlist('it:exec:proc=(equal,) | merge --apply', opts=opts)
+                self.stormHasNoErr(msgs)
+                self.stormIsInWarn('Prop it:exec:proc:src:exe is locked due to deprecation.', msgs)
+
+                self.eq(gone, await getStor(fork, buid))
+                self.eq(equal, await getStor(base, buid))
+
+                # --wipe discards values which cannot be written
+                buid = await addBadNode('wipe')
+                await core.callStorm('test:str=wipe | merge --apply --wipe', opts=opts)
+
+                self.eq(gone, await getStor(core.getView(viewiden).layers[0], buid))
+                self.eq((
+                    'wipe',
+                    {'hehe': 'haha'},
+                    {'good': good, 'okay': (None, None), 'tp': (None, None)},
+                    {'okay': {'score': 5}, 'tp': {'locked': 7}},
+                    {'good': 'foo'},
+                ), await getStor(base, buid))
 
     async def test_storm_merge_opts(self):
 
