@@ -1,0 +1,7 @@
+---
+desc: Fixed an interval given as a string with its times out of order, such as `.seen="2020,2019"`,
+  being stored instead of raising a `BadTypeValu` error.
+desc:literal: false
+prs: []
+type: bug
+...

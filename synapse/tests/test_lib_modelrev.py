@@ -9,6 +9,7 @@ import synapse.common as s_common
 import synapse.lib.chop as s_chop
 import synapse.lib.time as s_time
 import synapse.lib.layer as s_layer
+import synapse.lib.msgpack as s_msgpack
 import synapse.lib.spooled as s_spooled
 import synapse.lib.modelrev as s_modelrev
 
@@ -2808,6 +2809,58 @@ class ModelRevTest(s_tests.SynTest):
                 self.len(1, nodes)
                 self.eq({'rep.two': {'score': 20}}, nodes[0].tagprops)
 
+                # invalid intervals are repaired, or saved in nodedata if they have no known times
+                ival = s_layer.STOR_TYPE_IVAL
+                y2019, y2020, futr = 1546300800000, 1577836800000, 0x7fffffffffffffff
+                cases = {
+                    'inverted': ((y2020, y2019), (y2019, y2020)),
+                    'nostart': ((futr, y2020), (y2020, futr)),
+                    'zerowidth': ((y2020, y2020), (y2020, y2020 + 1)),
+                    'valid': ((y2019, y2020), (y2019, y2020)),
+                }
+
+                item = getItem('bad:c', (), {})
+                item['sodes'][layriden] = {
+                    'props': {f'_{case}': (stored, ival) for case, (stored, _) in cases.items()} |
+                             {'.seen': ((futr, futr), ival), '_unknown': ((futr, futr), ival)},
+                    'tags': {f'iv.{case}': stored for case, (stored, _) in cases.items()} |
+                            {'iv.unknown': (futr, futr), 'iv.exists': (futr, futr)},
+                    'tagprops': {'iv': {case: (stored, ival) for case, (stored, _) in cases.items()} |
+                                       {'unknown': ((futr, futr), ival)}},
+                }
+                # values from a layer which no longer exists are skipped
+                item['sodes'][s_common.guid()] = {'tags': {'iv.unknown': (futr, futr)}}
+                await core.coreQueuePuts(f'{name}:nodes', (item,))
+
+                # an interval which is already on the destination node is kept
+                nodes = await core.nodes(f'[ test:str="{name}:c" .seen=(2019, 2020) +#iv.exists=(2019, 2020) ]')
+                created = nodes[0].get('.created')
+
+                msgs = await core.stormlist(f'{path}.repairNode((2), "{name}:c")')
+                self.stormHasNoWarnErr(msgs)
+
+                buid = s_common.buid(('test:str', f'{name}:c'))
+                sode = await core.getLayer().getStorNode(buid)
+
+                props = {f'_{case}': (repaired, ival) for case, (_, repaired) in cases.items()}
+                props['.seen'] = ((y2019, y2020), ival)
+                props['.created'] = (created, s_layer.STOR_TYPE_MINTIME)
+                self.eq(props, sode['props'])
+
+                tags = {f'iv.{case}': repaired for case, (_, repaired) in cases.items()}
+                tags |= {'iv': (None, None), 'iv.unknown': (None, None), 'iv.exists': (y2019, y2020)}
+                self.eq(tags, sode['tags'])
+
+                self.eq({'iv': {case: (repaired, ival) for case, (_, repaired) in cases.items()}}, sode['tagprops'])
+
+                self.eq({
+                    '_migrated:test:str.seen': (futr, futr),
+                    '_migrated:test:str:_unknown': (futr, futr),
+                    '_migrated:#iv.unknown': (futr, futr),
+                    '_migrated:#iv.exists': (futr, futr),
+                    '_migrated:#iv:unknown': (futr, futr),
+                }, {name: valu async for (name, valu) in core.getLayer().iterNodeData(buid)})
+
                 # each library reports its own Storm path, rather than that of the
                 # last library registered with the shared implementation
                 with self.raises(s_exc.StormRuntimeError) as cm:
@@ -2820,3 +2873,506 @@ class ModelRevTest(s_tests.SynTest):
                     await core.callStorm(f'return({path}.repairNode((0), newp))', opts={'readonly': True})
 
                 self.eq(cm.exception.get('mesg'), f'{path}.repairNode() is not marked readonly safe.')
+
+    async def test_modelrev_0_2_39(self):
+
+        y2019, y2020, y2021, y2022 = 1546300800000, 1577836800000, 1609459200000, 1640995200000
+        futr = 0x7fffffffffffffff
+        ival = s_layer.STOR_TYPE_IVAL
+
+        # name: (stored, migrated), where None is a value which is removed
+        cases = {
+            'inverted': ((y2020, y2019), (y2019, y2020)),
+            'nostart': ((futr, y2020), (y2020, futr)),
+            'zerowidth': ((y2020, y2020), (y2020, y2020 + 1)),
+            'unknown': ((futr, futr), None),
+            'valid': ((y2019, y2020), (y2019, y2020)),
+            'ongoing': ((y2020, futr), (y2020, futr)),
+            'instant': ((y2020, y2020 + 1), (y2020, y2020 + 1)),
+        }
+
+        # (view, ndef, path in the storage node, case, nodedata name)
+        rows = [
+            ('fork00', ('it:dev:str', 'fork base'), ('props', '.seen'), 'unknown', '_migrated:it:dev:str.seen'),
+            ('fork00', ('it:dev:str', 'fork base'), ('tags', 'fork.inverted'), 'inverted', None),
+            ('fork00', ('it:dev:str', 'fork base'), ('tags', 'fork.unknown'), 'unknown', '_migrated:#fork.unknown'),
+            ('fork00', ('it:dev:str', 'fork only'), ('props', '.seen'), 'inverted', None),
+            ('roview', ('it:dev:str', 'readonly'), ('props', '.seen'), 'inverted', None),
+            ('roview', ('it:dev:str', 'readonly'), ('tags', 'ro.nostart'), 'nostart', None),
+        ]
+        for i, name in enumerate(cases, start=1):
+            tag = f'test.{name}'
+            rows.extend((
+                ('default', ('it:dev:str', f'seen {name}'), ('props', '.seen'), name, '_migrated:it:dev:str.seen'),
+                ('default', ('entity:relationship', f'{i:032}'), ('props', 'period'), name,
+                 '_migrated:entity:relationship:period'),
+                ('default', ('it:dev:str', f'tag {name}'), ('tags', tag), name, f'_migrated:#{tag}'),
+                ('default', ('it:dev:str', f'tagprop {name}'), ('tagprops', tag, 'window'), name,
+                 f'_migrated:#{tag}:window'),
+            ))
+
+        async def getSodes(core):
+            # the non-empty contents of every storage node in each layer
+            retn = {}
+            for view in core.listViews():
+                sodes = retn[view.info.get('name')] = {}
+                async for buid, sode in view.layers[0].getStorNodes():
+                    sodes[buid] = {k: s_msgpack.deepcopy(v) for (k, v) in sode.items() if v}
+
+            return retn
+
+        async def liftRaw(layr, form, path, valu):
+            # lift by the exact index entry for a value which can no longer be normed
+            cmprvals = (('=', valu, ival),)
+            if path[0] == 'props':
+                genr = layr.liftByPropValu(form, path[1], cmprvals)
+            else:
+                genr = layr.liftByTagPropValu(form, path[1], path[2], cmprvals)
+
+            return [item[1] async for item in genr]
+
+        async with self.getRegrCore('model-0.2.39', maxvers=(0, 2, 38)) as core:
+
+            before = await getSodes(core)
+            views = {view.info.get('name'): view for view in core.listViews()}
+            self.sorteq(('default', 'fork00', 'roview'), views)
+            self.true(views['roview'].layers[0].readonly)
+
+            for vname, ndef, path, case, _ in rows:
+
+                valu = before[vname][s_common.buid(ndef)]
+                for name in path:
+                    valu = valu[name]
+
+                stored = cases[case][0]
+                self.eq(stored if path[0] == 'tags' else (stored, ival), valu)
+
+                if path[0] != 'tags':
+                    self.isin(s_common.buid(ndef), await liftRaw(views[vname].layers[0], ndef[0], path, stored))
+
+        with self.getLoggerStream('synapse.lib.modelrev') as stream:
+
+            async with self.getRegrCore('model-0.2.39') as core:
+
+                views = {view.info.get('name'): view for view in core.listViews()}
+                layers = {name: view.layers[0] for (name, view) in views.items()}
+                base = layers['default']
+
+                for name, repaired, removed in (('default', 12, 4), ('fork00', 2, 2), ('roview', 2, 0)):
+                    layr = layers[name]
+                    self.ge(await layr.getModelVers(), (0, 2, 39))
+                    await stream.expect(f'intervals in layer {layr.iden}: {repaired} repaired, {removed} removed')
+                    self.eq([], [error async for error in layr.verify()])
+
+                self.true(layers['roview'].readonly)
+
+                # primary values and array elements are only warned about
+                arry = ((y2020, y2019), (y2021, y2022))
+                for name, valu, ndef in (
+                    ('_test:ival', (y2020, y2019), ('_test:ival', (y2020, y2019))),
+                    ('it:dev:str:_windows', arry, ('it:dev:str', 'array inverted')),
+                ):
+                    iden = s_common.ehex(s_common.buid(ndef))
+                    await stream.expect(f'invalid interval not repaired {name}={valu} (layer: {base.iden}, node: {iden})')
+
+                self.eq(2, stream.getvalue().count('invalid interval not repaired'))
+
+                # apply the expected repairs to the original storage nodes, so that
+                # everything else must be unchanged
+                expected = s_msgpack.deepcopy(before)
+                expdata = {}
+                for vname, ndef, path, case, dataname in rows:
+
+                    buid = s_common.buid(ndef)
+                    stored, migrated = cases[case]
+
+                    sode = expected[vname][buid]
+                    if path[0] == 'tags':
+                        sode['tags'][path[1]] = (None, None) if migrated is None else migrated
+
+                    elif migrated is not None:
+                        item = sode
+                        for name in path[:-1]:
+                            item = item[name]
+
+                        item[path[-1]] = (migrated, ival)
+
+                    elif path[0] == 'tagprops':
+                        sode.pop('tagprops')
+
+                    else:
+                        sode['props'].pop(path[1])
+                        if not sode['props']:
+                            sode.pop('props')
+
+                    if migrated is None:
+                        expdata.setdefault((vname, buid), {})[dataname] = stored
+
+                    # the index entry for the old value is gone
+                    if stored != migrated and path[0] != 'tags':
+                        self.notin(buid, await liftRaw(layers[vname], ndef[0], path, stored))
+
+                after = await getSodes(core)
+                self.eq(expected, after)
+
+                nodedata = {}
+                for vname, layr in layers.items():
+                    for buid in after[vname]:
+                        if data := {name: valu async for (name, valu) in layr.iterNodeData(buid)}:
+                            nodedata[(vname, buid)] = data
+
+                self.len(6, [name for data in expdata.values() for name in data])
+                self.eq(expdata, nodedata)
+
+                # repaired values lift the same as ones which were always valid
+                for valu, names in (
+                    ((y2019, y2020), ('inverted', 'valid')),
+                    ((y2020, futr), ('nostart', 'ongoing')),
+                    ((y2020, y2020 + 1), ('zerowidth', 'instant')),
+                ):
+                    opts = {'vars': {'valu': valu}}
+                    guids = [f'{i:032}' for (i, name) in enumerate(cases, start=1) if name in names]
+
+                    nodes = await core.nodes('it:dev:str.seen=$valu', opts=opts)
+                    self.sorteq([f'seen {name}' for name in names], [node.ndef[1] for node in nodes])
+
+                    nodes = await core.nodes('entity:relationship:period=$valu', opts=opts)
+                    self.sorteq(guids, [node.ndef[1] for node in nodes])
+
+                    for name in names:
+                        opts['vars']['tag'] = f'test.{name}'
+                        for oper in ('=', '@='):
+                            nodes = await core.nodes(f'#$tag{oper}$valu', opts=opts)
+                            self.eq([f'tag {name}'], [node.ndef[1] for node in nodes])
+
+                            nodes = await core.nodes(f'#$tag:window{oper}$valu', opts=opts)
+                            self.eq([f'tagprop {name}'], [node.ndef[1] for node in nodes])
+
+                for tick, names in (
+                    ('2019-06-01', ('inverted', 'valid')),
+                    ('2020-01-01', ('nostart', 'zerowidth', 'ongoing', 'instant')),
+                    ('2021-06-01', ('nostart', 'ongoing')),
+                ):
+                    opts = {'vars': {'tick': tick}}
+                    nodes = await core.nodes('it:dev:str.seen@=$tick', opts=opts)
+                    self.sorteq([f'seen {name}' for name in names], [node.ndef[1] for node in nodes])
+
+                    nodes = await core.nodes('entity:relationship:period@=$tick', opts=opts)
+                    self.sorteq([f'{i:032}' for (i, name) in enumerate(cases, start=1) if name in names],
+                                [node.ndef[1] for node in nodes])
+
+                # removed values are gone from the view, and the tags remain
+                nodes = await core.nodes('it:dev:str="fork base"', opts={'view': views['fork00'].iden})
+                self.none(nodes[0].get('.seen'))
+                self.eq((y2019, y2020), nodes[0].getTag('fork.inverted'))
+                self.eq((None, None), nodes[0].getTag('fork.unknown'))
+                self.eq((futr, futr), await nodes[0].getData('_migrated:it:dev:str.seen'))
+                self.eq((futr, futr), await nodes[0].getData('_migrated:#fork.unknown'))
+
+                # a second run only repairs a new value, whose property is not in the model
+                buid = s_common.buid(('it:dev:str', 'seen valid'))
+                meta = {'time': s_common.now(), 'user': core.auth.rootuser.iden}
+
+                # not pushed through nexus, since a replay would merge the interval into a valid one
+                await base._storNodeEdits([(buid, 'it:dev:str', [
+                    (s_layer.EDIT_PROP_SET, ('_newp', (y2020, y2019), None, ival), ()),
+                ])], meta, None)
+
+                await s_modelrev.ModelRev(core).revModel_0_2_39([base])
+                await stream.expect(f'intervals in layer {base.iden}: 1 repaired, 0 removed')
+
+                expected['default'][buid]['props']['_newp'] = ((y2019, y2020), ival)
+                self.eq(expected, await getSodes(core))
+
+    async def test_modelrev_0_2_39_batches(self):
+
+        y2019, y2020, futr = 1546300800000, 1577836800000, 0x7fffffffffffffff
+
+        # (stored, migrated)
+        cases = (
+            ((y2020, y2019), (y2019, y2020)),
+            ((y2020, y2020), (y2020, y2020 + 1)),
+            ((futr, futr), None),
+            ((y2019, y2020), (y2019, y2020)),
+        )
+
+        async with self.getTestCore() as core:
+
+            layr = core.getLayer()
+            meta = {'time': s_common.now(), 'user': core.auth.rootuser.iden}
+            stortype = core.model.form('test:int').type.stortype
+
+            edits = []
+            expected = {}
+            for i in range(3000):
+                stored, migrated = cases[i % 4]
+                buid = s_common.buid(('test:int', i))
+                expected[buid] = None if migrated is None else (migrated, s_layer.STOR_TYPE_IVAL)
+                edits.append((buid, 'test:int', [
+                    (s_layer.EDIT_NODE_ADD, (i, stortype), ()),
+                    (s_layer.EDIT_PROP_SET, ('.seen', stored, None, s_layer.STOR_TYPE_IVAL), ()),
+                ]))
+
+            # not pushed through nexus, since a replay would merge the inverted intervals into valid ones
+            await layr._storNodeEdits(edits, meta, None)
+
+            # write the storage nodes to the slab, so that they are scanned from it
+            await layr.layrslab.sync()
+            self.len(0, layr.dirty)
+
+            # each batch is logged at its nexus offset
+            offs = await core.nexsroot.index()
+
+            with self.getLoggerStream('synapse.lib.modelrev') as stream:
+                await s_modelrev.ModelRev(core).revModel_0_2_39([layr])
+                await stream.expect(f'intervals in layer {layr.iden}: 1500 repaired, 750 removed')
+
+            # each node is edited once, and the first two batches are saved during the scan
+            batches = [[edit[0] for edit in edits] async for (_, edits, _) in layr.iterNodeEditLog(offs)]
+            self.eq([1000, 1000, 250], [len(batch) for batch in batches])
+            self.len(2250, {buid for batch in batches for buid in batch})
+
+            seen = {buid: sode['props'].get('.seen') async for (buid, sode) in layr.getStorNodes()
+                    if sode.get('form') == 'test:int'}
+            self.eq(expected, seen)
+
+            self.eq([], [error async for error in layr.verify()])
+
+    async def _addIvalLayers(self, core, sizes):
+        '''
+        Add a fork per size, each with that many nodes with an inverted interval, which need the 0.2.39 migration.
+        '''
+        meta = {'time': s_common.now(), 'user': core.auth.rootuser.iden}
+        stortype = core.model.form('test:int').type.stortype
+
+        views = []
+        for i, size in enumerate(sizes):
+
+            vdef = await core.view.fork()
+            view = core.getView(vdef['iden'])
+            views.append(view)
+
+            # not pushed through nexus, since a replay would merge the inverted intervals into valid ones
+            await view.layers[0]._storNodeEdits([(s_common.buid(('test:int', valu)), 'test:int', [
+                (s_layer.EDIT_NODE_ADD, (valu, stortype), ()),
+                (s_layer.EDIT_PROP_SET, ('.seen', (2000, 1000), None, s_layer.STOR_TYPE_IVAL), ()),
+            ]) for valu in range(i * 10000, i * 10000 + size)], meta, None)
+
+            # write the storage nodes to the slab, so that they are scanned from it
+            await view.layers[0].layrslab.sync()
+
+        for layr in core.layers.values():
+            layr.fresh = False
+            await layr.setModelVers((0, 2, 38))
+
+        return views
+
+    async def _checkIvalLayer(self, layr, indx, size):
+        # the layer has only its own nodes, and they are all repaired
+        seen = {buid: sode['props'].get('.seen') async for (buid, sode) in layr.getStorNodes()}
+        self.eq({s_common.buid(('test:int', valu)): ((1000, 2000), s_layer.STOR_TYPE_IVAL)
+                 for valu in range(indx * 10000, indx * 10000 + size)}, seen)
+
+        self.eq((0, 2, 39), await layr.getModelVers())
+        self.eq([], [error async for error in layr.verify()])
+
+    async def test_modelrev_0_2_39_progress(self):
+
+        async with self.getTestCore() as core:
+
+            views = await self._addIvalLayers(core, (250, 200, 260))
+            big, small, grown = [view.layers[0] for view in views]
+            self.eq(250, big.getStorNodeCount())
+            self.eq(200, small.getStorNodeCount())
+
+            with (mock.patch.object(s_modelrev, 'IVAL_PROGRESS_SIZE', 200),
+                  # nodes added after the count was taken are scanned too
+                  mock.patch.object(grown, 'getStorNodeCount', return_value=250),
+                  self.getLoggerStream('synapse.lib.modelrev') as stream):
+
+                await core._checkLayerModels()
+                await stream.expect('model migrations complete!')
+
+            msgs = [mesg for mesg in stream.jsonlines() if mesg['message'].startswith('Migrating intervals')]
+
+            # 1% is 2.5 nodes, so odd percentages are logged at the next whole node
+            for layr in (big, grown):
+                self.eq([f'Migrating intervals in layer {layr.iden}: {i}% ({(i * 5 + 1) // 2} of 250 nodes)'
+                         for i in range(1, 101)],
+                        [mesg['message'] for mesg in msgs if mesg['params']['layer'] == layr.iden])
+
+            # no other layer is over the threshold
+            self.len(200, msgs)
+
+            for i, size in enumerate((250, 200, 260)):
+                await self._checkIvalLayer(views[i].layers[0], i, size)
+
+    async def test_modelrev_0_2_39_layer_deleted(self):
+
+        for when in ('before', 'during', 'pending', 'stamp'):
+
+            with self.subTest(when=when):
+
+                async with self.getTestCore() as core:
+
+                    # the deleted layer has enough nodes to save one batch of repairs and buffer another
+                    sizes = (10, 1500, 10)
+                    views = await self._addIvalLayers(core, sizes)
+                    first, victim, last = [view.layers[0] for view in views]
+
+                    async def drop():
+                        await core.delViewWithLayer(views[1].iden)
+                        self.true(victim.isdeleted)
+
+                    firstscan = first.getStorNodes
+                    victimscan = victim.getStorNodes
+                    victimvers = victim.setModelVers
+
+                    async def scanFirst():
+                        async for item in firstscan():
+                            yield item
+
+                        if when == 'before':
+                            await drop()
+
+                    async def scanVictim():
+                        count = 0
+                        async for item in victimscan():
+                            yield item
+                            count += 1
+                            if when == 'during' and count == 1200:
+                                await drop()
+
+                        if when == 'pending':
+                            await drop()
+
+                    async def setVictimVers(vers):
+                        if when == 'stamp' and not victim.isdeleted:
+                            await drop()
+
+                        await victimvers(vers)
+
+                    offs = await core.nexsroot.index()
+
+                    with (mock.patch.object(first, 'getStorNodes', scanFirst),
+                          mock.patch.object(victim, 'getStorNodes', scanVictim),
+                          mock.patch.object(victim, 'setModelVers', setVictimVers),
+                          self.getLoggerStream('synapse.lib.modelrev') as stream):
+
+                        await core._checkLayerModels()
+                        await stream.expect(f'Skipped migrating intervals in deleted layer {victim.iden}')
+                        await stream.expect('model migrations complete!')
+
+                    self.eq(1, stream.getvalue().count('Skipped migrating'))
+                    self.notin(f'Finished migrating intervals in layer {victim.iden}', stream.getvalue())
+
+                    self.none(core.getLayer(victim.iden))
+                    self.none(core.layerdefs.get(victim.iden))
+                    self.false(core.migration)
+
+                    await self._checkIvalLayer(first, 0, 10)
+                    await self._checkIvalLayer(last, 2, 10)
+
+                    # each surviving layer is saved to and stamped once
+                    items = [item async for (_, item) in core.nexsroot.nexslog.iter(offs)]
+
+                    stamps = [item[0] for item in items if item[1] == 'layer:set:modelvers']
+                    self.eq([layr.iden for layr in core.layers.values()], stamps)
+
+                    saves = [(item[0], len(item[2][0])) for item in items if item[1] == 'edits']
+                    batches = {'before': (), 'during': (1000,), 'pending': (1000,), 'stamp': (1000, 500)}[when]
+                    self.eq([(first.iden, 10)] + [(victim.iden, size) for size in batches] + [(last.iden, 10)], saves)
+
+    async def test_modelrev_0_2_39_resume(self):
+
+        async with self.getTestCore() as core:
+
+            views = await self._addIvalLayers(core, (10, 10, 10))
+            layers = [view.layers[0] for view in views]
+            first, second, third = layers
+
+            scan = second.getStorNodes
+
+            async def interrupted():
+                async for item in scan():
+                    yield item
+                    raise s_exc.IsFini()
+
+            with mock.patch.object(second, 'getStorNodes', interrupted):
+                with self.raises(s_exc.IsFini):
+                    await core._checkLayerModels()
+
+            self.false(core.migration)
+            self.eq((0, 2, 39), await core.getLayer().getModelVers())
+            await self._checkIvalLayer(first, 0, 10)
+            self.eq((0, 2, 38), await second.getModelVers())
+            self.eq((0, 2, 38), await third.getModelVers())
+
+            # only the unfinished layers are scanned
+            with self.getLoggerStream('synapse.lib.modelrev') as stream:
+                await core._checkLayerModels()
+                await stream.expect('model migrations complete!')
+
+            self.eq([f'Finished migrating intervals in layer {layr.iden}: 10 repaired, 0 removed'
+                     for layr in (second, third)],
+                    [mesg['message'] for mesg in stream.jsonlines() if mesg['message'].startswith('Finished')])
+
+            for i, layr in enumerate(layers):
+                await self._checkIvalLayer(layr, i, 10)
+
+    async def test_modelrev_layer_deleted(self):
+
+        async with self.getTestCore() as core:
+
+            views = [core.getView((await core.view.fork())['iden']) for _ in range(4)]
+            layers = [view.layers[0] for view in views]
+            base = core.getLayer()
+
+            # new layers are only stamped, and one is deleted while an earlier one is
+            basevers = base.setModelVers
+
+            async def setBaseVers(vers):
+                await basevers(vers)
+                await core.delViewWithLayer(views[0].iden)
+
+            for layr in core.layers.values():
+                self.true(layr.fresh)
+                await layr.setModelVers((0, 2, 38))
+
+            with mock.patch.object(base, 'setModelVers', setBaseVers):
+                await core._checkLayerModels()
+
+            self.true(layers[0].isdeleted)
+            self.len(4, core.layers)
+            for layr in core.layers.values():
+                self.eq(s_modelrev.maxvers, await layr.getModelVers())
+                layr.fresh = False
+
+            # a layer deleted by the end of one migration is not passed to the next
+            calls = []
+
+            async def rev00(todo):
+                calls.append(todo)
+                await core.delViewWithLayer(views[1].iden)
+
+            async def rev01(todo):
+                calls.append(todo)
+
+            mrev = s_modelrev.ModelRev(core)
+            mrev.revs += (((9999, 0, 0), rev00), ((9999, 0, 1), rev01))
+            await mrev.revCoreLayers()
+
+            self.eq([[base] + layers[1:], [base] + layers[2:]], calls)
+            for layr in (base, layers[2], layers[3]):
+                self.eq((9999, 0, 1), await layr.getModelVers())
+
+            # a layer which was shut down without being deleted is still an error
+            async def rev02(todo):
+                await layers[2].fini()
+
+            mrev.revs += (((9999, 0, 2), rev02),)
+            with self.raises(s_exc.NoSuchIden):
+                await mrev.revCoreLayers()
+
+            self.eq((9999, 0, 2), await base.getModelVers())
+            self.eq((9999, 0, 1), await layers[3].getModelVers())
