@@ -227,7 +227,7 @@ def mmap(address, length, prot, flags, fd, offset):
     A simple mmap context manager that releases the GIL while mapping and unmapping.  It raises an OSError on error
     '''
     baseaddr = _mmap(address, length, prot, flags, fd, offset)
-    if baseaddr == -1:
+    if baseaddr == c.c_void_p(-1).value:
         err = c.get_errno()
         raise OSError(err, os.strerror(err))
 
