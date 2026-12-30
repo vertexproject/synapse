@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 maxvers = (0, 2, 39)
 
 # Layers with more storage nodes than this log their progress in the 0.2.39 migration
-IVAL_PROGRESS_SIZE = 100_000
+IVAL_PROGRESS_SIZE = 1_000_000
 
 # The end of the host of a Windows WebDAV file URL, file://host[@SSL]@port/path, as
 # stored by a normalizer which took the port for an IPv4 host: host[@SSL]@0.0.x.y
