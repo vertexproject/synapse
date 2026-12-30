@@ -3137,3 +3137,242 @@ class ModelRevTest(s_tests.SynTest):
             self.eq(expected, seen)
 
             self.eq([], [error async for error in layr.verify()])
+
+    async def _addIvalLayers(self, core, sizes):
+        '''
+        Add a fork per size, each with that many nodes with an inverted interval, which need the 0.2.39 migration.
+        '''
+        meta = {'time': s_common.now(), 'user': core.auth.rootuser.iden}
+        stortype = core.model.form('test:int').type.stortype
+
+        views = []
+        for i, size in enumerate(sizes):
+
+            vdef = await core.view.fork()
+            view = core.getView(vdef['iden'])
+            views.append(view)
+
+            # not pushed through nexus, since a replay would merge the inverted intervals into valid ones
+            await view.layers[0]._storNodeEdits([(s_common.buid(('test:int', valu)), 'test:int', [
+                (s_layer.EDIT_NODE_ADD, (valu, stortype), ()),
+                (s_layer.EDIT_PROP_SET, ('.seen', (2000, 1000), None, s_layer.STOR_TYPE_IVAL), ()),
+            ]) for valu in range(i * 10000, i * 10000 + size)], meta, None)
+
+            # write the storage nodes to the slab, so that they are scanned from it
+            await view.layers[0].layrslab.sync()
+
+        for layr in core.layers.values():
+            layr.fresh = False
+            await layr.setModelVers((0, 2, 38))
+
+        return views
+
+    async def _checkIvalLayer(self, layr, indx, size):
+        # the layer has only its own nodes, and they are all repaired
+        seen = {buid: sode['props'].get('.seen') async for (buid, sode) in layr.getStorNodes()}
+        self.eq({s_common.buid(('test:int', valu)): ((1000, 2000), s_layer.STOR_TYPE_IVAL)
+                 for valu in range(indx * 10000, indx * 10000 + size)}, seen)
+
+        self.eq((0, 2, 39), await layr.getModelVers())
+        self.eq([], [error async for error in layr.verify()])
+
+    async def test_modelrev_0_2_39_progress(self):
+
+        async with self.getTestCore() as core:
+
+            views = await self._addIvalLayers(core, (250, 200, 260))
+            big, small, grown = [view.layers[0] for view in views]
+            self.eq(250, big.getStorNodeCount())
+            self.eq(200, small.getStorNodeCount())
+
+            with (mock.patch.object(s_modelrev, 'IVAL_PROGRESS_SIZE', 200),
+                  # nodes added after the count was taken are scanned too
+                  mock.patch.object(grown, 'getStorNodeCount', return_value=250),
+                  self.getLoggerStream('synapse.lib.modelrev') as stream):
+
+                await core._checkLayerModels()
+                await stream.expect('model migrations complete!')
+
+            msgs = [mesg for mesg in stream.jsonlines() if mesg['message'].startswith('Migrating intervals')]
+
+            # 1% is 2.5 nodes, so odd percentages are logged at the next whole node
+            for layr in (big, grown):
+                self.eq([f'Migrating intervals in layer {layr.iden}: {i}% ({(i * 5 + 1) // 2} of 250 nodes)'
+                         for i in range(1, 101)],
+                        [mesg['message'] for mesg in msgs if mesg['params']['layer'] == layr.iden])
+
+            # no other layer is over the threshold
+            self.len(200, msgs)
+
+            for i, size in enumerate((250, 200, 260)):
+                await self._checkIvalLayer(views[i].layers[0], i, size)
+
+    async def test_modelrev_0_2_39_layer_deleted(self):
+
+        for when in ('before', 'during', 'pending', 'stamp'):
+
+            with self.subTest(when=when):
+
+                async with self.getTestCore() as core:
+
+                    # the deleted layer has enough nodes to save one batch of repairs and buffer another
+                    sizes = (10, 1500, 10)
+                    views = await self._addIvalLayers(core, sizes)
+                    first, victim, last = [view.layers[0] for view in views]
+
+                    async def drop():
+                        await core.delViewWithLayer(views[1].iden)
+                        self.true(victim.isdeleted)
+
+                    firstscan = first.getStorNodes
+                    victimscan = victim.getStorNodes
+                    victimvers = victim.setModelVers
+
+                    async def scanFirst():
+                        async for item in firstscan():
+                            yield item
+
+                        if when == 'before':
+                            await drop()
+
+                    async def scanVictim():
+                        count = 0
+                        async for item in victimscan():
+                            yield item
+                            count += 1
+                            if when == 'during' and count == 1200:
+                                await drop()
+
+                        if when == 'pending':
+                            await drop()
+
+                    async def setVictimVers(vers):
+                        if when == 'stamp' and not victim.isdeleted:
+                            await drop()
+
+                        await victimvers(vers)
+
+                    offs = await core.nexsroot.index()
+
+                    with (mock.patch.object(first, 'getStorNodes', scanFirst),
+                          mock.patch.object(victim, 'getStorNodes', scanVictim),
+                          mock.patch.object(victim, 'setModelVers', setVictimVers),
+                          self.getLoggerStream('synapse.lib.modelrev') as stream):
+
+                        await core._checkLayerModels()
+                        await stream.expect(f'Skipped migrating intervals in deleted layer {victim.iden}')
+                        await stream.expect('model migrations complete!')
+
+                    self.eq(1, stream.getvalue().count('Skipped migrating'))
+                    self.notin(f'Finished migrating intervals in layer {victim.iden}', stream.getvalue())
+
+                    self.none(core.getLayer(victim.iden))
+                    self.none(core.layerdefs.get(victim.iden))
+                    self.false(core.migration)
+
+                    await self._checkIvalLayer(first, 0, 10)
+                    await self._checkIvalLayer(last, 2, 10)
+
+                    # each surviving layer is saved to and stamped once
+                    items = [item async for (_, item) in core.nexsroot.nexslog.iter(offs)]
+
+                    stamps = [item[0] for item in items if item[1] == 'layer:set:modelvers']
+                    self.eq([layr.iden for layr in core.layers.values()], stamps)
+
+                    saves = [(item[0], len(item[2][0])) for item in items if item[1] == 'edits']
+                    batches = {'before': (), 'during': (1000,), 'pending': (1000,), 'stamp': (1000, 500)}[when]
+                    self.eq([(first.iden, 10)] + [(victim.iden, size) for size in batches] + [(last.iden, 10)], saves)
+
+    async def test_modelrev_0_2_39_resume(self):
+
+        async with self.getTestCore() as core:
+
+            views = await self._addIvalLayers(core, (10, 10, 10))
+            layers = [view.layers[0] for view in views]
+            first, second, third = layers
+
+            scan = second.getStorNodes
+
+            async def interrupted():
+                async for item in scan():
+                    yield item
+                    raise s_exc.IsFini()
+
+            with mock.patch.object(second, 'getStorNodes', interrupted):
+                with self.raises(s_exc.IsFini):
+                    await core._checkLayerModels()
+
+            self.false(core.migration)
+            self.eq((0, 2, 39), await core.getLayer().getModelVers())
+            await self._checkIvalLayer(first, 0, 10)
+            self.eq((0, 2, 38), await second.getModelVers())
+            self.eq((0, 2, 38), await third.getModelVers())
+
+            # only the unfinished layers are scanned
+            with self.getLoggerStream('synapse.lib.modelrev') as stream:
+                await core._checkLayerModels()
+                await stream.expect('model migrations complete!')
+
+            self.eq([f'Finished migrating intervals in layer {layr.iden}: 10 repaired, 0 removed'
+                     for layr in (second, third)],
+                    [mesg['message'] for mesg in stream.jsonlines() if mesg['message'].startswith('Finished')])
+
+            for i, layr in enumerate(layers):
+                await self._checkIvalLayer(layr, i, 10)
+
+    async def test_modelrev_layer_deleted(self):
+
+        async with self.getTestCore() as core:
+
+            views = [core.getView((await core.view.fork())['iden']) for _ in range(4)]
+            layers = [view.layers[0] for view in views]
+            base = core.getLayer()
+
+            # new layers are only stamped, and one is deleted while an earlier one is
+            basevers = base.setModelVers
+
+            async def setBaseVers(vers):
+                await basevers(vers)
+                await core.delViewWithLayer(views[0].iden)
+
+            for layr in core.layers.values():
+                self.true(layr.fresh)
+                await layr.setModelVers((0, 2, 38))
+
+            with mock.patch.object(base, 'setModelVers', setBaseVers):
+                await core._checkLayerModels()
+
+            self.true(layers[0].isdeleted)
+            self.len(4, core.layers)
+            for layr in core.layers.values():
+                self.eq(s_modelrev.maxvers, await layr.getModelVers())
+                layr.fresh = False
+
+            # a layer deleted by the end of one migration is not passed to the next
+            calls = []
+
+            async def rev00(todo):
+                calls.append(todo)
+                await core.delViewWithLayer(views[1].iden)
+
+            async def rev01(todo):
+                calls.append(todo)
+
+            mrev = s_modelrev.ModelRev(core)
+            mrev.revs += (((9999, 0, 0), rev00), ((9999, 0, 1), rev01))
+            await mrev.revCoreLayers()
+
+            self.eq([[base] + layers[1:], [base] + layers[2:]], calls)
+            for layr in (base, layers[2], layers[3]):
+                self.eq((9999, 0, 1), await layr.getModelVers())
+
+            # a layer which was shut down without being deleted is still an error
+            async def rev02(todo):
+                await layers[2].fini()
+
+            mrev.revs += (((9999, 0, 2), rev02),)
+            with self.raises(s_exc.NoSuchIden):
+                await mrev.revCoreLayers()
+
+            self.eq((9999, 0, 2), await base.getModelVers())
+            self.eq((9999, 0, 1), await layers[3].getModelVers())

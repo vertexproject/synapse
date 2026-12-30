@@ -1,0 +1,8 @@
+---
+desc: Fixed a model migration stopping with an error when a layer was deleted before
+  its new model version was saved, and a Cortex allowing edits to read-only layers
+  after a failed model migration.
+desc:literal: false
+prs: []
+type: bug
+...

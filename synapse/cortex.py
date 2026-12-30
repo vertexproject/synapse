@@ -7878,8 +7878,10 @@ class Cortex(s_oauth.OAuthMixin, s_cell.Cell):  # type: ignore
     async def enterMigrationMode(self):
         async with self._migration_lock:
             self.migration = True
-            yield
-            self.migration = False
+            try:
+                yield
+            finally:
+                self.migration = False
 
     async def fuseNodes(self, srcndef, dstndef, useriden):
         '''

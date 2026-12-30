@@ -1,3 +1,4 @@
+import math
 import regex
 import asyncio
 import logging
@@ -19,6 +20,9 @@ import synapse.models.infotech as s_infotech
 logger = logging.getLogger(__name__)
 
 maxvers = (0, 2, 39)
+
+# Layers with more storage nodes than this log their progress in the 0.2.39 migration
+IVAL_PROGRESS_SIZE = 100_000
 
 # The end of the host of a Windows WebDAV file URL, file://host[@SSL]@port/path, as
 # stored by a normalizer which took the port for an IPv4 host: host[@SSL]@0.0.x.y
@@ -881,97 +885,123 @@ class ModelRev:
         futsize = self.core.model.type('ival').futsize
         arraytype = s_layer.STOR_TYPE_IVAL | s_layer.STOR_FLAG_ARRAY
 
-        nodeedits = []
         for layr in layers:
 
+            count = 0
             repaired = 0
             removed = 0
+            nodeedits = []
 
             async def save():
                 await layr.storNodeEdits(nodeedits, meta)
                 nodeedits.clear()
 
-            async for buid, sode in layr.getStorNodes():
+            try:
+                total = layr.getStorNodeCount()
 
-                form = sode.get('form')
+                percent = 1
+                nextlog = math.ceil(total / 100) if total > IVAL_PROGRESS_SIZE else None
 
-                edits = []
-                skipped = []
+                async for buid, sode in layr.getStorNodes():
 
-                # Match on the stored type, since the model may no longer define the property.
-                # Set edits merge with the stored interval, which gives the repaired value.
-                if (formvalu := sode.get('valu')) is not None:
-                    valu, stortype = formvalu
-                    if stortype == s_layer.STOR_TYPE_IVAL and repairIval(valu, futsize) != valu:
-                        skipped.append((form, valu))
+                    form = sode.get('form')
 
-                for prop, (valu, stortype) in sode.get('props', {}).items():
+                    edits = []
+                    skipped = []
 
-                    full = f'{form}{prop}' if prop[0] == '.' else f'{form}:{prop}'
+                    # Match on the stored type, since the model may no longer define the property.
+                    # Set edits merge with the stored interval, which gives the repaired value.
+                    if (formvalu := sode.get('valu')) is not None:
+                        valu, stortype = formvalu
+                        if stortype == s_layer.STOR_TYPE_IVAL and repairIval(valu, futsize) != valu:
+                            skipped.append((form, valu))
 
-                    if stortype == arraytype:
-                        if any(repairIval(item, futsize) != item for item in valu):
-                            skipped.append((full, valu))
+                    for prop, (valu, stortype) in sode.get('props', {}).items():
 
-                        continue
+                        full = f'{form}{prop}' if prop[0] == '.' else f'{form}:{prop}'
 
-                    if stortype != s_layer.STOR_TYPE_IVAL or (newv := repairIval(valu, futsize)) == valu:
-                        continue
+                        if stortype == arraytype:
+                            if any(repairIval(item, futsize) != item for item in valu):
+                                skipped.append((full, valu))
 
-                    if newv is None:
-                        edits.append((s_layer.EDIT_NODEDATA_SET, (f'_migrated:{full}', valu, None), ()))
-                        edits.append((s_layer.EDIT_PROP_DEL, (prop, valu, stortype), ()))
-                        removed += 1
-                        continue
-
-                    edits.append((s_layer.EDIT_PROP_SET, (prop, newv, valu, stortype), ()))
-                    repaired += 1
-
-                for tag, valu in sode.get('tags', {}).items():
-
-                    if valu == (None, None) or (newv := repairIval(valu, futsize)) == valu:
-                        continue
-
-                    if newv is None:
-                        edits.append((s_layer.EDIT_NODEDATA_SET, (f'_migrated:#{tag}', valu, None), ()))
-                        edits.append((s_layer.EDIT_TAG_SET, (tag, (None, None), valu), ()))
-                        removed += 1
-                        continue
-
-                    edits.append((s_layer.EDIT_TAG_SET, (tag, newv, valu), ()))
-                    repaired += 1
-
-                for tag, tagprops in sode.get('tagprops', {}).items():
-                    for prop, (valu, stortype) in tagprops.items():
+                            continue
 
                         if stortype != s_layer.STOR_TYPE_IVAL or (newv := repairIval(valu, futsize)) == valu:
                             continue
 
                         if newv is None:
-                            edits.append((s_layer.EDIT_NODEDATA_SET, (f'_migrated:#{tag}:{prop}', valu, None), ()))
-                            edits.append((s_layer.EDIT_TAGPROP_DEL, (tag, prop, valu, stortype), ()))
+                            edits.append((s_layer.EDIT_NODEDATA_SET, (f'_migrated:{full}', valu, None), ()))
+                            edits.append((s_layer.EDIT_PROP_DEL, (prop, valu, stortype), ()))
                             removed += 1
                             continue
 
-                        edits.append((s_layer.EDIT_TAGPROP_SET, (tag, prop, newv, valu, stortype), ()))
+                        edits.append((s_layer.EDIT_PROP_SET, (prop, newv, valu, stortype), ()))
                         repaired += 1
 
-                for name, valu in skipped:
-                    iden = s_common.ehex(buid)
-                    logger.warning(f'invalid interval not repaired {name}={valu} (layer: {layr.iden}, node: {iden})',
-                                   extra=self.core.getLogExtra(node=iden, layer=layr.iden))
+                    for tag, valu in sode.get('tags', {}).items():
 
-                if edits:
-                    nodeedits.append((buid, form, edits))
+                        if valu == (None, None) or (newv := repairIval(valu, futsize)) == valu:
+                            continue
 
-                if len(nodeedits) >= 1000:
+                        if newv is None:
+                            edits.append((s_layer.EDIT_NODEDATA_SET, (f'_migrated:#{tag}', valu, None), ()))
+                            edits.append((s_layer.EDIT_TAG_SET, (tag, (None, None), valu), ()))
+                            removed += 1
+                            continue
+
+                        edits.append((s_layer.EDIT_TAG_SET, (tag, newv, valu), ()))
+                        repaired += 1
+
+                    for tag, tagprops in sode.get('tagprops', {}).items():
+                        for prop, (valu, stortype) in tagprops.items():
+
+                            if stortype != s_layer.STOR_TYPE_IVAL or (newv := repairIval(valu, futsize)) == valu:
+                                continue
+
+                            if newv is None:
+                                edits.append((s_layer.EDIT_NODEDATA_SET, (f'_migrated:#{tag}:{prop}', valu, None), ()))
+                                edits.append((s_layer.EDIT_TAGPROP_DEL, (tag, prop, valu, stortype), ()))
+                                removed += 1
+                                continue
+
+                            edits.append((s_layer.EDIT_TAGPROP_SET, (tag, prop, newv, valu, stortype), ()))
+                            repaired += 1
+
+                    for name, valu in skipped:
+                        iden = s_common.ehex(buid)
+                        logger.warning(f'invalid interval not repaired {name}={valu} (layer: {layr.iden}, node: {iden})',
+                                       extra=self.core.getLogExtra(node=iden, layer=layr.iden))
+
+                    if edits:
+                        nodeedits.append((buid, form, edits))
+
+                    if len(nodeedits) >= 1000:
+                        await save()
+
+                    count += 1
+                    if count == nextlog:
+                        logger.info(f'Migrating intervals in layer {layr.iden}: {percent}% ({count} of {total} nodes)',
+                                    extra=self.core.getLogExtra(layer=layr.iden))
+
+                        # the total is an estimate since the layer is live, so stop at 100%
+                        percent += 1
+                        nextlog = math.ceil(total * percent / 100) if percent <= 100 else None
+
+                if nodeedits:
                     await save()
 
-            if nodeedits:
-                await save()
+                # stamp each layer as it is finished, so that an interrupted migration resumes at the next one
+                await layr.setModelVers((0, 2, 39))
 
-            logger.info(f'Finished migrating intervals in layer {layr.iden}: {repaired} repaired, {removed} removed',
-                        extra=self.core.getLogExtra(layer=layr.iden))
+                logger.info(f'Finished migrating intervals in layer {layr.iden}: {repaired} repaired, {removed} removed',
+                            extra=self.core.getLogExtra(layer=layr.iden))
+
+            except (s_exc.IsFini, s_exc.NoSuchIden):
+                if not layr.isdeleted:
+                    raise
+
+                logger.info(f'Skipped migrating intervals in deleted layer {layr.iden}',
+                            extra=self.core.getLogExtra(layer=layr.iden))
 
     async def runStorm(self, text, opts=None):
         '''
@@ -1003,6 +1033,14 @@ class ModelRev:
 
         await self.core.schedCoro(_runStorm())
 
+    async def _setLayerVers(self, layr, vers):
+        try:
+            await layr.setModelVers(vers)
+        except s_exc.NoSuchIden:
+            # the layer may be deleted while the migrations are running
+            if not layr.isdeleted:
+                raise
+
     async def revCoreLayers(self):
 
         version = self.revs[-1][0] if self.revs else maxvers
@@ -1014,7 +1052,7 @@ class ModelRev:
         for layr in list(self.core.layers.values()):
 
             if layr.fresh:
-                await layr.setModelVers(version)
+                await self._setLayerVers(layr, version)
                 continue
 
             vers = await layr.getModelVers()
@@ -1038,7 +1076,8 @@ class ModelRev:
 
         for revvers, revmeth in self.revs:
 
-            todo = [lyr for lyr in layers if not lyr.ismirror and await lyr.getModelVers() < revvers]
+            todo = [lyr for lyr in layers
+                    if not lyr.ismirror and not lyr.isdeleted and await lyr.getModelVers() < revvers]
             if not todo:
                 continue
 
@@ -1046,7 +1085,10 @@ class ModelRev:
 
             await revmeth(todo)
 
-            [await lyr.setModelVers(revvers) for lyr in todo]
+            for layr in todo:
+                # a migration may have already stamped the layer
+                if await layr.getModelVers() < revvers:
+                    await self._setLayerVers(layr, revvers)
 
         logger.warning('...model migrations complete!')
 
