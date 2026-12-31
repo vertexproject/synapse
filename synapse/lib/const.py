@@ -72,12 +72,15 @@ V3_READY_PKG_VERSIONS = {
     'synapse-mitre-attack': '2.5.0',
     'synapse-nist-nvd': '4.0.0',
     'synapse-psl': '1.0.0',
+    'synapse-recordedfuture': '3.0.0',
     'synapse-rss': '5.0.0',
     'synapse-shodan': '6.1.2',
     'synapse-splunk': '2.0.0',
+    'synapse-spur': '2.0.0',
     'synapse-tor': '5.0.0',
     'synapse-urlscan': '4.0.0',
     'synapse-us-cisa': '3.0.0',
+    'synapse-virustotal': '8.0.0',
     'synapse-zetalytics': '1.2.1',
 }
 
