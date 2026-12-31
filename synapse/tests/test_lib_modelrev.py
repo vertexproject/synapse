@@ -1024,6 +1024,11 @@ class ModelRevTest(s_tests.SynTest):
                 {'name': 'model_0_2_31:nodes', 'size': 11, 'offs': 11},
             ))
 
+            # v3.prepare warns that the Synapse 3.x migration drops the queued nodes
+            msgs = await core.stormlist('v3.prepare --dry-run')
+            self.stormIsInPrint('WARNING: The model_0_2_31:nodes queue holds 11 nodes which the it:sec:cpe model '
+                                'migration could not migrate.', msgs)
+
             q = '''
                 $ret = ([])
                 $q = $lib.queue.get('model_0_2_31:nodes')

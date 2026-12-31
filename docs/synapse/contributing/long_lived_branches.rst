@@ -37,6 +37,14 @@ Protection
 The repository allows merge commits. They are used only for sync PRs. Feature
 PRs, and PRs into ``master``, are squash merged.
 
+Docker images
+-------------
+
+Each push to ``2x-3x-preparation`` builds and publishes the Synapse Docker
+images tagged ``2x-3x-preparation``, as each push to ``master`` does with the
+``master`` tag. The ``2x-3x-preparation`` branches of Optic and the Advanced
+Power-Ups build their images from ``vertexproject/synapse:2x-3x-preparation``.
+
 Syncing master
 --------------
 
@@ -104,6 +112,9 @@ Merging back into master and retiring
 
 #. Sync ``master`` into ``2x-3x-preparation`` one last time, following
    `Syncing master`_.
+#. Remove ``2x-3x-preparation`` from the ``build_docker_branch`` filters in
+   ``.circleci/config.yml`` with a PR into ``2x-3x-preparation``, so the squash
+   does not carry it into ``master``.
 #. Open a PR from ``2x-3x-preparation`` into ``master`` and squash merge it.
 #. Remove the branch protection from ``2x-3x-preparation`` and delete the
    branch.

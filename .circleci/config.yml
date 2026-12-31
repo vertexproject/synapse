@@ -658,6 +658,7 @@ workflows:
             branches:
               only:
                 - master
+                - 2x-3x-preparation
 
       - build_docker_tag:
           requires:
